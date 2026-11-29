@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BASE_TEXT, setupCamera } from '../ui/text';
 import { Sound } from '../systems/Sound';
 import { addMuteToggle, addFxToggle, addFullscreenToggle, addLangToggle } from '../ui/MuteToggle';
-import { isTouch, enterFullscreen, isEmbedded } from '../systems/Fullscreen';
+import { isTouch, enterFullscreen, isEmbedded, isIPhone } from '../systems/Fullscreen';
 import { VIEW_W, VIEW_H } from '../config';
 import { t, I18n } from '../i18n';
 import { Ads } from '../systems/Ads';
@@ -114,17 +114,28 @@ export class TitleScene extends Phaser.Scene {
       Sound.play('start');
       this.scene.start('Hideout');
     };
-    this.input.keyboard!.once('keydown-ENTER', go);
-    this.input.keyboard!.once('keydown-SPACE', go);
+    // 첫 입력은 '깨우기'로만 쓴다 (사용자 결정): 모바일은 전체화면 + 가로 고정, 브라우저가 소리를 풀어 주제곡이 나온다.
+    // 게임 시작은 그다음 입력부터. 전체화면이 필요 없고 소리도 이미 풀린 곳(앱·아티팩트·자주 가는 데스크톱 크롬 등)은 첫 입력에 바로 시작
+    const wantsFs = () => isTouch() && !isEmbedded() && !isIPhone() && !this.scale.isFullscreen && this.scale.fullscreen.available && Ads.provider !== 'crazygames';
+    let awake = !this.sound.locked && !wantsFs();
+    const wake = () => {
+      awake = true;
+      if (wantsFs()) enterFullscreen(this);
+    };
+    const onKey = () => {
+      if (!awake) wake();
+      else go();
+    };
+    this.input.keyboard!.on('keydown-ENTER', onKey);
+    this.input.keyboard!.on('keydown-SPACE', onKey);
     // 소리 버튼을 누른 것은 게임 시작으로 치지 않는다
     const onUp = (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.includes(mute) || over.includes(fxBtn) || over.includes(fsBtn) || over.includes(langBtn)) this.input.once('pointerup', onUp);
-      else {
-        // 모바일: 탭해서 시작하면 바로 전체화면 + 가로 고정
-        // 앱 속 웹 화면·iframe(아티팩트 등)에서는 자동 전체화면을 걸지 않는다 (화면 멈춤 방지)
-        if (isTouch() && !isEmbedded() && !this.scale.isFullscreen && Ads.provider !== 'crazygames') enterFullscreen(this);
-        go();
-      }
+      else if (!awake) {
+        // 첫 탭: 전체화면·소리만 (앱 속 웹 화면·iframe(아티팩트 등)에서는 전체화면을 걸지 않는다: 화면 멈춤 방지)
+        wake();
+        this.input.once('pointerup', onUp);
+      } else go();
     };
     this.input.once('pointerup', onUp);
   }
