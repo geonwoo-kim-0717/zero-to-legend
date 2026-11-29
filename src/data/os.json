@@ -131,7 +131,7 @@
     {
      "hook": "berserk.heal",
      "params": {
-      "heal": 2
+      "heal": 1
      },
      "text": "발동 중 근접 무기로 처치하면 체력 회복 {heal}"
     },
@@ -147,7 +147,7 @@
      "hook": "berserk.last",
      "params": {
       "dr": 30,
-      "hpPct": 30
+      "hpPct": 40
      },
      "text": "체력 {hpPct}% 이하가 되면 자동 발동, 발동 중 받는 피해 감소 {dr}%"
     }
@@ -161,8 +161,8 @@
   },
   "cloak": {
    "active": {
-    "chargeKills": 180,
-    "minCooldown": 25
+    "chargeKills": 130,
+    "minCooldown": 15
    },
    "color": "#39ff88",
    "enabled": true,
@@ -171,7 +171,7 @@
     {
      "hook": "cloak.q",
      "params": {
-      "dur": 3
+      "dur": 5
      },
      "text": "[Q] {dur}초 동안 투명: 일반 적이 플레이어를 놓침"
     },
@@ -190,14 +190,14 @@
     {
      "hook": "cloak.full",
      "params": {
-      "dur": 5
+      "dur": 8
      },
      "text": "완전 위장: 엘리트·보스도 플레이어를 놓침, 지속 {dur}초"
     },
     {
      "hook": "cloak.chain",
      "params": {
-      "ext": 0.5,
+      "ext": 0.2,
       "extMax": 3
      },
      "text": "투명 중 처치하면 투명 {ext}초 연장 (최대 {extMax}초)"
