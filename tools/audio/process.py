@@ -11,7 +11,7 @@ KS, KD, KU = 'kenney_scifi/x/Audio', 'kenney_digital/x', 'kenney_ui/x/Audio'
 # 게임 키: (원본 파일, 최대 길이 초 또는 None)
 SFX = {
     'shoot':      (f'{KS}/laserSmall_000.ogg', None),
-    'slash':      (f'{J}/Weapons/Melee/sfx_wpn_sword1.wav', None),
+    # slash 는 tools/audio/synth_blades.py 로 만든다 (2026-11)
     'explode':    (f'{J}/Explosions/Short/sfx_exp_short_hard4.wav', None),
     'kill':       (f'{J}/Explosions/Shortest/sfx_exp_shortest_soft1.wav', None),
     'pickup':     (f'{J}/General Sounds/Coins/sfx_coin_single3.wav', None),

@@ -118,15 +118,16 @@ SYNTHS = {'slash': slash, 'monowire': monowire, 'arccoil': arccoil}
 # 마지막 저역 통과 (Hz): 칼·줄 소리는 어둡게, 방전은 밝게 두되 귀를 찌르는 초고역만 깎는다
 TOP = {'slash': 5000, 'monowire': 6500, 'arccoil': 8000}
 # 음역 배율: 모든 주파수(바람 대역·금속 울림·줄 떨림·전기 웅웅·마지막 저역 통과)에 곱한다. 1 = 2차 시안, 낮출수록 굵고 낮게
-TONE = {'slash': 1.0, 'monowire': 1.0, 'arccoil': 1.0}
+TONE = {'slash': 0.55, 'monowire': 0.55, 'arccoil': 1.0}
 # 마무리 포화 세기: 클수록 배음이 늘어 밝게 들린다
-DRIVE = 1.4
-VARIANTS = {'slash': 0, 'monowire': 0, 'arccoil': 0}
+DRIVE = {'slash': 1.0, 'monowire': 1.0, 'arccoil': 1.4}
+# 게임에 넣은 시안 (0부터): 사용자가 고른 것 — 맨티스 블레이드 낮춤 3, 모노와이어 낮춤 3, 아크 코일 3
+VARIANTS = {'slash': 2, 'monowire': 2, 'arccoil': 2}
 
 
-def finish(x, top):
+def finish(x, top, drive):
     x = lp1(lp1(x, top), top)
-    x = np.tanh(x * DRIVE) / np.tanh(DRIVE)
+    x = np.tanh(x * drive) / np.tanh(drive)
     fade = int(SR * 0.012)
     x[-fade:] *= np.linspace(1, 0, fade)
     return (x / np.max(np.abs(x)) * 0.95).astype(np.float32)
@@ -150,13 +151,13 @@ if __name__ == '__main__':
         if a.startswith('--tone='):
             TONE = {k: float(a[7:]) for k in TONE}
         if a.startswith('--drive='):
-            DRIVE = float(a[8:])
+            DRIVE = {k: float(a[8:]) for k in DRIVE}
     tag = next((a[6:] for a in sys.argv[1:] if a.startswith('--tag=')), '')
     os.makedirs(out, exist_ok=True)
     for key, fn in SYNTHS.items():
         vs = range(3) if '--all' in sys.argv else [VARIANTS[key]]
         for v in vs:
-            x = finish(fn(v, np.random.default_rng(100 + v), TONE[key]), TOP[key] * TONE[key])
+            x = finish(fn(v, np.random.default_rng(100 + v), TONE[key]), TOP[key] * TONE[key], DRIVE[key])
             name = f'syn{tag}-{key}-{v + 1}.mp3' if '--all' in sys.argv else f'{key}.mp3'
             write_mp3(x, os.path.join(out, name))
             print(name, f'{len(x) / SR:.2f}s')

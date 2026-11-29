@@ -49,6 +49,16 @@
       "minGap": 60,
       "detune": 120
     },
+    "monowire": {
+      "volume": 0.4,
+      "minGap": 60,
+      "detune": 120
+    },
+    "arccoil": {
+      "volume": 0.35,
+      "minGap": 90,
+      "detune": 150
+    },
     "explode": {
       "volume": 0.5,
       "minGap": 90,
