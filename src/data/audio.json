@@ -15,6 +15,12 @@
       "name": "Neon Alley Run (Suno, 사용자 제작)",
       "lazy": false
     },
+    "amb1": {
+      "file": "music/amb1.mp3",
+      "volume": 1.0,
+      "name": "1챕터 환경음 (도시·비·전철, 사용자 소리 3개 조합)",
+      "lazy": false
+    },
     "boss": {
       "file": "music/boss.mp3",
       "volume": 1.0,
