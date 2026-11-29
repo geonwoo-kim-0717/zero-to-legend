@@ -28,7 +28,8 @@ async function loadCity(scene: Phaser.Scene): Promise<void> {
       scene.textures.addImage(k, img, nm);
     }),
   );
-  if (CITY_URL.has('ground_n')) scene.textures.addImage('ground_n', await loadImg(CITY_URL.get('ground_n')!));
+  // 바닥 노멀맵 (ground_n = 1챕터, ground_industrial_n·ground_tower_n = 2·3챕터)
+  for (const k of CITY_URL.keys()) if (k.startsWith('ground') && k.endsWith('_n')) scene.textures.addImage(k, await loadImg(CITY_URL.get(k)!));
 }
 
 /**

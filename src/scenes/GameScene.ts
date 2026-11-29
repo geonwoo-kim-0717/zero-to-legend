@@ -54,6 +54,7 @@ import { t as tr, I18n } from '../i18n';
 import { pickAct, roleOf, type Role } from '../systems/SquadBrain';
 import { RANGED, type DirSense } from '../systems/Director';
 import visorAnchors from '../data/visor_anchors.json';
+import { setNormalDepth } from '../systems/normalDepth';
 import { CityMap } from '../systems/CityMap';
 import { ra, rs } from '../weapons/rangeFx';
 /** 도시 시안 충돌: 플레이어 발 = 중심에서 아래로 12px, 탄은 발 높이로 10px 내려 본 점으로 판정 */
@@ -86,6 +87,22 @@ const ZR = gameData.zoneRules;
 /** 왼쪽 위 체력바 폭 */
 /** 판 안의 대사를 모두 끔 (game.json talkOff, 사용자 결정·임시) */
 const TALK_OFF = !!(gameData as unknown as { talkOff?: boolean }).talkOff;
+/** 챕터별 조명 조절값 (game.json city.stages, 조명 조절 아티팩트에서 맞춤) */
+interface StageTune {
+  ambient: string;
+  stationTint: string;
+  depthGround: number;
+  depthObject: number;
+  structLight: number;
+  structRadius: number;
+  emis: number;
+  gun: number;
+  missile: number;
+  boom: number;
+  weapon: number;
+  chest: number;
+}
+const DEFAULT_TUNE: StageTune = { ambient: gameData.city.ambient, stationTint: gameData.city.stationTint, depthGround: 1, depthObject: 1, structLight: 1, structRadius: 1, emis: 1, gun: 1, missile: 1, boom: 1, weapon: 1, chest: 1 };
 type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
@@ -880,8 +897,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // UI: 배경 채도 30% 낮춤 (텍스처 자체를 바꿔 끼움, 클로즈업 확대에도 잘리지 않음)
     toneBackground(this, ['skyline_ch1', ...new Set(ZONES.flatMap((z) => [z.ground, z.skyline].filter((k): k is string => !!k)))]);
     // 도시 시안 엔진 조명: 바닥 그림에 요철(노멀맵)을 붙임 (채도 낮춘 그림으로 바꿔 끼운 뒤라 여기서)
-    const gTex = this.textures.get('ground');
-    if (this.textures.exists('ground_n') && !gTex.dataSource.length) gTex.setDataSource(this.textures.get('ground_n').getSourceImage() as HTMLImageElement);
+    for (const gk of new Set(ZONES.map((z) => z.ground))) {
+      const gTex = this.textures.get(gk);
+      if (this.textures.exists(`${gk}_n`) && !gTex.dataSource.length) gTex.setDataSource(this.textures.get(`${gk}_n`).getSourceImage() as HTMLImageElement);
+    }
     this.bg = this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'ground').setOrigin(0).setScrollFactor(0).setDepth(0);
     this.city = new CityMap(this);
     this.cityLights = null;
@@ -2366,8 +2385,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     let light: Phaser.GameObjects.Light | null = null;
     let piece: unknown = null;
     if (this.cityLights) {
-      img.setTint(Phaser.Display.Color.HexStringToColor(gameData.city.stationTint).color);
-      light = this.lights.addLight(s.x + A.light.dx, s.y + A.light.dy, A.light.r, Phaser.Display.Color.HexStringToColor(A.light.color).color, A.light.i);
+      img.setTint(Phaser.Display.Color.HexStringToColor(this.tune.stationTint).color);
+      light = this.lights.addLight(s.x + A.light.dx, s.y + A.light.dy, A.light.r * this.tune.structRadius, Phaser.Display.Color.HexStringToColor(A.light.color).color, A.light.i * this.tune.structLight);
       this.city.glowLights.add(light);
     }
     if (this.city.enabled) piece = this.city.addFixed(A.foot.map(([fx, fy]) => [x0 + fx, y0 + fy] as [number, number]), { x: x0, y: y0, w: img.width, h: img.height });
@@ -4674,15 +4693,25 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** 지금 구역의 바닥·비·규칙을 적용하고 구역 이름을 띄운다 */
   // ───────────── 1챕터 도시 시안: 도로망·구조물·엔진 조명 ─────────────
-  private setCity(on: boolean): void {
+  /** 챕터별 조명 조절값 (game.json city.stages) */
+  private tune: StageTune = DEFAULT_TUNE;
+
+  /** zone: 조명·구조물을 켤 구역 id (null = 끔) */
+  private setCity(zone: string | null): void {
     const C = gameData.city;
     const hex = (c: string) => Phaser.Display.Color.HexStringToColor(c).color;
+    const on = !!zone;
     Pickup.litByLights = on;
-    if (on) {
-      this.lights.enable().setAmbientColor(hex(C.ambient));
+    if (zone) {
+      const T = (this.tune = { ...DEFAULT_TUNE, ...((C as unknown as { stages?: Record<string, Partial<StageTune>> }).stages?.[zone] ?? {}) });
+      this.lights.enable().setAmbientColor(hex(T.ambient));
       this.installLightCull();
       this.bg.setPipeline('Light2D');
-      this.city.setEnabled(true, this.player.x, this.player.y);
+      // 노멀맵 깊이: 이 구역 바닥과 구조물 그림 (city_<종류>, _e·_n 제외)
+      setNormalDepth(this, this.zone.ground, T.depthGround);
+      for (const k of this.textures.getTextureKeys()) if (/^city_[A-Za-z]+$/.test(k)) setNormalDepth(this, k, T.depthObject);
+      this.city.tune = { light: T.structLight, radius: T.structRadius, emis: T.emis };
+      this.city.setEnabled(true, this.player.x, this.player.y, zone);
       if (!this.cityLights) {
         const pool = (n: number, r: number, color: string) => Array.from({ length: n }, () => this.lights.addLight(0, 0, r, hex(color), 0).setVisible(false));
         this.cityLights = {
@@ -4752,7 +4781,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const k = Phaser.Math.Clamp(scale, 0.6, 2.2);
     b.life = C.life * (k > 1.4 ? 1.6 : 1);
     b.t = b.life;
-    b.i = C.i * Math.min(1.5, k);
+    b.i = C.i * Math.min(1.5, k) * this.tune.boom;
     b.l.setPosition(x, y).setRadius(C.r * k).setVisible(true);
   }
 
@@ -4760,7 +4789,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private glowReq: { x: number; y: number; r: number; color: number; i: number }[] = [];
   glow(x: number, y: number, r: number, color: number, intensity: number): void {
     if (!this.cityLights || intensity <= 0.02) return;
-    this.glowReq.push({ x, y, r, color, i: intensity * gameData.city.weaponGlow.i });
+    this.glowReq.push({ x, y, r, color, i: intensity * gameData.city.weaponGlow.i * this.tune.weapon });
   }
 
   private updateCity(dt: number): void {
@@ -4778,7 +4807,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const ay = p.aimX !== null ? this.aim.y : p.y;
     const ad = Math.hypot(ax - p.x, ay - p.y) || 1;
     const flick = 0.9 + Math.sin(this.elapsed * 31) * 0.05 + Math.sin(this.elapsed * 13) * 0.05;
-    L.gun.setPosition(p.x + ((ax - p.x) / ad) * 10, p.y + ((ay - p.y) / ad) * 6 + 2).setIntensity((C.gun.base + (this.gunFlashT > 0 ? C.gun.flash : 0)) * flick);
+    L.gun.setPosition(p.x + ((ax - p.x) / ad) * 10, p.y + ((ay - p.y) / ad) * 6 + 2).setIntensity((C.gun.base + (this.gunFlashT > 0 ? C.gun.flash : 0)) * flick * this.tune.gun);
     // 날아가는 미사일: 빛은 꼬리(분사구) 쪽 (사용자 결정)
     const ms: Projectile[] = [];
     for (const b of this.bullets.items) if (b.active && b.sprite.texture.key.startsWith('fx_microMissile')) ms.push(b);
@@ -4788,7 +4817,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (!m) return void l.setIntensity(0).setVisible(false);
       const sp = Math.hypot(m.vx, m.vy) || 1;
       const tail = C.missile.tail * m.sprite.scaleX;
-      l.setPosition(m.x - (m.vx / sp) * tail, m.y - (m.vy / sp) * tail).setIntensity(C.missile.i * (0.85 + Math.random() * 0.3)).setVisible(true);
+      l.setPosition(m.x - (m.vx / sp) * tail, m.y - (m.vy / sp) * tail).setIntensity(C.missile.i * this.tune.missile * (0.85 + Math.random() * 0.3)).setVisible(true);
     });
     for (const b of L.booms) {
       if (b.t <= 0) continue;
@@ -4813,14 +4842,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (!k) return void l.setIntensity(0).setVisible(false);
       const rank = Math.max(0, Math.min(4, Math.round(k.value)));
       const breathe = 0.85 + Math.sin(this.elapsed * 3.5 + i) * 0.15;
-      l.setPosition(k.x, k.y - 2).setRadius(C.chest.r * (1 + rank * 0.12)).setColor(Phaser.Display.Color.HexStringToColor(C.chest.colors[rank]).color).setIntensity(C.chest.i * breathe).setVisible(true);
+      l.setPosition(k.x, k.y - 2).setRadius(C.chest.r * (1 + rank * 0.12)).setColor(Phaser.Display.Color.HexStringToColor(C.chest.colors[rank]).color).setIntensity(C.chest.i * this.tune.chest * breathe).setVisible(true);
     });
   }
 
   private applyZone(fanfare: boolean): void {
     const z = this.zone;
     this.bg.setTexture(z.ground);
-    this.setCity(gameData.city.zones.includes(z.id));
+    this.setCity(gameData.city.zones.includes(z.id) ? z.id : null);
     this.skyline.setVisible(!!z.skyline);
     if (z.skyline) this.skyline.setTexture(z.skyline);
     this.rainFx.setVisible(z.rain);

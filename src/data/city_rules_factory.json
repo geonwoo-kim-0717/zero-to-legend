@@ -14,9 +14,9 @@
     "forklift": { "surface": "floor", "edge": 4, "with": ["shelving", "steelcrates"] }
   },
   "groups": [
-    { "name": "작업 라인", "p": 0.55, "anchor": "robotarm", "mates": [{ "kind": "console", "p": 0.9 }, { "kind": "spool", "p": 0.5 }] },
-    { "name": "창고", "p": 0.5, "anchor": "shelving", "mates": [{ "kind": "steelcrates", "p": 0.9 }, { "kind": "forklift", "p": 0.6 }] },
-    { "name": "저장 탱크", "p": 0.4, "anchor": "tank", "mates": [{ "kind": "ventunit", "p": 0.8 }] },
-    { "name": "발전 설비", "p": 0.4, "anchor": "generator", "mates": [{ "kind": "machine", "p": 0.8 }] }
+    { "name": "작업 라인", "p": 0.3, "anchor": "robotarm", "mates": [{ "kind": "console", "p": 0.9 }, { "kind": "spool", "p": 0.5 }] },
+    { "name": "창고", "p": 0.3, "anchor": "shelving", "mates": [{ "kind": "steelcrates", "p": 0.9 }, { "kind": "forklift", "p": 0.6 }] },
+    { "name": "저장 탱크", "p": 0.25, "anchor": "tank", "mates": [{ "kind": "ventunit", "p": 0.8 }] },
+    { "name": "발전 설비", "p": 0.25, "anchor": "generator", "mates": [{ "kind": "machine", "p": 0.8 }] }
   ]
 }
