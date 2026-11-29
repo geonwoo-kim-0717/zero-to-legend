@@ -158,7 +158,7 @@ export class MicroMissile extends WeaponBase {
           this.ctx.sfx('explode');
         }
         // 전설: 소이 탄두 (2초 동안 불길)
-        if (this.has('incendiary')) this.addZone(hit.x, hit.y, hit.x, hit.y, r * 0.8, 2, dmg * 0.3, COLORS.orange);
+        if (this.has('incendiary')) this.addZone(hit.x, hit.y, hit.x, hit.y, r * 0.8, 2, dmg * 0.3, COLORS.orange, true);
         // 전설: 재유도 (근처 다른 적에게 한 번 더)
         if (retarget) {
           const next = this.nearest(hit.x, hit.y, 120, new Set([hit]));

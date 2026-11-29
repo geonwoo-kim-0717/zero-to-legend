@@ -107,6 +107,10 @@ const DEFAULT_TUNE: StageTune = { ambient: gameData.city.ambient, stationTint: g
 const CONTAINER_FOOT = 21;
 const CONTAINER_STAY = 0.5;
 const CONTAINER_FADE = 0.5;
+/** 해킹 이펙트: 붉은 홀로그램 색, 덮는 시간, 끝 번쩍임 (초) */
+const HACK_RED = 0xff2a3a;
+const HACK_FX_DUR = 0.5;
+const HACK_FX_FLASH = 0.08;
 type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
@@ -873,6 +877,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.fxFree = [];
     this.lastHit = null;
     this.shouts = [];
+    this.clearHackFx();
     this.phoneBox = null;
     this.warnedBoss = '';
     this.warnedRaid = -1;
@@ -1376,8 +1381,86 @@ export class GameScene extends Phaser.Scene implements GameContext {
   charm(e: Enemy, seconds: number): void {
     if (!e.active || e.isBoss) return;
     if (this.hackerShield(e)) return;
+    const fresh = e.charmT <= 0;
     e.charmT = Math.max(e.charmT, seconds * (1 + this.kit.v('syn.hack2') / 100));
     e.sprite.setTint(e.psycho ? PSYCHO_TINT : CHARM_TINT);
+    if (fresh) {
+      // 하던 공격 준비를 멈추고 걷기로 (해킹된 동안 걸으며 다른 적을 쫓음)
+      e.state = 'walk';
+      e.atkT = 0;
+      this.startHackFx(e);
+    }
+  }
+
+  // ── 해킹 이펙트 (사용자 결정): 0.5초 동안 붉은 홀로그램 파편이 바닥에서 올라와 몸을 감아 돌고,
+  //    몸이 아래부터 붉은 홀로그램으로 덮인 뒤 짧게 번쩍이고 해킹된 색(자홍)으로 ──
+  private hackFx: { e: Enemy; t: number; over: Phaser.GameObjects.Image; seed: number }[] = [];
+
+  private startHackFx(e: Enemy): void {
+    if (this.hackFx.some((h) => h.e === e)) return;
+    const over = this.add.image(0, 0, e.sprite.texture.key).setTintFill(HACK_RED).setAlpha(0);
+    this.hackFx.push({ e, t: 0, over, seed: Math.random() * 1000 });
+  }
+
+  private clearHackFx(): void {
+    for (const h of this.hackFx) h.over.destroy();
+    this.hackFx = [];
+  }
+
+  private updateHackFx(dt: number): void {
+    const D = HACK_FX_DUR;
+    for (const h of this.hackFx) {
+      h.t += dt;
+      const e = h.e;
+      const s = e.sprite;
+      if (!e.active || e.charmT <= 0 || h.t > D + HACK_FX_FLASH) {
+        h.over.destroy();
+        continue;
+      }
+      // 몸 위치: 발밑(foot)과 키
+      const H = s.displayHeight;
+      const W = s.displayWidth;
+      const foot = s.originY === 1 ? s.y : s.y + H / 2;
+      const top = foot - H;
+      const k = Math.min(1, h.t / D);
+      // 몸을 덮는 붉은 홀로그램: 같은 그림을 붉게 채워 아래부터 k만큼만 보임 (줄무늬는 깜빡임으로)
+      const o = h.over;
+      if (o.texture.key !== s.texture.key) o.setTexture(s.texture.key).setTintFill(HACK_RED);
+      o.setOrigin(s.originX, s.originY).setPosition(s.x, s.y).setScale(s.scaleX, s.scaleY).setFlipX(s.flipX).setDepth(s.depth + 0.01);
+      const fh = o.frame.height;
+      const vis = h.t < D ? Math.ceil(fh * k) : fh;
+      o.setCrop(0, fh - vis, o.frame.width, vis);
+      const stripe = Math.floor(h.t * 30) % 2 ? 0.55 : 0.7;
+      o.setAlpha(h.t < D ? stripe : 0.9 * (1 - (h.t - D) / HACK_FX_FLASH));
+      if (h.t < D) {
+        // 덮이는 경계에 밝은 선
+        const ly = foot - H * k;
+        this.fx.lineStyle(1, 0xffd0d0, 0.9).lineBetween(e.x - W * 0.32, ly, e.x + W * 0.32, ly);
+        // 발밑 투영 고리
+        this.groundFx.lineStyle(1, HACK_RED, 0.8).strokeEllipse(e.x, foot, W * 0.8, W * 0.3);
+        // 파편: 바닥 둘레에서 올라오며 한 바퀴 가까이 감아 돎. 몸 뒤로 도는 것은 몸 아래 층에
+        for (let i = 0; i < 18; i++) {
+          const r1 = Math.sin(h.seed + i * 12.9898) * 43758.5453;
+          const rnd = r1 - Math.floor(r1);
+          const r2 = Math.sin(h.seed + i * 78.233) * 12345.678;
+          const rnd2 = r2 - Math.floor(r2);
+          const st = rnd * 0.18;
+          const life = 0.28 + rnd2 * 0.08;
+          const u = (h.t - st) / life;
+          if (u < 0 || u > 1) continue;
+          const ang = rnd2 * Math.PI * 2 + u * Math.PI * 1.8;
+          const rx = W * 0.55 * (1 - 0.35 * u);
+          const x = e.x + Math.cos(ang) * rx;
+          const y = foot - u * H * 1.05;
+          const a = Math.min(1, u * 5) * (1 - u * u * u);
+          const g = Math.sin(ang) > 0 ? this.fx : this.groundFx;
+          const w = 1 + (i % 3);
+          const hh = 2 + (i % 4);
+          g.fillStyle(i % 3 === 0 ? 0xff9696 : HACK_RED, a).fillRect(Math.round(x), Math.round(y), w, hh);
+        }
+      }
+    }
+    this.hackFx = this.hackFx.filter((h) => h.over.active);
   }
 
   stun(e: Enemy, seconds: number): void {
@@ -3243,6 +3326,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.updateEnemyBullets(dt);
     this.updateFx(dt);
     this.updateShouts(dt);
+    this.updateHackFx(dt);
     this.updateChatter(dt);
     this.drawOverclockFx(realDt);
     this.updatePickups(dt);
@@ -3537,15 +3621,27 @@ export class GameScene extends Phaser.Scene implements GameContext {
     e.charmCd -= dt;
     const spdMul = e.psycho ? 1 + this.kit.v('syn.hack5', 'spd', 50) / 100 : 1;
     const atkMul = e.psycho ? 1 + this.kit.v('syn.hack5', 'atk', 50) / 100 : 1;
+    let vx = 0;
     if (best) {
       const d = Math.sqrt(bd) || 1;
-      e.x += ((best.x - e.x) / d) * e.speed * 1.3 * spdMul * dt;
+      vx = ((best.x - e.x) / d) * e.speed * 1.3 * spdMul;
+      e.x += vx * dt;
       e.y += ((best.y - e.y) / d) * e.speed * 1.3 * spdMul * dt;
       if (d < e.radius + best.radius + 2 && e.charmCd <= 0) {
         e.charmCd = 0.5;
         this.damage(best, (20 + e.damage * 3) * this.stats.damageMul * atkMul, 'melee');
         this.burst(best.x, best.y, COLORS.magenta, 4);
       }
+    }
+    // 해킹돼도 걷는 그림을 그대로 재생하고, 쫓는 적 쪽을 바라봄. 구조물에도 막힘 (예전: 굳은 채로 미끄러짐)
+    if (best && e.id !== 'drone') e.sprite.setFlipX(best.x < e.x);
+    this.animateEnemy(e, dt, 9999, vx);
+    if (this.city.enabled && !e.flying) {
+      const foot = e.sprite.originY === 1 ? e.footOff : e.sprite.displayHeight * 0.42;
+      const r = this.city.resolve(e.x, e.y + foot, Math.max(4, Math.min(e.radius * 0.7, 9)), e.speed * dt * 0.9 * (Math.sin(e.phase * 7) > 0 ? 1 : -1));
+      e.x = r.x;
+      e.y = r.y - foot;
+      e.sprite.setDepth(r.behind ? 9.4 : 10);
     }
     this.placeEnemy(e);
     this.fx.lineStyle(1, COLORS.magenta, 0.6).lineBetween(e.x, e.y - e.radius - 4, e.x, e.y - e.radius - 10);
@@ -6162,6 +6258,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       c.said++;
     }
     this.updateShouts(dt);
+    this.updateHackFx(dt);
     // 확대: 처음 0.4초 들어가고 마지막 0.4초 나옴
     const kin = Phaser.Math.Easing.Cubic.Out(Math.min(1, c.t / 0.4));
     const kout = Phaser.Math.Easing.Cubic.In(Math.min(1, Math.max(0, (c.dur - c.t) / 0.4)));

@@ -21,6 +21,21 @@ export function weaponSlot(id: WeaponId): WeaponSlot {
   return (weapons[id] as { slot?: WeaponSlot }).slot ?? 'primary';
 }
 
+/** 남는 장판 불길 그림 (fx_groundfire_*: 15fps 30장 고리). 크기는 그림 기준 반지름(불 24·플라즈마 40)에 맞춰 늘림, 투명도 50% */
+const GROUND_FIRE = { fire: { key: 'fx_groundfire_fire', r: 24, oy: 0.6 }, plasma: { key: 'fx_groundfire_plasma', r: 40, oy: 0.645 } };
+export const GROUND_FIRE_ALPHA = 0.5;
+export const GROUND_FIRE_FADE = 0.4;
+export function makeGroundFire(scene: Phaser.Scene, kind: 'fire' | 'plasma', x: number, y: number, r: number): Phaser.GameObjects.Image | undefined {
+  const G = GROUND_FIRE[kind];
+  if (!scene.textures.exists(G.key)) return undefined;
+  return scene.add.image(x, y, G.key, '0').setOrigin(0.5, G.oy).setScale(r / G.r).setDepth(4.6).setAlpha(0);
+}
+/** age: 생긴 뒤 시간, left: 남은 시간. 처음·끝 0.4초는 흐리게 */
+export function tickGroundFire(img: Phaser.GameObjects.Image, age: number, left: number): void {
+  img.setFrame(String(Math.floor(age * 15) % 30));
+  img.setAlpha(GROUND_FIRE_ALPHA * Math.min(1, age / GROUND_FIRE_FADE, left / GROUND_FIRE_FADE));
+}
+
 export abstract class WeaponBase {
   level = 1;
   /** 희귀 이상 등급으로 얻은 추가 피해 비율 (누적) */
@@ -313,7 +328,7 @@ export abstract class WeaponBase {
 
   // ── 지속 피해(출혈·화상)와 남는 장판(불길·타는 선): 특수 능력이 함께 쓴다 ──
   private dots: { e: Enemy; t: number; dps: number; acc: number }[] = [];
-  private zones: { x1: number; y1: number; x2: number; y2: number; r: number; t: number; dmg: number; acc: number; color: number }[] = [];
+  private zones: { x1: number; y1: number; x2: number; y2: number; r: number; t: number; dmg: number; acc: number; color: number; img?: Phaser.GameObjects.Image; age: number }[] = [];
 
   /** 적에게 seconds 동안 초당 dps 피해 (이미 걸려 있으면 시간·세기 갱신) */
   protected addDot(e: Enemy, seconds: number, dps: number): void {
@@ -325,8 +340,11 @@ export abstract class WeaponBase {
   }
 
   /** 원(x2=x1) 또는 선 모양 장판: seconds 동안 0.4초마다 dmg */
-  protected addZone(x1: number, y1: number, x2: number, y2: number, r: number, seconds: number, dmg: number, color: number): void {
-    if (this.zones.length < 40) this.zones.push({ x1, y1, x2, y2, r, t: seconds, dmg, acc: 0.4, color });
+  protected addZone(x1: number, y1: number, x2: number, y2: number, r: number, seconds: number, dmg: number, color: number, fire = false): void {
+    if (this.zones.length >= 40) return;
+    // fire: 원 장판을 반투명 원 대신 잔잔한 불길 그림으로 (사용자 결정: 불꽃 9px 높이, 투명도 50%)
+    const img = fire && x1 === x2 && y1 === y2 ? makeGroundFire(this.ctx.phaser, 'fire', x1, y1, r) : undefined;
+    this.zones.push({ x1, y1, x2, y2, r, t: seconds, dmg, acc: 0.4, color, img, age: 0 });
   }
 
   /** 출혈·화상·장판을 진행 (쓰는 무기가 update에서 부름) */
@@ -348,7 +366,11 @@ export abstract class WeaponBase {
       z.t -= dt;
       z.acc += dt;
       const a = Math.min(1, z.t) * 0.35;
-      if (z.x1 === z.x2 && z.y1 === z.y2) gfx.fillStyle(z.color, ra(a)).fillCircle(z.x1, z.y1, z.r);
+      z.age += dt;
+      if (z.img) {
+        tickGroundFire(z.img, z.age, z.t);
+        this.ctx.glow(z.x1, z.y1, z.r * 1.6, z.color, 0.5 * Math.min(1, z.t / GROUND_FIRE_FADE));
+      } else if (z.x1 === z.x2 && z.y1 === z.y2) gfx.fillStyle(z.color, ra(a)).fillCircle(z.x1, z.y1, z.r);
       else gfx.lineStyle(z.r * 2, z.color, rs(a)).lineBetween(z.x1, z.y1, z.x2, z.y2);
       if (z.acc >= 0.4) {
         z.acc -= 0.4;
@@ -356,10 +378,14 @@ export abstract class WeaponBase {
         else this.hitLine(z.x1, z.y1, z.x2, z.y2, z.r, z.dmg);
       }
     }
+    for (const z of this.zones) if (z.t <= 0) z.img?.destroy();
     this.zones = this.zones.filter((z) => z.t > 0);
   }
 
   /** 매 프레임 호출. ctx.fx는 프레임마다 지워지므로 이펙트는 여기서 다시 그린다 */
   abstract update(dt: number): void;
-  destroy(): void {}
+  destroy(): void {
+    for (const z of this.zones) z.img?.destroy();
+    this.zones = [];
+  }
 }

@@ -8,3 +8,4 @@
 - `fx_boss2_plasma_boom.png`: rendered from the pixelfx effect `explosions/plasma-explosion`, recoloured cyan. pixelfx, MIT License, Copyright (c) 2026 Patch.
 - `fx_boss2_casing.png`: rendered from a project pixelfx effect (`tools/art/pixelfx/xm4-casing.js`), the Basili casing at half size and a higher drop; same MIT sources as `fx_boss_casing.png`.
 - Other `fx_boss2_*.png` sheets (missile, smoke, hit, muzzle flashes, plasma bolt, warning ring, MG reflected light): drawn in this project.
+- `fx_groundfire_fire.png`, `fx_groundfire_plasma.png`: rendered from a project pixelfx effect (`tools/art/sprites2026/scripts/pixelfx_zerolegend/ground-fire.js`, 15 fps, 30 frames; fire: height 9, plasma: rx 40, height 12, magenta palette) built on pixelfx's fire recipe. pixelfx, MIT License, Copyright (c) 2026 Patch; fire recipe after Sprite Fusion's open-source fire, MIT License, Copyright (c) 2026 Hugo Duprez.

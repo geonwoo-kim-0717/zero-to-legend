@@ -77,6 +77,9 @@ const SHEETS: Record<string, [number, number, number, number]> = {
   fx_ship_wash_move: [136, 120, 12, 4],
   fx_ship_dust: [176, 40, 24, 3],
   fx_land_dust: [112, 40, 18, 3],
+  // 남는 장판 불길 (pixelfx 바탕 zerolegend/ground-fire, 15fps 고리). 원점 = 장판 가운데 (fire 0.5,0.6 / plasma 0.5,0.645)
+  fx_groundfire_fire: [62, 60, 30, 6],
+  fx_groundfire_plasma: [104, 76, 30, 6],
   fx_shield_bash: [64, 40, 8, 3],
   fx_baton_slash: [136, 104, 10, 3],
   fx_hack_pulse: [64, 48, 10, 3],

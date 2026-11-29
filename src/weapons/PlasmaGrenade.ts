@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { WeaponBase } from './WeaponBase';
+import { WeaponBase, makeGroundFire, tickGroundFire, GROUND_FIRE_FADE } from './WeaponBase';
 import { COLORS } from '../config';
 import gameData from '../data/game.json';
 import { ra, rs } from './rangeFx';
@@ -35,6 +35,9 @@ interface Pool {
   dmg: number;
   life: number;
   tick: number;
+  /** 잔잔한 플라즈마 불길 그림 (사용자 결정, 투명도 50%) */
+  img?: Phaser.GameObjects.Image;
+  age: number;
 }
 interface Chain {
   x: number;
@@ -109,9 +112,16 @@ export class PlasmaGrenade extends WeaponBase {
         pl.tick = 0.5;
         this.hitCircle(pl.x, pl.y, pl.r, pl.dmg);
       }
-      gfx.fillStyle(COLORS.magenta, ra(0.12 * Math.min(1, pl.life))).fillCircle(pl.x, pl.y, pl.r);
-      gfx.lineStyle(1, COLORS.magenta, rs(0.5 * Math.min(1, pl.life))).strokeCircle(pl.x, pl.y, pl.r);
+      pl.age += dt;
+      if (pl.img) {
+        tickGroundFire(pl.img, pl.age, pl.life);
+        this.ctx.glow(pl.x, pl.y, pl.r * 1.5, COLORS.magenta, 0.5 * Math.min(1, pl.life / GROUND_FIRE_FADE));
+      } else {
+        gfx.fillStyle(COLORS.magenta, ra(0.12 * Math.min(1, pl.life))).fillCircle(pl.x, pl.y, pl.r);
+        gfx.lineStyle(1, COLORS.magenta, rs(0.5 * Math.min(1, pl.life))).strokeCircle(pl.x, pl.y, pl.r);
+      }
     }
+    for (const pl of this.pools) if (pl.life <= 0) pl.img?.destroy();
     this.pools = this.pools.filter((pl) => pl.life > 0);
 
     for (const b of this.blasts) {
@@ -164,7 +174,12 @@ export class PlasmaGrenade extends WeaponBase {
     this.ctx.burst(x, y, COLORS.yellow, primary ? 10 : 5);
     if (!primary) return;
     // 장판은 궤도 폭격과 겹쳐도 화면을 덮지 않도록 반경 상한을 둔다
-    if (this.has('plasmaPool')) this.pools.push({ x, y, r: Math.min(r, 60), dmg: dmg * 0.3, life: 3, tick: 0.5 });
+    if (this.has('plasmaPool')) {
+      const pr = Math.min(r, 60);
+      // 그림은 30개까지만 (판정은 그대로)
+      const img = this.pools.filter((o) => o.img).length < 30 ? makeGroundFire(this.ctx.phaser, 'plasma', x, y, pr) : undefined;
+      this.pools.push({ x, y, r: pr, dmg: dmg * 0.3, life: 3, tick: 0.5, img, age: 0 });
+    }
     if (this.has('cluster')) {
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
@@ -202,5 +217,7 @@ export class PlasmaGrenade extends WeaponBase {
   destroy(): void {
     for (const g of this.grenades) g.sprite?.destroy();
     for (const s of this.spritePool) s.destroy();
+    for (const pl of this.pools) pl.img?.destroy();
+    super.destroy();
   }
 }

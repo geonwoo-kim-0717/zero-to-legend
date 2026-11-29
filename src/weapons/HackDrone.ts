@@ -94,7 +94,8 @@ export class HackDrone extends WeaponBase {
 
   private syncSprites(): void {
     while (this.sprites.length < this.droneCount) {
-      this.sprites.push(this.ctx.phaser.add.image(0, 0, 'hackdrone').setDepth(18).setBlendMode(Phaser.BlendModes.ADD));
+      // 해킹 드론 그림 (사용자 시안, 16px). 어두운 몸체라 더하기 섞기 없이 그대로
+      this.sprites.push(this.ctx.phaser.add.image(0, 0, 'hackdrone_art').setDepth(18));
     }
   }
 
@@ -224,7 +225,7 @@ export class HackDrone extends WeaponBase {
           const sy = p.y + Math.sin(a) * orbit;
           this.ctx.fireBullet(sx, sy, Math.atan2(t.y - sy, t.x - sx), 340, dmg * 5, {
             target: t,
-            texture: 'hackdrone',
+            texture: 'hackdrone_art',
             pierce: 0,
             turnRate: 14,
             life: 1.2,
@@ -244,7 +245,7 @@ export class HackDrone extends WeaponBase {
       for (let t = 0; t < 12 && list.length; t++) {
         const e = list[(Math.random() * list.length) | 0];
         if (e.active && this.ctx.onScreen(e.x, e.y)) {
-          this.ctx.fireBullet(p.x, p.y, Math.atan2(e.y - p.y, e.x - p.x), 300, dmg * 3, { target: e, texture: 'hackdrone', pierce: 1, turnRate: 10 });
+          this.ctx.fireBullet(p.x, p.y, Math.atan2(e.y - p.y, e.x - p.x), 300, dmg * 3, { target: e, texture: 'hackdrone_art', pierce: 1, turnRate: 10 });
           break;
         }
       }
