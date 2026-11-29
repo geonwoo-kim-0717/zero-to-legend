@@ -401,16 +401,6 @@
     "despawnDistance": 700,
     "maxEnemies": 600
   },
-  "lighting": {
-    "note": "2D 빛 덮개(방식 2 시안): zones 챕터에서 화면을 darkness만큼 어둡게 덮고 빛 자리만 밝힘. tint는 빛 색 세기. player는 플레이어 주변 빛 반지름(px). neon: cell px 칸마다 chance 확률로 바닥 네온 웅덩이(반지름 r, 세기 a, 색 palette)",
-    "zones": ["slum"],
-    "darkness": 0.55,
-    "color": "#05030c",
-    "tint": 0.35,
-    "player": 150,
-    "colors": { "player": "#9fdcff", "muzzle": "#00e5f2", "enemyShot": "#ff2a3a", "boom": "#ff8a1f" },
-    "neon": { "cell": 320, "chance": 0.45, "r": 120, "a": 0.7, "palette": ["#ff2bd6", "#00e5f2", "#ff2a3a"] }
-  },
   "zoneCurve": {
     "note": "2·3챕터 일반 적 체력: 레벨이 이어지므로 직전 챕터 끝 체력 배율의 carry배에서 시작해 len초(챕터 보스 시각) 동안 (1+growth)배까지 오름. 1챕터는 hpCurve 그대로 (사용자 결정: 끝의 0.8배에서 시작)",
     "carry": 0.8,

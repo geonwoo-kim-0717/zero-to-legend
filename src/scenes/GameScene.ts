@@ -40,7 +40,6 @@ import { makeChipArt, chipArt, CHIP_COLOR } from '../ui/ChipArt';
 import { makeCrateArt } from '../ui/CrateArt';
 import { toneBackground } from '../ui/BgTone';
 import { CRATE_COLOR, crateKey } from '../ui/CrateArt';
-import { LightLayer, type Light } from '../systems/Lighting';
 import { chipShort } from '../ui/synergyText';
 import { drawStall, drawMarker } from '../ui/StationMarks';
 import { buildEquipPanel } from '../ui/EquipPanel';
@@ -63,12 +62,6 @@ const PSYCHO_TINT = 0xff4a5a;
 const rarityRank = (id: string) => Math.max(0, gameData.rarity.findIndex((r) => r.id === id));
 /** 띄우기 칩셋: 가장 높이 떴을 때 높이 (px) */
 const AIR_LIFT = 26;
-/** 2D 빛 덮개 설정 (game.json lighting, 색은 숫자로) */
-const LIGHT = (() => {
-  const L = (gameData as unknown as { lighting: { zones: string[]; darkness: number; color: string; tint: number; player: number; colors: Record<string, string>; neon: { cell: number; chance: number; r: number; a: number; palette: string[] } } }).lighting;
-  const hex = (c: string) => Phaser.Display.Color.HexStringToColor(c).color;
-  return { ...L, colors: Object.fromEntries(Object.entries(L.colors).map(([k, v]) => [k, hex(v)])) as Record<'player' | 'muzzle' | 'enemyShot' | 'boom', number>, neon: { ...L.neon, palette: L.neon.palette.map(hex) } };
-})();
 /** 기계 5단계 작은 드론: 사격 간격(초), 사거리, 한 발 피해 */
 const MINI_DRONE = { gap: 0.5, range: 180, damage: 12 };
 /** 공격 상태가 없는 접촉형 적: 플레이어에게 붙으면 공격 그림 */
@@ -876,8 +869,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.floorG = this.add.graphics().setDepth(1);
     this.rainFx = this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'rain').setOrigin(0).setScrollFactor(0).setDepth(144).setAlpha(0.7);
     this.fx = this.add.graphics().setDepth(17);
-    // 2D 빛 덮개 (방식 2 시안): 월드 효과(30) 위, 말풍선·HUD(90~) 아래
-    this.lightLayer = new LightLayer(this, LIGHT, VIEW_W, VIEW_H, 40);
     this.arenaG = this.add.graphics().setDepth(13);
     this.flashRect = this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0xffffff, 1).setOrigin(0).setScrollFactor(0).setDepth(142).setVisible(false);
 
@@ -1164,12 +1155,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private fxFrames = new Map<string, number>();
 
   playFx(name: string, x: number, y: number, o: FxOpts = {}): void {
-    // 빛 덮개: 폭발·총구·명중 그림에 맞춰 잠깐 번쩍
-    if (this.lightLayer?.enabled) {
-      if (/boom|blast|explo/.test(name)) this.lightLayer.flash(x, y, 60 * (o.scale ?? 1) + 30, LIGHT.colors.boom, 1, 0.35);
-      else if (/muzzle/.test(name)) this.lightLayer.flash(x, y, 34, LIGHT.colors.muzzle, 0.9, 0.08);
-      else if (/hit|impact|zap|slash/.test(name)) this.lightLayer.flash(x, y, 22, LIGHT.colors.muzzle, 0.6, 0.1);
-    }
     let n = this.fxFrames.get(name);
     if (n === undefined) {
       n = 0;
@@ -1595,8 +1580,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   burst(x: number, y: number, color: number, count: number): void {
-    // 빛 덮개: 큰 터짐은 잠깐 번쩍
-    if (count >= 6) this.lightLayer?.flash(x, y, 30 + count * 3, color, 0.9, 0.25);
     this.sparks.setParticleTint(color);
     this.sparks.explode(count, x, y);
   }
@@ -3122,7 +3105,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.updateChatter(dt);
     this.drawOverclockFx(realDt);
     this.updatePickups(dt);
-    if (this.lightLayer.enabled) this.lightLayer.draw(this.cameras.main, this.collectLights(), dt);
     this.updateHud();
 
     if (this.transitionT > 0 && (this.transitionT -= dt) <= 0) this.startZoneDialog();
@@ -3980,46 +3962,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.pickups.acquire().spawn(kind, x, y, v);
   }
 
-  /** 빛 덮개 (2D 조명 방식 2 시안) */
-  private lightLayer!: LightLayer;
-  private lightBuf: Light[] = [];
-
-  /** 이번 프레임에 켜진 빛: 플레이어 주변, 탄, 보급 상자·칩, 상점, 보스, 바닥 네온 웅덩이 */
-  private collectLights(): Light[] {
-    const L = this.lightBuf;
-    L.length = 0;
-    const C = LIGHT.colors;
-    const p = this.player;
-    L.push({ x: p.x, y: p.y, r: LIGHT.player, color: C.player, a: 1 });
-    let n = 0;
-    for (const b of this.bullets.items) if (b.active && n++ < 50) L.push({ x: b.x, y: b.y, r: 22, color: C.muzzle, a: 0.7 });
-    n = 0;
-    for (const b of this.enemyBullets.items) if (b.active && n++ < 50) L.push({ x: b.x, y: b.y, r: 18, color: C.enemyShot, a: 0.65 });
-    n = 0;
-    for (const k of this.pickups.items) {
-      if (!k.active) continue;
-      if (k.kind === 'chest') L.push({ x: k.x, y: k.y, r: 64, color: 0xffffff, a: 0.95 });
-      else if (k.kind === 'chip' && n++ < 40) L.push({ x: k.x, y: k.y, r: 18, color: C.muzzle, a: 0.55 });
-    }
-    for (const s of this.stations) if (s.t > 0) L.push({ x: s.x, y: s.y, r: 110, color: s.kind === 'shop' ? 0xfff23a : 0x39ff88, a: 0.95 });
-    if (this.boss?.active) L.push({ x: this.boss.x, y: this.boss.y, r: 90, color: C.enemyShot, a: 0.45 });
-    // 바닥 네온 웅덩이: 칸마다 정해진 자리에 (같은 칸은 늘 같은 빛, 조금 깜빡임)
-    const cam = this.cameras.main;
-    const v = { x: cam.scrollX, y: cam.scrollY, right: cam.scrollX + VIEW_W, bottom: cam.scrollY + VIEW_H };
-    const G = LIGHT.neon.cell;
-    for (let cx = Math.floor((v.x - G) / G); cx <= Math.floor((v.right + G) / G); cx++) {
-      for (let cy = Math.floor((v.y - G) / G); cy <= Math.floor((v.bottom + G) / G); cy++) {
-        const h = Math.abs(Math.sin(cx * 127.1 + cy * 311.7) * 43758.5453) % 1;
-        if (h > LIGHT.neon.chance) continue;
-        const h2 = Math.abs(Math.sin(cx * 269.5 + cy * 183.3) * 43758.5453) % 1;
-        const col = LIGHT.neon.palette[Math.floor(h2 * LIGHT.neon.palette.length)];
-        const flick = 0.85 + Math.sin(this.elapsed * (3 + h2 * 5) + h * 10) * 0.15;
-        L.push({ x: cx * G + h2 * G, y: cy * G + h * G, r: LIGHT.neon.r * (0.8 + h2 * 0.5), color: col, a: LIGHT.neon.a * flick });
-      }
-    }
-    return L;
-  }
-
   /** 화면 밖 보급 상자 방향 표시 (상자 그림, 가장자리) */
   private chestMarks: Phaser.GameObjects.Image[] = [];
 
@@ -4590,7 +4532,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 지금 구역의 바닥·비·규칙을 적용하고 구역 이름을 띄운다 */
   private applyZone(fanfare: boolean): void {
     const z = this.zone;
-    this.lightLayer.setEnabled(LIGHT.zones.includes(z.id));
     this.bg.setTexture(z.ground);
     this.skyline.setVisible(!!z.skyline);
     if (z.skyline) this.skyline.setTexture(z.skyline);
