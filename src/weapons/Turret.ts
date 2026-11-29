@@ -106,7 +106,7 @@ export class Turret extends WeaponBase {
                 this.hitCircle(hit.x, hit.y, r, dmg);
                 if (this.blasts.length < 30) this.blasts.push({ x: hit.x, y: hit.y, r, life: 0.3 });
                 // 폭발 범위 원 대신 폭발 그림 (사용자 결정: 폭발 범위 표시 원은 모두 없앰)
-                this.ctx.playFx('microMissile_boom', hit.x, hit.y, { scale: (r * 1.5) / 40, frameTime: 0.05, alpha: 0.9 });
+                this.ctx.playFx('microMissile_boomcore', hit.x, hit.y, { scale: (r * 1.5) / 40, frameTime: 0.08, alpha: 0.9 });
               },
             });
           }

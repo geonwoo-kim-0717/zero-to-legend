@@ -163,7 +163,8 @@ export class HackDrone extends WeaponBase {
         this.prev[i] = { x, y };
         continue;
       }
-      this.sprites[i].setVisible(true).setPosition(x, y).setRotation(a * 2);
+      // 드론 그림은 돌지 않고 궤도만 돎 (사용자 결정)
+      this.sprites[i].setVisible(true).setPosition(x, y);
       const pv = this.prev[i] ?? { x, y };
       this.prev[i] = { x, y };
       // 해킹 방벽 드론 근처에서는 드론이 먹통
@@ -233,6 +234,7 @@ export class HackDrone extends WeaponBase {
           this.ctx.fireBullet(sx, sy, Math.atan2(t.y - sy, t.x - sx), 340, dmg * 5, {
             target: t,
             texture: 'hackdrone_art',
+            upright: true,
             pierce: 0,
             turnRate: 14,
             life: 1.2,
@@ -254,7 +256,7 @@ export class HackDrone extends WeaponBase {
       for (let t = 0; t < 12 && list.length; t++) {
         const e = list[(Math.random() * list.length) | 0];
         if (e.active && this.ctx.onScreen(e.x, e.y)) {
-          this.ctx.fireBullet(p.x, p.y, Math.atan2(e.y - p.y, e.x - p.x), 300, dmg * 3, { target: e, texture: 'hackdrone_art', pierce: 1, turnRate: 10 });
+          this.ctx.fireBullet(p.x, p.y, Math.atan2(e.y - p.y, e.x - p.x), 300, dmg * 3, { target: e, texture: 'hackdrone_art', upright: true, pierce: 1, turnRate: 10 });
           break;
         }
       }

@@ -106,7 +106,7 @@ export class MicroMissile extends WeaponBase {
     const at = this.ctx.interceptEnemyBullet(p.x, p.y, INTERCEPT_R);
     if (!at) return false;
     this.ctx.fx.lineStyle(2, COLORS.yellow, 0.7).lineBetween(p.x, p.y, at.x, at.y);
-    this.ctx.playFx('microMissile_boom', at.x, at.y, { scale: 0.5, frameTime: 0.04, alpha: 0.9 });
+    this.ctx.playFx('microMissile_boomcore', at.x, at.y, { scale: 0.5, frameTime: 0.05, alpha: 0.9 });
     return true;
   }
 
@@ -151,7 +151,8 @@ export class MicroMissile extends WeaponBase {
         // 미사일 폭발음 (큰 탄두는 아래 explode)
         if (!big) this.ctx.sfx('missileboom');
         else this.bigMark = null;
-        this.ctx.playFx('microMissile_boom', hit.x, hit.y, { scale: (r * 1.5) / 40, frameTime: big ? 0.08 : 0.05, alpha: 0.9 });
+        // 폭발 그림은 번쩍임·불덩이 두 장만 (사용자 결정: 퍼지는 고리 장면 없앰)
+        this.ctx.playFx('microMissile_boomcore', hit.x, hit.y, { scale: (r * 1.5) / 40, frameTime: big ? 0.12 : 0.08, alpha: 0.9 });
         if (big) {
           this.ctx.screenFlash(0xff8a1f, 0.18, 220);
           this.ctx.burst(hit.x, hit.y, COLORS.orange, 24);

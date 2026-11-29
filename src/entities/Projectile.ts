@@ -3,6 +3,8 @@ import type { Enemy } from './Enemy';
 import type { DamageTag } from '../weapons/types';
 
 export interface BulletOpts {
+  /** true면 그림을 날아가는 쪽으로 돌리지 않음 (해킹 드론) */
+  upright?: boolean;
   pierce?: number;
   /** false면 관통해도 피해가 줄지 않음 (슬러그 탄·검기) */
   falloff?: boolean;
@@ -58,6 +60,9 @@ export class Projectile {
     this.sprite = scene.add.image(0, 0, 'bullet').setDepth(15).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
   }
 
+  /** 그림을 돌리지 않는 탄 */
+  private upright = false;
+
   fire(x: number, y: number, angle: number, speed: number, damage: number, o: BulletOpts = {}): void {
     this.active = true;
     this.x = x;
@@ -81,7 +86,8 @@ export class Projectile {
     const tex = o.texture ?? 'bullet';
     this.radius = o.radius ?? (tex === 'wave' ? 9 : 3);
     this.hits.length = 0;
-    this.sprite.setTexture(tex).setPosition(x, y).setVisible(true).setRotation(angle).setScale(o.scale ?? 1);
+    this.upright = !!o.upright;
+    this.sprite.setTexture(tex).setPosition(x, y).setVisible(true).setRotation(this.upright ? 0 : angle).setScale(o.scale ?? 1);
   }
 
   update(dt: number): void {
@@ -92,7 +98,7 @@ export class Projectile {
       const next = Phaser.Math.Angle.RotateTo(cur, want, this.turnRate * dt);
       this.vx = Math.cos(next) * this.speed;
       this.vy = Math.sin(next) * this.speed;
-      this.sprite.setRotation(next);
+      if (!this.upright) this.sprite.setRotation(next);
     }
     this.x += this.vx * dt;
     this.y += this.vy * dt;
