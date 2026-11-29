@@ -56,6 +56,7 @@ import { RANGED, type DirSense } from '../systems/Director';
 import visorAnchors from '../data/visor_anchors.json';
 import { setNormalDepth } from '../systems/normalDepth';
 import { CityMap } from '../systems/CityMap';
+import { makeTurretArt, aimTurretArt, turretMuzzle, tintTurretArt, alphaTurretArt, destroyTurretArt, type TurretArt } from '../weapons/turretArt';
 import { ra, rs } from '../weapons/rangeFx';
 /** 도시 시안 충돌: 플레이어 발 = 중심에서 아래로 12px, 탄은 발 높이로 10px 내려 본 점으로 판정 */
 const PLAYER_FOOT = 12;
@@ -841,7 +842,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.ambush = false;
     this.marks = new Map();
     this.fireZones = [];
-    for (const t of this.freeTurrets) t.img.destroy();
+    for (const t of this.freeTurrets) destroyTurretArt(t.img);
     this.freeTurrets = [];
     this.orbitalTargets = [];
     this.orbitalPick = -1;
@@ -4371,7 +4372,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 궤도 폭격 3줄 화염 지대 */
   private fireZones: { x: number; y: number; t: number }[] = [];
   /** 택티컬 5줄 무료 포탑 */
-  private freeTurrets: { x: number; y: number; t: number; fire: number; img: Phaser.GameObjects.Image }[] = [];
+  private freeTurrets: { x: number; y: number; t: number; fire: number; img: TurretArt; flash: number; aim: number }[] = [];
   /** 보스 기절 (궤도 폭격·해커 5줄): 남은 초, 다시 걸 수 있기까지 */
   private bossStunT = 0;
   private bossStunCd = 0;
@@ -4567,7 +4568,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
         for (let i = 0; i < os.v('turrets', 2); i++) {
           const x = this.aim.x + (i - 0.5) * 30;
           const y = this.aim.y + 6;
-          this.freeTurrets.push({ x, y, t: 10, fire: 0.3, img: this.add.image(x, y, 'turretw').setDepth(9).setTint(0x00e5f2) });
+          {
+            const art = makeTurretArt(this, x, y);
+            tintTurretArt(art, 0x7ff6ff);
+            this.freeTurrets.push({ x, y, t: 10, fire: 0.3, img: art, flash: 0, aim: 0 });
+          }
         }
       }
     } else if (this.specialId === 'hacker') {
@@ -4643,17 +4648,26 @@ export class GameScene extends Phaser.Scene implements GameContext {
     for (const t of this.freeTurrets) {
       t.t -= dt;
       t.fire -= dt;
-      if (t.t < 1) t.img.setAlpha(Math.floor(t.t * 10) % 2 ? 0.4 : 1);
+      if (t.t < 1) alphaTurretArt(t.img, Math.floor(t.t * 10) % 2 ? 0.4 : 1);
+      if (t.flash > 0) {
+        t.flash -= dt;
+        const m = turretMuzzle(t.x, t.y, t.aim);
+        this.glow(m.x, m.y, 70, 0xffd080, 1.6 * Math.max(0, t.flash / 0.08));
+      }
       if (t.fire > 0) continue;
       const near = this.grid.query(t.x, t.y, 150, this.chainBuf).filter((e) => e.active);
       const e = near.find((q) => this.isMarked(q)) ?? near.sort((a, b) => (a.x - t.x) ** 2 + (a.y - t.y) ** 2 - ((b.x - t.x) ** 2 + (b.y - t.y) ** 2))[0];
       if (!e) continue;
       t.fire = 0.35;
       const a = Math.atan2(e.y - t.y, e.x - t.x);
-      t.img.setRotation(a);
-      this.fireBullet(t.x, t.y, a, 340, 14 * this.stats.damageMul, { life: 0.6, turnRate: 0 });
+      aimTurretArt(t.img, a);
+      t.aim = a;
+      t.flash = 0.08;
+      const m = turretMuzzle(t.x, t.y, a);
+      this.playFx('turret_muzzle', m.x, m.y, { angle: a, originX: 0, scale: 0.6, frameTime: 0.03 });
+      this.fireBullet(m.x, m.y, a, 340, 14 * this.stats.damageMul, { life: 0.6, turnRate: 0 });
     }
-    for (const t of this.freeTurrets) if (t.t <= 0) t.img.destroy();
+    for (const t of this.freeTurrets) if (t.t <= 0) destroyTurretArt(t.img);
     this.freeTurrets = this.freeTurrets.filter((t) => t.t > 0);
   }
 
@@ -4870,7 +4884,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** 총구·폭발 이펙트가 나올 때 잠깐 켜지는 빛 */
   private cityFxLight(name: string, x: number, y: number, scale: number): void {
-    if (/muzzle|shotgun_blast/.test(name)) {
+    // 플레이어 총 번쩍임 (포탑 총구 그림은 제외: 포탑은 자기 포구에 빛을 따로 켬)
+    if (/muzzle|shotgun_blast/.test(name) && !name.startsWith('turret_')) {
       this.gunFlashT = 0.08;
       return;
     }

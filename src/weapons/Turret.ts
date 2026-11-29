@@ -3,6 +3,7 @@ import { WeaponBase } from './WeaponBase';
 import { COLORS } from '../config';
 import { ra, rs } from './rangeFx';
 import type { Enemy } from '../entities/Enemy';
+import { makeTurretArt, moveTurretArt, aimTurretArt, turretMuzzle, tintTurretArt, alphaTurretArt, destroyTurretArt, type TurretArt } from './turretArt';
 
 /** 포탑 유지 시간 (블랙마켓 상향: 6 → 8초) */
 const LIFE = 10;
@@ -14,6 +15,8 @@ const REPAIR_R = 70;
 const RAMP_SHOTS = 12;
 /** 방벽 포탑 조합: 탄을 막는 반경 */
 const WALL_R = 12;
+/** 발사 빛 시간 */
+const MUZZLE_FLASH = 0.08;
 
 interface Post {
   x: number;
@@ -24,7 +27,10 @@ interface Post {
   /** 휴대 포탑: 플레이어 기준 위치 */
   ox: number;
   oy: number;
-  img: Phaser.GameObjects.Image;
+  img: TurretArt;
+  /** 발사 빛 남은 시간 */
+  flash: number;
+  aim: number;
 }
 
 /** 포탑 배치: 잠깐 서 있는 자동 포탑. 한 번에 탄 2발 */
@@ -55,8 +61,8 @@ export class Turret extends WeaponBase {
       const oy = mobile ? Math.sin(a) * 34 : 6;
       const bx = mobile ? p.x : at.x;
       const by = mobile ? p.y : at.y;
-      const img = this.ctx.phaser.add.image(bx + ox, by + oy, 'turretw').setDepth(9);
-      this.posts.push({ x: bx + ox, y: by + oy, life: LIFE * (sentry ? 2 : 1), fire: 0.2, shots: 0, ox, oy, img });
+      const img = makeTurretArt(this.ctx.phaser, bx + ox, by + oy);
+      this.posts.push({ x: bx + ox, y: by + oy, life: LIFE * (sentry ? 2 : 1), fire: 0.2, shots: 0, ox, oy, img, flash: 0, aim: 0 });
       this.ctx.sfx('select');
     }
     const range = RANGE * this.area;
@@ -68,14 +74,20 @@ export class Turret extends WeaponBase {
       if (mobile) {
         t.x = p.x + t.ox;
         t.y = p.y + t.oy;
-        t.img.setPosition(t.x, t.y);
+        moveTurretArt(t.img, t.x, t.y);
       }
       gfx.lineStyle(1, COLORS.yellow, rs(0.15)).strokeCircle(t.x, t.y, range);
       if ((t.x - p.x) ** 2 + (t.y - p.y) ** 2 < REPAIR_R * REPAIR_R) nearPost = true;
       // 방벽 포탑 조합: 포탑 몸에 닿은 적 탄을 막음
       if (this.ctx.mod('combo.turretWall')) this.ctx.blockEnemyBullets(t.x, t.y, WALL_R);
       const jam = this.ctx.jammed(t.x, t.y);
-      t.img.setTint(jam ? 0x39ff88 : 0xffffff);
+      tintTurretArt(t.img, jam ? 0x39ff88 : 0xffffff);
+      // 발사 빛 (포구)
+      if (t.flash > 0) {
+        t.flash -= dt;
+        const m = turretMuzzle(t.x, t.y, t.aim);
+        this.ctx.glow(m.x, m.y, 70, 0xffd080, 1.6 * Math.max(0, t.flash / MUZZLE_FLASH));
+      }
       if (t.fire <= 0 && !jam) {
         // 택티컬 OS 2줄: 표식된 적을 먼저
         const e = this.markedNear(t.x, t.y, range) ?? this.nearest(t.x, t.y, range);
@@ -86,12 +98,15 @@ export class Turret extends WeaponBase {
           t.fire = (FIRE * this.ctx.stats.cooldownMul * this.ctx.weaponMul(this.id).cd) / this.ctx.odFireMul / heat;
           t.shots++;
           const a = Math.atan2(e.y - t.y, e.x - t.x);
-          t.img.setRotation(a);
-          // 기본 2발 (블랙마켓 상향), 센트리 네트워크는 3갈래 × 2발
+          aimTurretArt(t.img, a);
+          t.aim = a;
+          t.flash = MUZZLE_FLASH;
+          // 기본 2발 (블랙마켓 상향), 센트리 네트워크는 3갈래 × 2발. 탄과 발사 그림은 포구에서
           const dirs = sentry ? [-0.2, 0, 0.2] : [0];
           for (const s of dirs) {
-            this.ctx.playFx('turret_muzzle', t.x + Math.cos(a + s) * 7, t.y + Math.sin(a + s) * 7, { angle: a + s, originX: 0 });
-            for (const k of [-0.06, 0.06]) this.ctx.fireBullet(t.x, t.y, a + s + k, 340, this.damage, { life: 0.6, turnRate: 0 });
+            const m = turretMuzzle(t.x, t.y, a + s);
+            this.ctx.playFx('turret_muzzle', m.x, m.y, { angle: a + s, originX: 0, scale: 0.6, frameTime: 0.03 });
+            for (const k of [-0.06, 0.06]) this.ctx.fireBullet(m.x, m.y, a + s + k, 340, this.damage, { life: 0.6, turnRate: 0 });
           }
           // 전설: 로켓 포탑 (3발마다 폭발 로켓)
           if (this.has('rocketPost') && t.shots % 3 === 0) {
@@ -112,7 +127,7 @@ export class Turret extends WeaponBase {
           }
         }
       }
-      if (t.life < 1) t.img.setAlpha(Math.floor(t.life * 10) % 2 ? 0.4 : 1);
+      if (t.life < 1) alphaTurretArt(t.img, Math.floor(t.life * 10) % 2 ? 0.4 : 1);
     }
     // 전설: 수리 포탑
     if (nearPost && this.has('repairPost')) this.ctx.heal(dt, true);
@@ -156,16 +171,16 @@ export class Turret extends WeaponBase {
   private expire(t: Post): void {
     // 개편 2-2 기계 4단계: 포탑이 사라질 때 폭발
     const boom = this.ctx.mod('syn.mech4');
-    if (boom && t.img.active) {
+    if (boom && t.img.base.active) {
       this.hitCircle(t.x, t.y, boom.r ?? 60, (boom.dmg ?? 60) * this.ctx.stats.damageMul);
       if (this.blasts.length < 30) this.blasts.push({ x: t.x, y: t.y, r: boom.r ?? 60, life: 0.3 });
       this.ctx.playFx('proxMine_boom', t.x, t.y, { scale: ((boom.r ?? 60) * 1.5) / 48, frameTime: 0.06, alpha: 0.9 });
     }
     t.life = 0;
-    t.img.destroy();
+    destroyTurretArt(t.img);
   }
 
   destroy(): void {
-    for (const t of this.posts) t.img.destroy();
+    for (const t of this.posts) destroyTurretArt(t.img);
   }
 }
