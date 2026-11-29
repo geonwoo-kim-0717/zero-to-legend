@@ -46,7 +46,7 @@ export class Monowire extends WeaponBase {
         if (this.has('rewind')) this.rewinds.push({ angle: base + i * step, t: 0.16 });
       }
       this.puppetLeft = 0;
-      this.ctx.sfx('slash');
+      this.ctx.sfx('monowire');
     }
     // 잡아채기 조합: 대시가 끝나면 주변 적을 플레이어 쪽으로 끌어당김
     const yank = this.ctx.mod('combo.wireYank');
@@ -66,14 +66,14 @@ export class Monowire extends WeaponBase {
     if (this.has('laserNet') && (this.netT -= dt) <= 0) {
       this.netT = 4;
       for (let i = 0; i < 8; i++) this.lash((i / 8) * Math.PI * 2, 1.5, true);
-      this.ctx.sfx('slash');
+      this.ctx.sfx('monowire');
     }
     // 신화: 절단 폭풍 (0.9초 동안 세 바퀴)
     if (this.has('cutStorm') && this.spin < 0 && (this.stormT -= dt) <= 0) {
       this.stormT = 6;
       this.spin = 0.9;
       this.spinStep = 0;
-      this.ctx.sfx('slash');
+      this.ctx.sfx('monowire');
     }
     if (this.spin >= 0) {
       this.spin -= dt;

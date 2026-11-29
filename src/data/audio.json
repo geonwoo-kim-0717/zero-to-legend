@@ -194,6 +194,11 @@
       "minGap": 300,
       "detune": 0
     },
+    "shipin": {
+      "volume": 0.7,
+      "minGap": 1000,
+      "detune": 0
+    },
     "shiphover": {
       "volume": 0.65,
       "minGap": 1000,
@@ -224,6 +229,7 @@
     "maxMs": 12000,
     "keep": [
       "raidsiren",
+      "shipin",
       "shiphover",
       "trooperland"
     ]

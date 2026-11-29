@@ -143,7 +143,9 @@ SYNTHS = {'start': start, 'raidsiren': raidsiren, 'trooperdash': trooperdash, 't
           'levelup': levelup, 'dash': dash, 'shotgun': shotgun}
 # 마지막 저역 통과 (Hz)
 TOP = {'start': 9000, 'raidsiren': 9000, 'trooperdash': 7000, 'trooperland': 9000, 'levelup': 16000, 'dash': 9000, 'shotgun': 6000}
+# 게임에 넣은 시안 (0부터): 사용자가 고른 것 — 대시 3, 레벨업 2, 습격 경보 1, 샷건 1, 강하병 대시 3 (출격·강하병 착지는 고르지 않아 기존 소리 유지)
 VARIANTS = {k: 0 for k in SYNTHS}
+VARIANTS.update({'dash': 2, 'levelup': 1, 'raidsiren': 0, 'shotgun': 0, 'trooperdash': 2})
 
 
 def finish(x, top, drive=1.2):
@@ -157,7 +159,8 @@ def finish(x, top, drive=1.2):
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     out = args[0] if args else os.path.join(os.path.dirname(__file__), '../../public/audio/sfx')
-    only = next((a[7:].split(',') for a in sys.argv[1:] if a.startswith('--only=')), list(SYNTHS))
+    # 기본으로 쓰는 키 (출격·강하병 착지는 아직 고른 시안이 없어 public 파일을 덮어쓰지 않음)
+    only = next((a[7:].split(',') for a in sys.argv[1:] if a.startswith('--only=')), ['dash', 'levelup', 'raidsiren', 'shotgun', 'trooperdash'])
     os.makedirs(out, exist_ok=True)
     for key in only:
         vs = range(3) if '--all' in sys.argv else [VARIANTS[key]]

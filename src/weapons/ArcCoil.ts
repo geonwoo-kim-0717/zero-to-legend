@@ -32,7 +32,7 @@ export class ArcCoil extends WeaponBase {
         p.attackPose(first.x, 0.15);
         this.timer = this.interval;
         this.chain(p.x, p.y, first);
-        this.ctx.sfx('glitch');
+        this.ctx.sfx('arccoil');
       }
     }
     // 신화: 뇌우
@@ -52,14 +52,14 @@ export class ArcCoil extends WeaponBase {
       this.hitCircle(p.x, p.y, 100 * this.area, this.damage, undefined, (e) => {
         if (this.bolts.length < 60) this.bolts.push({ pts: this.zigzag(p.x, p.y, e.x, e.y), life: 0.15 });
       });
-      this.ctx.sfx('glitch');
+      this.ctx.sfx('arccoil');
     }
     // 신화: 번개 질주 (대시가 끝나면 지나간 길에 번개)
     const dp = this.ctx.dashPath;
     if (dp && this.has('boltDash')) {
       this.hitLine(dp.x1, dp.y1, dp.x2, dp.y2, 16, this.damage * 2);
       this.bolts.push({ pts: this.zigzag(dp.x1, dp.y1, dp.x2, dp.y2), life: 0.25 });
-      this.ctx.sfx('glitch');
+      this.ctx.sfx('arccoil');
     }
     for (const c of this.cages) {
       c.t -= dt;
