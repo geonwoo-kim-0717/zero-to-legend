@@ -118,8 +118,6 @@ export class PlasmaGrenade extends WeaponBase {
       b.life -= dt;
       const t = Math.max(0, b.life / 0.25);
       // 큰 폭발일수록 채우기를 옅게 해서 화면이 가려지지 않게
-      gfx.fillStyle(COLORS.magenta, ra(0.08 * t * Math.min(1, 60 / b.r))).fillCircle(b.x, b.y, b.r * (1.1 - t * 0.3));
-      gfx.lineStyle(2, COLORS.yellow, rs(t)).strokeCircle(b.x, b.y, b.r * (1.1 - t * 0.3));
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
   }

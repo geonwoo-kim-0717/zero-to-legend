@@ -105,6 +105,8 @@ export class Turret extends WeaponBase {
               onHit: (hit) => {
                 this.hitCircle(hit.x, hit.y, r, dmg);
                 if (this.blasts.length < 30) this.blasts.push({ x: hit.x, y: hit.y, r, life: 0.3 });
+                // 폭발 범위 원 대신 폭발 그림 (사용자 결정: 폭발 범위 표시 원은 모두 없앰)
+                this.ctx.playFx('microMissile_boom', hit.x, hit.y, { scale: (r * 1.5) / 40, frameTime: 0.05, alpha: 0.9 });
               },
             });
           }
@@ -131,7 +133,6 @@ export class Turret extends WeaponBase {
     this.posts = this.posts.filter((o) => o.life > 0);
     for (const b of this.blasts) {
       b.life -= dt;
-      gfx.lineStyle(2, COLORS.orange, rs(b.life / 0.3)).strokeCircle(b.x, b.y, b.r * (1.2 - b.life));
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
   }
@@ -158,6 +159,7 @@ export class Turret extends WeaponBase {
     if (boom && t.img.active) {
       this.hitCircle(t.x, t.y, boom.r ?? 60, (boom.dmg ?? 60) * this.ctx.stats.damageMul);
       if (this.blasts.length < 30) this.blasts.push({ x: t.x, y: t.y, r: boom.r ?? 60, life: 0.3 });
+      this.ctx.playFx('proxMine_boom', t.x, t.y, { scale: ((boom.r ?? 60) * 1.5) / 48, frameTime: 0.06, alpha: 0.9 });
     }
     t.life = 0;
     t.img.destroy();

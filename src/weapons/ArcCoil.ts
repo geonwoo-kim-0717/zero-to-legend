@@ -110,8 +110,6 @@ export class ArcCoil extends WeaponBase {
     }
     for (const b of this.blasts) {
       b.life -= dt;
-      gfx.fillStyle(COLORS.cyan, ra((b.life / 0.2) * 0.3)).fillCircle(b.x, b.y, b.r);
-      gfx.lineStyle(1, 0xffffff, rs(b.life / 0.2)).strokeCircle(b.x, b.y, b.r);
       this.ctx.glow(b.x, b.y, b.r * 1.2, COLORS.cyan, 1.4 * (b.life / 0.2));
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
@@ -151,6 +149,8 @@ export class ArcCoil extends WeaponBase {
       const r = endR * this.area;
       this.hitCircle(from.x, from.y, r, this.damage);
       this.blasts.push({ x: from.x, y: from.y, r, life: 0.2 });
+      // 폭발 범위 원 대신 방전 그림을 범위 크기로 (사용자 결정: 폭발 범위 표시 원은 모두 없앰)
+      this.ctx.playFx('arcCoil_hit', from.x, from.y, { scale: (r * 1.6) / 16, frameTime: 0.05 });
     }
     // 신화: 테슬라 감옥
     if (this.has('teslaCage') && chain.length > 1 && this.cages.length < 6) this.cages.push({ list: chain, t: 2, acc: 0 });

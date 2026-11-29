@@ -101,8 +101,6 @@ export class ProxMine extends WeaponBase {
     this.mines = this.mines.filter((o) => o.life > 0);
     for (const b of this.blasts) {
       b.life -= dt;
-      gfx.fillStyle(COLORS.orange, ra((b.life / 0.3) * 0.4)).fillCircle(b.x, b.y, b.r);
-      gfx.lineStyle(2, COLORS.yellow, rs(b.life / 0.3)).strokeCircle(b.x, b.y, b.r);
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
   }

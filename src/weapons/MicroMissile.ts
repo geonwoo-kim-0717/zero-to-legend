@@ -76,8 +76,6 @@ export class MicroMissile extends WeaponBase {
     }
     for (const b of this.blasts) {
       b.life -= dt;
-      gfx.fillStyle(COLORS.orange, ra((b.life / 0.25) * 0.35)).fillCircle(b.x, b.y, b.r);
-      gfx.lineStyle(1, COLORS.yellow, rs(b.life / 0.25)).strokeCircle(b.x, b.y, b.r);
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
     this.tickEffects(dt, COLORS.orange);
