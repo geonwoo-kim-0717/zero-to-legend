@@ -9,6 +9,8 @@ const BASE_ORBIT = 60;
 const HIT_R = 8;
 /** 드론 레이저 색 (사용자 결정: 빨간 레이저) */
 const LASER_RED = 0xff2a3a;
+/** 드론 눈 밝기 (움짤 30장, 0~1): 눈 빛 세기에 씀 */
+const EYE = [0.16, 0.14, 0.16, 0.14, 0.1, 0.05, 0, 0.03, 0.76, 0.9, 0.89, 0.96, 0.96, 0.92, 0.9, 0.85, 0.83, 0.81, 0.71, 0.71, 0.78, 0.9, 0.94, 0.97, 1, 0.98, 0.96, 0.96, 0.88, 0.82];
 
 interface Zap {
   x1: number;
@@ -101,7 +103,7 @@ export class HackDrone extends WeaponBase {
   private syncSprites(): void {
     while (this.sprites.length < this.droneCount) {
       // 해킹 드론 그림 (사용자 시안, 16px). 어두운 몸체라 더하기 섞기 없이 그대로
-      this.sprites.push(this.ctx.phaser.add.image(0, 0, 'hackdrone_art').setDepth(18));
+      this.sprites.push(this.ctx.phaser.add.image(0, 0, 'hackdrone_anim', '0').setDepth(18));
     }
   }
 
@@ -163,8 +165,10 @@ export class HackDrone extends WeaponBase {
         this.prev[i] = { x, y };
         continue;
       }
-      // 드론 그림은 돌지 않고 궤도만 돎 (사용자 결정)
-      this.sprites[i].setVisible(true).setPosition(x, y);
+      // 드론 그림은 돌지 않고 궤도만 돎 (사용자 결정). 붉은 눈 깜빡임(10fps 30장)에 맞춰 붉은 빛
+      const fr = (Math.floor(this.clock * 10) + i * 7) % 30;
+      this.sprites[i].setVisible(true).setPosition(x, y).setFrame(String(fr));
+      this.ctx.glow(x, y, 42, LASER_RED, 0.35 + 0.9 * EYE[fr]);
       const pv = this.prev[i] ?? { x, y };
       this.prev[i] = { x, y };
       // 해킹 방벽 드론 근처에서는 드론이 먹통
