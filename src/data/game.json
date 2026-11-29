@@ -809,7 +809,7 @@
     "stagesNote": "챕터(구역 id)별 조명 조절. 조명 조절 아티팩트에서 맞춘 값을 여기에 넣는다. ambient = 빛 없는 곳의 밝기, stationTint = 가게 컨테이너 몸체 밝기, depthGround·depthObject = 바닥·구조물 노멀맵 깊이(1 = 원본, 0 = 평평), structLight·structRadius = 구조물 빛 세기·반지름 배율, emis = 빛나는 그림 진하기, gun·missile·boom·weapon·chest = 총·미사일·폭발·무기 발광·상자 빛 세기 배율",
     "stages": {
       "slum": { "ambient": "#7c7a96", "stationTint": "#a29fba", "depthGround": 1, "depthObject": 1, "structLight": 1, "structRadius": 1, "emis": 1, "gun": 1, "missile": 1, "boom": 1, "weapon": 1, "chest": 1 },
-      "industrial": { "ambient": "#7c7a96", "stationTint": "#a29fba", "depthGround": 1, "depthObject": 1, "structLight": 1, "structRadius": 1, "emis": 1, "gun": 1, "missile": 1, "boom": 1, "weapon": 1, "chest": 1 },
+      "industrial": { "ambient": "#9795b7", "stationTint": "#a29fba", "depthGround": 1, "depthObject": 1, "structLight": 1, "structRadius": 1, "emis": 0.55, "gun": 1, "missile": 1, "boom": 1, "weapon": 1, "chest": 1 },
       "tower": { "ambient": "#7c7a96", "stationTint": "#a29fba", "depthGround": 1, "depthObject": 1, "structLight": 1, "structRadius": 1, "emis": 1, "gun": 1, "missile": 1, "boom": 1, "weapon": 1, "chest": 1 }
     },
     "gun": { "r": 150, "color": "#ffe2b0", "base": 1.3, "flash": 1.8 },

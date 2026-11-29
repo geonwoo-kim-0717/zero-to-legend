@@ -103,6 +103,10 @@ interface StageTune {
   chest: number;
 }
 const DEFAULT_TUNE: StageTune = { ambient: gameData.city.ambient, stationTint: gameData.city.stationTint, depthGround: 1, depthObject: 1, structLight: 1, structRadius: 1, emis: 1, gun: 1, missile: 1, boom: 1, weapon: 1, chest: 1 };
+/** 그레고르 컨테이너 그림(city_container): 바닥면 가운데에서 그림 밑변까지 거리, 떨어진 뒤 남는 시간·흐려지는 시간(초) */
+const CONTAINER_FOOT = 21;
+const CONTAINER_STAY = 0.5;
+const CONTAINER_FADE = 0.5;
 type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
@@ -880,7 +884,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.hookHead = null;
     this.hookTrail = null;
     this.bossDbg = null;
-    this.containers = [];
+    this.clearContainers();
     this.clearPlasma();
     this.basiliGlow = null;
     this.xmLayers = null;
@@ -1850,7 +1854,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.basiliReflect?.setVisible(false);
       this.basiliHalo?.setVisible(false);
       this.stompRings = [];
-      this.containers = [];
+      this.clearContainers();
       this.clearPlasma();
       this.hideXm4Layers();
       this.bossDef = null;
@@ -3824,7 +3828,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.basiliReflect?.setVisible(false);
       this.basiliHalo?.setVisible(false);
       this.stompRings = [];
-      this.containers = [];
+      this.clearContainers();
       this.clearPlasma();
       // XM-4 다리·반사광 겹 (몸통은 보스 스프라이트라 e.kill()로 사라짐)
       this.hideXm4Layers();
@@ -6249,7 +6253,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private bossGod = false;
 
   /** 그레고르 컨테이너: 떨어질 자리, 남은 시간, 이미 떨어졌는지 */
-  private containers: { x: number; y: number; t: number; hit: boolean }[] = [];
+  private containers: { x: number; y: number; t: number; hit: boolean; img?: Phaser.GameObjects.Image }[] = [];
+
+  /** 그레고르 컨테이너 모두 치움 (그림까지) */
+  private clearContainers(): void {
+    for (const c of this.containers) c.img?.destroy();
+    this.containers = [];
+  }
 
   /** 컨테이너 낙하 진행: 바닥 그림자(예고) → 위에서 떨어져 반경 안 피해 + 먼지·흔들림 */
   private updateContainers(b: Enemy, gz: GregorDef, dt: number): void {
@@ -6262,23 +6272,30 @@ export class GameScene extends Phaser.Scene implements GameContext {
         // 그림자: 떨어질수록 진해지고 커짐
         this.fx.fillStyle(0x000000, 0.25 + 0.35 * k).fillEllipse(c.x, c.y, D.radius * 2 * (0.4 + 0.6 * k), D.radius * 1.2 * (0.4 + 0.6 * k));
         this.fx.lineStyle(1.5, 0xff2a3a, MARK_A * (0.4 + 0.4 * k)).strokeEllipse(c.x, c.y, D.radius * 2, D.radius * 1.2);
-        // 마지막 0.3초: 위에서 컨테이너가 내려옴 (임시 도형)
+        // 마지막 0.3초: 위에서 컨테이너가 내려옴 (1챕터 컨테이너 구조물 그림, 사용자 결정). 그림 바닥면 가운데가 그림자 가운데에 닿게
         if (c.t < 0.3) {
           const h = (c.t / 0.3) * D.height;
-          this.fx.fillStyle(0x5a6270, 1).fillRect(c.x - D.radius * 0.8, c.y - h - D.radius * 1.1, D.radius * 1.6, D.radius * 1.1);
-          this.fx.lineStyle(2, 0xff8a1f, 1).strokeRect(c.x - D.radius * 0.8, c.y - h - D.radius * 1.1, D.radius * 1.6, D.radius * 1.1);
+          if (!c.img) {
+            c.img = this.add.image(c.x, c.y, 'city_container').setOrigin(0.5, 1).setDepth(60);
+            if (this.cityLights) c.img.setPipeline('Light2D');
+          }
+          c.img.setPosition(c.x, c.y + CONTAINER_FOOT - h);
         }
       } else if (!c.hit) {
         c.hit = true;
         const nx = (p.x - c.x) / D.radius;
         const ny = (p.y - c.y) / (D.radius * 0.6);
         if (p.invuln <= 0 && nx * nx + ny * ny <= 1) this.hurtPlayer(D.damage, { kind: 'boss', id: b.id });
+        c.img?.setPosition(c.x, c.y + CONTAINER_FOOT).setDepth(9.5);
         this.playSheet('fx_land_dust', 18, c.x, c.y + 4, 56 / 112, 30 / 40, 14, 9.5);
         this.shake(140, 0.01);
         Sound.play('explode');
       }
     }
-    this.containers = this.containers.filter((c) => c.t > -0.05 || !c.hit);
+    // 떨어진 컨테이너는 잠깐 남았다가 흐려지며 사라짐 (막지는 않음)
+    for (const c of this.containers) if (c.hit && c.img) c.img.setAlpha(Phaser.Math.Clamp(1 + (c.t + CONTAINER_STAY) / CONTAINER_FADE, 0, 1));
+    for (const c of this.containers) if (c.hit && c.t <= -(CONTAINER_STAY + CONTAINER_FADE)) c.img?.destroy();
+    this.containers = this.containers.filter((c) => !c.hit || c.t > -(CONTAINER_STAY + CONTAINER_FADE));
   }
 
   /** XM-4 그림 정보 (boss2_anim.json). 그림이 없으면 null (임시 도형) */
@@ -7929,7 +7946,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.time.delayedCall(450, () => Sound.play('bosswarn'));
     Sound.music('boss', 1200);
     // 등장 연출이 따로 없는 보스(그레고르 등): 나타나자마자 클로즈업 + 등장 대사
-    this.containers = [];
+    this.clearContainers();
     this.clearPlasma();
     const cdi = (def as { cine?: CineDef; entrance?: unknown; basili?: unknown }).cine;
     if (this.boss && cdi?.intro && !(def as { entrance?: unknown }).entrance && !(def as { basili?: unknown }).basili) this.startCine(this.boss, cdi.intro, 0.4);
