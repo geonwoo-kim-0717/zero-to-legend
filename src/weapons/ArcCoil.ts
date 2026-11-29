@@ -5,6 +5,8 @@ import { COLORS } from '../config';
 
 const RANGE = 200;
 const HOP = 90;
+/** 테슬라 감옥 울타리 한 칸 최대 길이 (px) */
+const CAGE_MAX = 60;
 /** 약점 방전 조합: 한 번 연쇄에 치명타로 늘어나는 최대 수 */
 const CRIT_HOP_MAX = 5;
 
@@ -72,6 +74,8 @@ export class ArcCoil extends WeaponBase {
       for (let i = 0; i + 1 < live.length; i++) {
         const a = live[i];
         const b = live[i + 1];
+        // 울타리 한 칸 최대 길이: 적이 흩어져 멀어진 칸은 끊김 (사용자 결정: 화면을 가로지르던 긴 울타리)
+        if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 > CAGE_MAX * CAGE_MAX) continue;
         fx.lineStyle(1, COLORS.cyan, 0.6).lineBetween(a.x, a.y, b.x, b.y);
         if (zap) this.hitLine(a.x, a.y, b.x, b.y, 4, this.damage * 0.4);
       }
