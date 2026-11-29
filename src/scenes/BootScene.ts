@@ -7,6 +7,29 @@ import enemies from '../data/enemies.json';
 // src/assets/*.png 를 모두 data URI로 포함하고, 파일 이름을 텍스처 키로 쓴다
 const PNGS = import.meta.glob('../assets/*.png', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
 const PIXEL_ART: [string, string][] = Object.entries(PNGS).map(([path, url]) => [path.split('/').pop()!.replace('.png', ''), url]);
+// 1챕터 도시 시안: 도로·구조물 그림과 엔진 조명용 노멀맵(<이름>_n). 파일로 따로 내보낸다 (data URI로 넣으면 첫 화면이 무거워짐)
+const CITY = import.meta.glob('../assets/city/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const CITY_URL = new Map(Object.entries(CITY).map(([path, url]) => [path.split('/').pop()!.replace('.png', ''), url]));
+
+function loadImg(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`image ${url} failed to load`));
+    img.src = url;
+  });
+}
+/** 도시 그림을 노멀맵과 짝지어 등록. ground_n은 바닥 텍스처에 나중에 붙이도록 따로 둔다 */
+async function loadCity(scene: Phaser.Scene): Promise<void> {
+  const keys = [...CITY_URL.keys()].filter((k) => !k.endsWith('_n'));
+  await Promise.all(
+    keys.map(async (k) => {
+      const [img, nm] = await Promise.all([loadImg(CITY_URL.get(k)!), CITY_URL.has(`${k}_n`) ? loadImg(CITY_URL.get(`${k}_n`)!) : Promise.resolve(undefined)]);
+      scene.textures.addImage(k, img, nm);
+    }),
+  );
+  if (CITY_URL.has('ground_n')) scene.textures.addImage('ground_n', await loadImg(CITY_URL.get('ground_n')!));
+}
 
 /**
  * 적 그림의 바깥 윤곽선(검정)을 옅은 보라빛으로 바꾼다.
@@ -187,7 +210,7 @@ export class BootScene extends Phaser.Scene {
           new Promise((r) => setTimeout(r, 2000)),
         ])
       : Promise.resolve();
-    Promise.all([ready.catch(() => undefined), ...PIXEL_ART.map(([k, u]) => loadTexture(this, k, u))])
+    Promise.all([ready.catch(() => undefined), loadCity(this), ...PIXEL_ART.map(([k, u]) => loadTexture(this, k, u))])
       .then(() => {
         // 효과 시트: 한 장 그림을 같은 크기 칸으로 잘라 프레임 '0'..'n-1' 로 등록 (왼쪽 위부터 가로 순서)
         for (const [key, [fw, fh, n, cols]] of Object.entries(SHEETS)) {

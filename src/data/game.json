@@ -793,5 +793,13 @@
     "floorAlpha": 0.45
   },
   "bossScale": 1.3,
-  "bossMarkAlpha": 0.5
+  "bossMarkAlpha": 0.5,
+  "cityNote": "1챕터 도시 시안 (사용자 결정): 도로망·구조물 배치 규칙(src/systems/CityMap.ts), 구조물이 플레이어·적·탄을 막음. 엔진 조명(노멀맵)은 바닥·도로·구조물에만, 빛은 총·미사일·폭발·간판. ambient = 빛이 없는 곳의 밝기",
+  "city": {
+    "zones": ["slum"],
+    "ambient": "#5c5a78",
+    "gun": { "r": 150, "color": "#ffe2b0", "base": 1.3, "flash": 1.8 },
+    "missile": { "r": 70, "color": "#ff9a3a", "i": 1.6, "max": 3 },
+    "boom": { "r": 100, "color": "#ff7a20", "i": 2.6, "life": 0.4, "max": 4 }
+  }
 }

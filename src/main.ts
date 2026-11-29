@@ -15,6 +15,8 @@ const game = new Phaser.Game({
   width: VIEW_W * ZOOM,
   height: VIEW_H * ZOOM,
   pixelArt: true,
+  // 1챕터 도시 시안 엔진 조명: 한 화면 최대 빛 개수 (총·미사일·폭발·간판)
+  maxLights: 10,
   backgroundColor: '#07060f',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [BootScene, TitleScene, HideoutScene, GameScene, ResultScene],

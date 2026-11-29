@@ -54,6 +54,7 @@ import { t as tr, I18n } from '../i18n';
 import { pickAct, roleOf, type Role } from '../systems/SquadBrain';
 import { RANGED, type DirSense } from '../systems/Director';
 import visorAnchors from '../data/visor_anchors.json';
+import { CityMap } from '../systems/CityMap';
 
 /** 아군이 된 적 빛깔 (사이코시스 광폭화는 빨간빛) */
 const CHARM_TINT = 0xff2bd6;
@@ -413,6 +414,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 블랙 실드 회피 때 퍼지는 붉은 원 */
   private dodgeRings: { x: number; y: number; r: number; life: number }[] = [];
   private floorG!: Phaser.GameObjects.Graphics;
+  /** 1챕터 도시 시안: 도로망·구조물·엔진 조명 */
+  private city!: CityMap;
+  private cityLights: { gun: Phaser.GameObjects.Light; missiles: Phaser.GameObjects.Light[]; booms: { l: Phaser.GameObjects.Light; t: number; life: number; i: number }[] } | null = null;
+  private gunFlashT = 0;
   private laser: { phase: 'idle' | 'warn' | 'fire'; t: number; lines: number[][]; hit: boolean } = { phase: 'idle', t: 5, lines: [], hit: false };
   private dialog: { lines: Line[]; i: number; box: Phaser.GameObjects.Container; text: Phaser.GameObjects.Text; full: string; shown: number; ev: Phaser.Time.TimerEvent | null; done: () => void } | null = null;
   /** 히트 레벨 (최종 클리어 뒤 고르는 난이도) */
@@ -864,7 +869,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.cameras.main.setBackgroundColor(COLORS.bg);
     // UI: 배경 채도 30% 낮춤 (텍스처 자체를 바꿔 끼움, 클로즈업 확대에도 잘리지 않음)
     toneBackground(this, ['skyline_ch1', ...new Set(ZONES.flatMap((z) => [z.ground, z.skyline].filter((k): k is string => !!k)))]);
+    // 도시 시안 엔진 조명: 바닥 그림에 요철(노멀맵)을 붙임 (채도 낮춘 그림으로 바꿔 끼운 뒤라 여기서)
+    const gTex = this.textures.get('ground');
+    if (this.textures.exists('ground_n') && !gTex.dataSource.length) gTex.setDataSource(this.textures.get('ground_n').getSourceImage() as HTMLImageElement);
     this.bg = this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'ground').setOrigin(0).setScrollFactor(0).setDepth(0);
+    this.city = new CityMap(this);
+    this.cityLights = null;
+    this.gunFlashT = 0;
     this.skyline = this.add.tileSprite(0, 0, VIEW_W, 150, 'skyline_ch1').setOrigin(0).setScrollFactor(0).setDepth(1.5); // 바닥 무늬(컨베이어 등) 위, 아이템·적 아래
     this.floorG = this.add.graphics().setDepth(1);
     this.rainFx = this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'rain').setOrigin(0).setScrollFactor(0).setDepth(144).setAlpha(0.7);
@@ -1155,6 +1166,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private fxFrames = new Map<string, number>();
 
   playFx(name: string, x: number, y: number, o: FxOpts = {}): void {
+    if (this.cityLights) this.cityFxLight(name, x, y, o.scale ?? 1);
     let n = this.fxFrames.get(name);
     if (n === undefined) {
       n = 0;
@@ -1189,6 +1201,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   fireBullet(x: number, y: number, angle: number, speed: number, damage: number, opts?: BulletOpts): void {
     const b = this.bullets.acquire();
+    if (this.cityLights && (x - this.player.x) ** 2 + (y - this.player.y) ** 2 < 30 * 30) this.gunFlashT = 0.07;
     b.fire(x, y, angle, speed, damage, opts);
     b.src = this.dmgSrc;
   }
@@ -2319,6 +2332,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (kinds.includes('shop')) this.shopsSeen++;
     // 이미 떠 있는 곳과 겹치지 않게 방향을 돌림
     kinds.forEach((k, i) => this.stations.push(make(k, a + i * 2.2)));
+    for (const st of this.stations) this.city.clearCircle(st.x, st.y, 70);
     // 진이 알려 줌
     this.phoneMsg(tr(kinds.length > 1 ? 'station.notice' : `station.notice.${kinds[0]}`));
   }
@@ -2926,6 +2940,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 포털에 '지금 조작 중인지' 알림 (레벨업·대화·일시정지·이월 화면은 플레이 아님)
     Ads.setPlaying(this.state === 'play');
     this.syncOdFx();
+    // 도시 시안: 대화·레벨업 중에도 주변 구획은 깔려 있어야 함
+    if (this.city.enabled) this.city.update(this.cameras.main, VIEW_W, VIEW_H);
     if (this.state !== 'play') return;
     // 2배속은 한 번에 큰 걸음 대신 작은 걸음 여러 번 (빠른 탄이 적을 뚫고 지나가지 않게)
     const total = Math.min(deltaMs / 1000, 0.05) * this.gameSpeed;
@@ -3032,6 +3048,18 @@ export class GameScene extends Phaser.Scene implements GameContext {
       p.sprite.setPosition(p.x, p.y);
       p.glow.setPosition(p.x, p.y);
     }
+    if (this.city.enabled) {
+      // 도시 시안: 구조물이 플레이어를 막음. 구조물 그림 뒤로 지나가면 그림이 플레이어를 가린다
+      const r = this.city.resolve(p.x, p.y, p.radius + 2);
+      if (r.hit) {
+        p.x = r.x;
+        p.y = r.y;
+        p.sprite.setPosition(p.x, p.y);
+        p.glow.setPosition(p.x, p.y);
+      }
+      p.sprite.setDepth(r.behind ? 9.4 : 20);
+      p.glow.setDepth(r.behind ? 9.3 : 19);
+    }
     if (p.dashing && (this.dashGhostT -= dt) <= 0) {
       this.dashGhostT = 0.025;
       this.spawnGhost(COLORS.cyan);
@@ -3066,6 +3094,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.bg.tilePositionX = this.cameras.main.scrollX;
     this.bg.tilePositionY = this.cameras.main.scrollY;
     this.skyline.tilePositionX = this.cameras.main.scrollX * 0.25;
+    this.updateCity(dt);
     // 보스 경계전에는 먼 배경을 걷어내 싸움터에 집중시킨다
     this.skyline.alpha += ((this.arena ? 0 : 1) - this.skyline.alpha) * Math.min(1, dt * 3);
 
@@ -3328,6 +3357,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
           continue;
         }
       }
+      // 도시 시안: 구조물이 적을 막음 (드론·보스는 넘어감). 막히면 벽을 따라 돌아 나간다 (적마다 도는 방향 고정)
+      if (this.city.enabled && !e.flying && !e.isBoss) {
+        const r = this.city.resolve(e.x, e.y, e.radius, e.speed * dt * 0.9 * (Math.sin(e.phase * 7) > 0 ? 1 : -1));
+        e.x = r.x;
+        e.y = r.y;
+        e.sprite.setDepth(r.behind ? 9.4 : 10);
+      }
       this.placeEnemy(e);
       if (e.id.startsWith('c_')) this.fx.lineStyle(1, Phaser.Display.Color.HexStringToColor((CT.info as Record<string, { color: string }>)[e.id].color).color, 0.7).strokeCircle(e.x, e.y, e.radius + 4);
       this.tickHitFlash(e, dt);
@@ -3556,6 +3592,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (!b.active) continue;
       b.update(dt);
       if (!b.active) continue;
+      // 도시 시안: 구조물이 탄을 막음 (미사일은 위로 날아 넘어감)
+      if (this.city.enabled && !b.sprite.texture.key.startsWith('fx_microMissile') && this.city.blocked(b.x, b.y)) {
+        this.burst(b.x, b.y, 0xb8a8d0, 3);
+        b.kill();
+        continue;
+      }
       this.dmgSrc = b.src;
       for (const e of this.grid.query(b.x, b.y, b.radius + MAX_ENEMY_RADIUS, this.near)) {
         if (!e.active || b.hits.includes(e) || e.dodgeT > 0) continue;
@@ -4016,6 +4058,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
       k.age += dt;
       // 가까이 있거나, 오래 떨어져 있던 경험치는 플레이어에게 끌려온다
       if (!k.magnet && (d < radius || (k.kind === 'xp' && k.age > pk.autoMagnetAge))) k.magnet = true;
+      if (!k.magnet && this.city.enabled && k.age < 0.5) {
+        // 도시 시안: 구조물 안에 떨어진 칩·상자는 밖으로 꺼냄 (못 줍는 일이 없게)
+        const r = this.city.resolve(k.x, k.y, 10);
+        if (r.hit) {
+          k.x = r.x;
+          k.y = r.y;
+          k.sprite.setPosition(k.x, k.y);
+          k.follow();
+        }
+      }
       if (!k.magnet) continue;
       k.vel = Math.min(k.vel + 900 * dt, 500);
       k.x += (dx / (d || 1)) * k.vel * dt;
@@ -4530,9 +4582,89 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   /** 지금 구역의 바닥·비·규칙을 적용하고 구역 이름을 띄운다 */
+  // ───────────── 1챕터 도시 시안: 도로망·구조물·엔진 조명 ─────────────
+  private setCity(on: boolean): void {
+    const C = gameData.city;
+    const hex = (c: string) => Phaser.Display.Color.HexStringToColor(c).color;
+    if (on) {
+      this.lights.enable().setAmbientColor(hex(C.ambient));
+      this.bg.setPipeline('Light2D');
+      this.city.setEnabled(true, this.player.x, this.player.y);
+      if (!this.cityLights) {
+        const off = (l: Phaser.GameObjects.Light) => l.setIntensity(0).setVisible(false);
+        this.cityLights = {
+          gun: this.lights.addLight(0, 0, C.gun.r, hex(C.gun.color), C.gun.base),
+          missiles: Array.from({ length: C.missile.max }, () => off(this.lights.addLight(0, 0, C.missile.r, hex(C.missile.color), 0))),
+          booms: Array.from({ length: C.boom.max }, () => ({ l: off(this.lights.addLight(0, 0, C.boom.r, hex(C.boom.color), 0)), t: 0, life: 1, i: 0 })),
+        };
+      }
+    } else {
+      this.city.setEnabled(false);
+      this.bg.resetPipeline();
+      if (this.cityLights) {
+        const L = this.cityLights;
+        for (const l of [L.gun, ...L.missiles, ...L.booms.map((b) => b.l)]) this.lights.removeLight(l);
+        this.cityLights = null;
+      }
+      this.lights.disable();
+    }
+  }
+
+  /** 총구·폭발 이펙트가 나올 때 잠깐 켜지는 빛 */
+  private cityFxLight(name: string, x: number, y: number, scale: number): void {
+    if (/muzzle|shotgun_blast/.test(name)) {
+      this.gunFlashT = 0.08;
+      return;
+    }
+    if (!/boom|explo|impact/.test(name) || !this.cityLights) return;
+    const C = gameData.city.boom;
+    const L = this.cityLights.booms;
+    // 비어 있거나 가장 오래된 빛을 다시 씀
+    let b = L.find((q) => q.t <= 0);
+    if (!b) b = L.reduce((a, q) => (q.t / q.life < a.t / a.life ? q : a));
+    const k = Phaser.Math.Clamp(scale, 0.6, 2.2);
+    b.life = C.life * (k > 1.4 ? 1.6 : 1);
+    b.t = b.life;
+    b.i = C.i * Math.min(1.5, k);
+    b.l.setPosition(x, y).setRadius(C.r * k).setVisible(true);
+  }
+
+  private updateCity(dt: number): void {
+    if (!this.city.enabled || !this.cityLights) return;
+    const cam = this.cameras.main;
+    this.city.update(cam, VIEW_W, VIEW_H);
+    const C = gameData.city;
+    const L = this.cityLights;
+    const p = this.player;
+    // 총 빛: 늘 플레이어 손 쪽에 약하게, 쏠 때 번쩍
+    this.gunFlashT = Math.max(0, this.gunFlashT - dt);
+    const ax = p.aimX !== null ? this.aim.x : p.x + (p.sprite.flipX ? -1 : 1);
+    const ay = p.aimX !== null ? this.aim.y : p.y;
+    const ad = Math.hypot(ax - p.x, ay - p.y) || 1;
+    const flick = 0.9 + Math.sin(this.elapsed * 31) * 0.05 + Math.sin(this.elapsed * 13) * 0.05;
+    L.gun.setPosition(p.x + ((ax - p.x) / ad) * 10, p.y + ((ay - p.y) / ad) * 6 + 2).setIntensity((C.gun.base + (this.gunFlashT > 0 ? C.gun.flash : 0)) * flick);
+    // 날아가는 미사일 (플레이어에 가까운 순)
+    const ms: Projectile[] = [];
+    for (const b of this.bullets.items) if (b.active && b.sprite.texture.key.startsWith('fx_microMissile')) ms.push(b);
+    if (ms.length > L.missiles.length) ms.sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2));
+    L.missiles.forEach((l, i) => {
+      const m = ms[i];
+      if (m) l.setPosition(m.x, m.y).setIntensity(C.missile.i * (0.85 + Math.random() * 0.3)).setVisible(true);
+      else l.setIntensity(0).setVisible(false);
+    });
+    for (const b of L.booms) {
+      if (b.t <= 0) continue;
+      b.t -= dt;
+      const k = Math.max(0, b.t / b.life);
+      b.l.setIntensity(b.i * k * k);
+      if (b.t <= 0) b.l.setVisible(false);
+    }
+  }
+
   private applyZone(fanfare: boolean): void {
     const z = this.zone;
     this.bg.setTexture(z.ground);
+    this.setCity(gameData.city.zones.includes(z.id));
     this.skyline.setVisible(!!z.skyline);
     if (z.skyline) this.skyline.setTexture(z.skyline);
     this.rainFx.setVisible(z.rain);
@@ -6894,6 +7026,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
         if (xmMis) this.playSheet('fx_boss2_missile_hit', 8, b.x, b.y, 0.5, 0.5, 20, 16);
         continue;
       }
+      if (!xmMis && this.city.enabled && this.city.blocked(b.x, b.y)) {
+        this.burst(b.x, b.y, 0xff6a6a, 3);
+        b.kill();
+        continue;
+      }
       if (p.invuln <= 0 && !this.untrackedElite && (b.x - p.x) ** 2 + (b.y - p.y) ** 2 < (p.radius + b.radius) ** 2) {
         b.kill();
         if (xmMis) this.playSheet('fx_boss2_missile_hit', 8, b.x, b.y, 0.5, 0.5, 20, 16);
@@ -7199,6 +7336,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 한 번 재생하는 시트 효과 (프레임 '0'..'n-1') */
   private playSheet(key: string, n: number, x: number, y: number, ox: number, oy: number, fps: number, depth: number, flip = false, scale = 1, first = 0): void {
     if (!this.textures.exists(key)) return;
+    if (this.cityLights && /missile_hit|boom|explo/.test(key)) this.cityFxLight('boom', x, y, scale);
     const img = this.add.image(x, y, key, String(first)).setOrigin(ox, oy).setDepth(depth).setFlipX(flip).setScale(scale);
     const t0 = this.elapsed;
     const tick = () => {
@@ -7516,6 +7654,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (ar) {
       // 최종 보스: 플레이어를 중심으로 붉은 홀로그램 경계를 친다
       this.arena = { x: p.x - ar.w / 2, y: p.y - ar.h / 2, w: ar.w, h: ar.h, t: 0 };
+      this.city.clearRect(this.arena);
       this.arenaLabel?.destroy();
       this.arenaLabel = this.add
         .text(0, 0, 'SECURITY PERIMETER', { ...TEXT, fontSize: '10px', color: '#ff2a3a' })
