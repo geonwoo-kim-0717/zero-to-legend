@@ -80,7 +80,7 @@ const SHEETS: Record<string, [number, number, number, number]> = {
   // 남는 장판 불길 (pixelfx 바탕 zerolegend/ground-fire, 15fps 고리). 원점 = 장판 가운데 (fire 0.5,0.6 / plasma 0.5,0.645)
   fx_groundfire_fire: [62, 60, 30, 6],
   // 해킹 드론 (사용자 시안 움짤: 10fps 30장, 붉은 눈이 깜빡임)
-  hackdrone_anim: [14, 15, 30, 10],
+  hackdrone_anim: [16, 17, 30, 10],
   fx_groundfire_plasma: [104, 76, 30, 6],
   fx_shield_bash: [64, 40, 8, 3],
   fx_baton_slash: [136, 104, 10, 3],
