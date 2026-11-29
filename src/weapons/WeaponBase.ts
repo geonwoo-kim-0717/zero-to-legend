@@ -107,7 +107,8 @@ export abstract class WeaponBase {
     this.activeCd = Math.max(0, this.activeCd - dt);
     if (this.activeLeft <= 0 && this.activeCd <= 0 && this.trigger) {
       this.fired();
-      this.activeLeft = A.time;
+      // 기계 2단계: 드론 켜짐 시간 증가 n초 (사용자 결정)
+      this.activeLeft = A.time + (this.id === 'hackDrone' ? (this.ctx.mod('syn.mech2')?.n ?? 0) : 0);
       // 재사용 대기는 켜진 순간부터 돈다 (켜져 있는 동안에도 줄어듦)
       this.activeCd = A.cooldown * this.ctx.stats.cooldownMul * this.ctx.weaponMul(this.id).sub;
       this.ctx.sfx('select');

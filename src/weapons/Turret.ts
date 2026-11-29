@@ -66,7 +66,7 @@ export class Turret extends WeaponBase {
       const bx = mobile ? p.x : at.x;
       const by = mobile ? p.y : at.y;
       const img = makeTurretArt(this.ctx.phaser, bx + ox, by + oy);
-      this.posts.push({ x: bx + ox, y: by + oy, life: LIFE * (sentry ? 2 : 1), fire: 0.2, shots: 0, ox, oy, img, flash: 0, aim: 0 });
+      this.posts.push({ x: bx + ox, y: by + oy, life: LIFE * (sentry ? 2 : 1) + (this.ctx.mod('syn.mech2')?.n ?? 0), fire: 0.2, shots: 0, ox, oy, img, flash: 0, aim: 0 });
       this.ctx.sfx('select');
     }
     const range = RANGE * this.area;

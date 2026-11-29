@@ -1131,7 +1131,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       amount *= L.v('chip.rhythm', 'mul', 2);
       this.burst(e.x, e.y, COLORS.cyan, 4);
     }
-    if (L.has('chip.execute') && !e.isBoss && e.maxHp < 1000 && e.hp - amount <= (e.maxHp * Math.min(30, L.v('chip.execute'))) / 100) amount = Math.max(amount, e.hp);
+    if (L.has('chip.execute') && !e.isBoss && e.hp - amount <= (e.maxHp * Math.min(30, L.v('chip.execute'))) / 100) amount = Math.max(amount, e.hp);
     if (src === 'mantisBlade' && L.has('combo.bladeReflex') && this.sinceDash <= L.v('combo.bladeReflex', 't')) amount *= L.v('combo.bladeReflex', 'mul', 1);
     // 근접 사격 조합: 맞은 뒤 t초 동안 샷건 피해 증가
     if (src === 'shotgun' && L.has('combo.shotgunGuard') && this.elapsed - this.lastHurtAt <= L.v('combo.shotgunGuard', 't', 2)) amount *= 1 + L.v('combo.shotgunGuard') / 100;
@@ -1638,7 +1638,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (L.has('syn.mech5') && (src === 'hackDrone' || src === 'turret' || src === 'miniDrone') && ++this.mechKills >= L.v('syn.mech5', 'n', 30)) {
       this.mechKills = 0;
       if (this.miniDrones.length < L.v('syn.mech5', 'max', 3)) {
-        const img = this.add.image(this.player.x, this.player.y, 'hackdrone').setScale(0.6).setDepth(18).setTint(0xfff23a);
+        // 작은 드론: 해킹 드론 그림을 작게, 노란빛 (예전: 8px 임시 사각형)
+        const img = this.add.image(this.player.x, this.player.y, 'hackdrone_anim', '0').setScale(0.7).setDepth(18).setTint(0xfff6a0);
         this.miniDrones.push({ t: L.v('syn.mech5', 't', 10), fire: 0.3, a: Math.random() * Math.PI * 2, img });
       }
     }
@@ -1660,7 +1661,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
       d.a += dt * 2;
       const x = p.x + Math.cos(d.a) * 28;
       const y = p.y + Math.sin(d.a) * 18 - 14;
-      d.img.setPosition(x, y).setAlpha(d.t < 2 && Math.floor(d.t * 6) % 2 ? 0.4 : 1);
+      d.img.setPosition(x, y).setAlpha(d.t < 2 && Math.floor(d.t * 6) % 2 ? 0.4 : 1).setFrame(String(Math.floor(this.elapsed * 10 + d.a * 3) % 30));
+      // 눈 빛 (작게)
+      this.glow(x, y, 30, 0xfff6a0, 0.5);
       if ((d.fire -= dt) > 0) continue;
       d.fire = MINI_DRONE.gap * this.stats.cooldownMul;
       let best: Enemy | null = null;
@@ -4127,7 +4130,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private zapNearest(x: number, y: number, n: number, dmg: number): void {
     const list = this.grid.query(x, y, 140, this.chainBuf).filter((o) => o.active && (o.x - x) ** 2 + (o.y - y) ** 2 < 140 * 140);
     list.sort((a, b) => (a.x - x) ** 2 + (a.y - y) ** 2 - ((b.x - x) ** 2 + (b.y - y) ** 2));
-    for (const o of list.slice(0, Math.max(0, Math.round(n)))) {
+    // 중첩당 0.5개처럼 소수로 늘어나는 값은 버림 (2중첩마다 1개)
+    for (const o of list.slice(0, Math.max(0, Math.floor(n + 1e-6)))) {
       this.zap(x, y, o.x, o.y, COLORS.cyan);
       this.synDamage(o, dmg, 'electric');
     }

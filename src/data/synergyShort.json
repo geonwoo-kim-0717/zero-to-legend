@@ -180,8 +180,8 @@
    "en": "Dash-end slash"
   },
   "기계:2": {
-   "ko": "드론·포탑 수 증가 {n}",
-   "en": "Drones·turrets +{n}"
+   "ko": "드론·포탑 수 증가 {n}, 지속 시간 증가 {n}초",
+   "en": "Drones·turrets +{n}, +{n}s duration"
   },
   "기계:3": {
    "ko": "드론·포탑 공격 속도 증가 {v}%",
@@ -332,10 +332,10 @@
    "en_l": "Every {n} kills grants a {v} shield for 5 seconds."
   },
   "cs_execute": {
-   "ko": "체력 {v}% 이하 즉사",
+   "ko": "체력 {v}% 이하 처형",
    "en": "Execute below {v}%",
-   "ko_l": "체력이 {v}% 이하로 떨어진 일반 적은 공격을 받는 즉시 처형된다.",
-   "en_l": "Normal foes below {v}% HP are executed on hit."
+   "ko_l": "체력이 {v}% 이하로 떨어진 적은 공격을 받는 즉시 처형된다. 보스는 처형되지 않는다.",
+   "en_l": "Enemies at or below {v}% HP are executed on hit. Bosses are immune."
   },
   "cs_hunter": {
    "ko": "엘리트·보스 피해 증가 {v}%",

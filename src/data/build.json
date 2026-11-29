@@ -717,7 +717,7 @@
     "hook": "syn.boom3",
     "params": {
      "dps": 10,
-     "dur": 2
+     "dur": 3
     },
     "text": "폭발에 맞은 적 {dur}초 화상 (초당 {dps})"
    },
@@ -754,7 +754,7 @@
     "count": 3,
     "hook": "syn.prec3",
     "params": {
-     "mul": 2
+     "mul": 2.5
     },
     "text": "치명타 피해 ×{mul}"
    },
@@ -770,8 +770,8 @@
     "count": 5,
     "hook": "syn.prec5",
     "params": {
-     "max": 5,
-     "t": 3,
+     "max": 10,
+     "t": 4,
      "v": 5
     },
     "text": "집중: 치명타로 처치하면 {t}초 동안 공격 속도가 {v}% 오르고, 최대 {max}번까지 겹친다.",
@@ -800,7 +800,7 @@
     "hook": "syn.melee4",
     "params": {
      "dmg": 100,
-     "r": 150
+     "r": 120
     },
     "text": "대시가 끝날 때 주변 {r}px 베기 ({dmg} 피해)"
    },
@@ -808,7 +808,7 @@
     "count": 5,
     "hook": "syn.melee5",
     "params": {
-     "n": 15
+     "n": 30
     },
     "text": "연속 돌진: 근접 무기로 {n}명을 처치할 때마다 대시 재사용 대기가 바로 끝난다.",
     "textEn": "Dash Chain: Every {n} melee kills instantly reset your dash."
@@ -821,7 +821,7 @@
     "params": {
      "n": 1
     },
-    "text": "드론·포탑 수 증가 {n}"
+    "text": "드론·포탑 수 증가 {n}개\n지속시간 증가 {n}초"
    },
    {
     "count": 3,
@@ -835,7 +835,7 @@
     "count": 4,
     "hook": "syn.mech4",
     "params": {
-     "dmg": 150,
+     "dmg": 100,
      "r": 100
     },
     "text": "포탑이 사라질 때 반경 {r}px 폭발 ({dmg} 피해)"
@@ -1405,26 +1405,26 @@
    "text": "처치하면 {chance}% 확률로 반경 {r}px 폭발 ({dmg} 피해)",
    "params": {
     "chance": {
-     "base": 8,
-     "per": 4
+     "base": 5,
+     "per": 1
     },
     "dmg": {
-     "base": 20,
+     "base": 30,
      "per": 10
     },
     "r": {
      "base": 40,
-     "per": 0
+     "per": 5
     }
    },
    "hook": "chip.killBoom",
    "weight": 1,
-   "price": 45,
+   "price": 150,
    "enabled": true
   },
   "cs_dashBolt": {
-   "name": "대시 방전",
-   "nameEn": "Dash Discharge",
+   "name": "과전류 돌진",
+   "nameEn": "Overcharge Dash",
    "kind": "special",
    "text": "대시가 끝나면 가까운 적 {n}명에게 번개 ({dmg} 피해)",
    "params": {
@@ -1434,23 +1434,23 @@
     },
     "n": {
      "base": 2,
-     "per": 1
+     "per": 0.5
     }
    },
    "hook": "chip.dashBolt",
    "weight": 1,
-   "price": 45,
+   "price": 150,
    "enabled": true
   },
   "cs_rhythm": {
-   "name": "리듬 탄",
-   "nameEn": "Rhythm Round",
+   "name": "러시안 룰렛",
+   "nameEn": "Russian Roulette",
    "kind": "special",
    "text": "주무기가 {n}번 맞힐 때마다 한 번 피해 ×{mul}",
    "params": {
     "mul": {
      "base": 2,
-     "per": 0.5
+     "per": 0.2
     },
     "n": {
      "base": 8,
@@ -1459,12 +1459,12 @@
    },
    "hook": "chip.rhythm",
    "weight": 1,
-   "price": 45,
+   "price": 150,
    "enabled": true
   },
   "cs_hurtZap": {
-   "name": "피격 방전",
-   "nameEn": "Pain Discharge",
+   "name": "자동반격망",
+   "nameEn": "Counter Circuit",
    "kind": "special",
    "text": "맞으면 가까운 적 {n}명에게 번개 ({dmg} 피해)",
    "params": {
@@ -1474,43 +1474,43 @@
     },
     "n": {
      "base": 2,
-     "per": 1
+     "per": 0.5
     }
    },
    "hook": "chip.hurtZap",
    "weight": 1,
-   "price": 45,
+   "price": 150,
    "enabled": true
   },
   "cs_vamp": {
-   "name": "흡혈 칩셋",
-   "nameEn": "Leech Chipset",
+   "name": "생명력 흡수",
+   "nameEn": "Life Drain",
    "kind": "special",
    "text": "처치하면 {chance}% 확률로 체력 +{heal}",
    "params": {
     "chance": {
-     "base": 6,
-     "per": 3
+     "base": 5,
+     "per": 1
     },
     "heal": {
-     "base": 2,
+     "base": 1,
      "per": 0
     }
    },
    "hook": "chip.vamp",
    "weight": 1,
-   "price": 45,
+   "price": 150,
    "enabled": true
   },
   "cs_luck": {
-   "name": "행운 칩셋",
-   "nameEn": "Luck Chipset",
+   "name": "복리 증폭기",
+   "nameEn": "Compound Amplifier",
    "kind": "special",
    "text": "칩 획득 +{v}%",
    "params": {
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "chip.chips",
@@ -1519,13 +1519,13 @@
    "enabled": true
   },
   "cs_killShield": {
-   "name": "처치 보호막",
-   "nameEn": "Kill Shield",
+   "name": "생체 에너지 변환기",
+   "nameEn": "Bioenergy Converter",
    "kind": "special",
    "text": "{n}명 처치마다 보호막 {v} (5초)",
    "params": {
     "n": {
-     "base": 25,
+     "base": 100,
      "per": 0
     },
     "v": {
@@ -1535,60 +1535,61 @@
    },
    "hook": "chip.killShield",
    "weight": 1,
-   "price": 45,
+   "price": 150,
    "enabled": true
   },
   "cs_execute": {
-   "name": "처형 칩셋",
-   "nameEn": "Executioner Chipset",
+   "name": "생명 종결 장치",
+   "nameEn": "Life Terminator",
    "kind": "special",
-   "text": "체력 {v}% 이하 일반 적은 맞으면 즉사 (최대 30%)",
+   "text": "체력 {v}% 이하 적을 처형한다(보스 제외)",
    "params": {
     "v": {
-     "base": 6,
-     "per": 2
+     "base": 5,
+     "per": 1
     }
    },
    "hook": "chip.execute",
    "weight": 1,
-   "price": 45,
-   "enabled": true
+   "price": 150,
+   "enabled": true,
+   "textEn": "Enemies at or below {v}% HP are executed on hit, except bosses."
   },
   "cs_hunter": {
-   "name": "사냥꾼 칩셋",
-   "nameEn": "Hunter Chipset",
+   "name": "프레데터 알고리즘",
+   "nameEn": "Predator Algorithm",
    "kind": "special",
    "text": "엘리트·보스 피해 +{v}%",
    "params": {
     "v": {
-     "base": 6,
-     "per": 6
+     "base": 5,
+     "per": 2
     }
    },
    "hook": "chip.bossDmg",
    "weight": 1,
-   "price": 45,
+   "price": 150,
    "enabled": true
   },
   "cs_frost": {
-   "name": "냉각 칩셋",
-   "nameEn": "Frost Chipset",
+   "name": "시공간 감속기",
+   "nameEn": "Spatiotemporal Dilator",
    "kind": "special",
    "text": "주변 {r}px 적 감속",
    "params": {
     "r": {
      "base": 50,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "chip.frost",
    "weight": 1,
-   "price": 45,
+   "price": 150,
    "enabled": true
   },
   "cw_smartPistol": {
-   "name": "재조준",
-   "nameEn": "Re-aim",
+   "name": "추적 알고리즘",
+   "nameEn": "Tracking Algorithm",
    "kind": "weapon",
    "weapon": "smartPistol",
    "text": "피해 증가 {v}%\n빗나간 탄은 사라지기 전에 가까운 적을 {r}번까지 다시 쫓는다.",
@@ -1596,21 +1597,21 @@
    "params": {
     "r": {
      "base": 1,
-     "per": 1
+     "per": 0.4
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.smartPistol",
    "weight": 2,
-   "price": 55,
+   "price": 155,
    "enabled": true
   },
   "cw_shotgun": {
-   "name": "충돌",
-   "nameEn": "Collision",
+   "name": "충격파",
+   "nameEn": "Shock Wave",
    "kind": "weapon",
    "weapon": "shotgun",
    "text": "피해 증가 {v}%\n산탄에 밀려난 적이 다른 적과 부딪히면 둘 다 샷건 피해의 {c}%를 입는다.",
@@ -1618,16 +1619,16 @@
    "params": {
     "c": {
      "base": 30,
-     "per": 15
+     "per": 10
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.shotgun",
    "weight": 2,
-   "price": 55,
+   "price": 155,
    "enabled": true
   },
   "cw_railgun": {
@@ -1640,21 +1641,21 @@
    "params": {
     "r": {
      "base": 1,
-     "per": 1
+     "per": 0.4
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.railgun",
    "weight": 2,
-   "price": 55,
+   "price": 155,
    "enabled": true
   },
   "cw_mantisBlade": {
-   "name": "탄 반사",
-   "nameEn": "Deflect",
+   "name": "정밀 탄도 간섭",
+   "nameEn": "Ballistic Interception",
    "kind": "weapon",
    "weapon": "mantisBlade",
    "text": "피해 증가 {v}%\n베기에 닿은 적 탄은 되받아쳐져 블레이드 피해의 {p}%를 준다.",
@@ -1662,21 +1663,21 @@
    "params": {
     "p": {
      "base": 50,
-     "per": 25
+     "per": 10
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.mantisBlade",
    "weight": 2,
-   "price": 55,
+   "price": 155,
    "enabled": true
   },
   "cw_monowire": {
-   "name": "연결",
-   "nameEn": "Linked",
+   "name": "통증 전이",
+   "nameEn": "Pain Transfer",
    "kind": "weapon",
    "weapon": "monowire",
    "text": "피해 증가 {v}%\n한 번에 함께 맞은 적들은 3초 동안 이어져 하나가 입은 피해의 {s}%를 나머지도 입는다.",
@@ -1688,17 +1689,17 @@
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.monowire",
    "weight": 2,
-   "price": 55,
+   "price": 155,
    "enabled": true
   },
   "cw_arcCoil": {
-   "name": "끝 방전",
-   "nameEn": "End Discharge",
+   "name": "방전",
+   "nameEn": "Discharge",
    "kind": "weapon",
    "weapon": "arcCoil",
    "text": "피해 증가 {v}%\n연쇄의 마지막 적이 반경 {r}px로 터져 코일 피해를 준다.",
@@ -1706,11 +1707,11 @@
    "params": {
     "r": {
      "base": 40,
-     "per": 10
+     "per": 5
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.arcCoil",
@@ -1736,7 +1737,7 @@
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.plasmaGrenade",
@@ -1745,8 +1746,8 @@
    "enabled": true
   },
   "cw_microMissile": {
-   "name": "요격",
-   "nameEn": "Intercept",
+   "name": "요격 프로토콜",
+   "nameEn": "Intercept Protocol",
    "kind": "weapon",
    "weapon": "microMissile",
    "text": "피해 증가 {v}%\n미사일은 {c}% 확률로 가까운 적 탄이나 적 미사일을 쫓아가 터뜨린다.",
@@ -1758,7 +1759,7 @@
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.microMissile",
@@ -1776,11 +1777,11 @@
    "params": {
     "p": {
      "base": 20,
-     "per": 10
+     "per": 5
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.proxMine",
@@ -1789,8 +1790,8 @@
    "enabled": true
   },
   "cw_turret": {
-   "name": "가열 연사",
-   "nameEn": "Heat Up",
+   "name": "예열",
+   "nameEn": "Overheat",
    "kind": "weapon",
    "weapon": "turret",
    "text": "피해 증가 {v}%\n포탑은 쏠수록 공격 속도가 올라 최대 {m}%까지 빨라진다.",
@@ -1798,11 +1799,11 @@
    "params": {
     "m": {
      "base": 40,
-     "per": 20
+     "per": 5
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.turret",
@@ -1824,7 +1825,7 @@
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.hackDrone",
@@ -1846,7 +1847,7 @@
     },
     "v": {
      "base": 10,
-     "per": 10
+     "per": 5
     }
    },
    "hook": "wchip.empField",
