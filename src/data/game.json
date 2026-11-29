@@ -682,6 +682,8 @@
   },
   "fixerWarnLead": 5,
   "fixerWarnShow": 3.3,
+  "talkOff": true,
+  "talkOffNote": "true면 판 안의 대사를 모두 끈다: 의뢰인 대화(시작·구역 전환·엔딩), 진의 문자·무전, 보스·적 말풍선, 보스 클로즈업 대사 (사용자 결정, 임시). 아지트 튜토리얼 대화는 선택지가 있어 그대로 둔다",
   "maxedAbilityChance": 0.15,
   "enemyDamageGrowthPerMin": 0.04,
   "stations": {

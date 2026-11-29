@@ -84,6 +84,8 @@ type Volley = { volleyEvery: number; volleyCount: number; bulletSpeed: number; b
 const ZONES = zonesData.zones;
 const ZR = gameData.zoneRules;
 /** 왼쪽 위 체력바 폭 */
+/** 판 안의 대사를 모두 끔 (game.json talkOff, 사용자 결정·임시) */
+const TALK_OFF = !!(gameData as unknown as { talkOff?: boolean }).talkOff;
 type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
@@ -1147,6 +1149,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** life: 보이는 시간(초), lift: 몸 위로 더 올릴 거리(px, 키 큰 보스용) */
   private shout(e: Enemy, text: string, delay: number, below = false, life = 1.5, lift = 0): void {
+    if (TALK_OFF) return;
     const box = this.add
       .text(e.x, e.y, text, { ...TEXT, fontSize: '9px', color: '#ffffff', backgroundColor: '#3a0a12', padding: { x: 5, y: 3 }, strokeThickness: 0 })
       .setOrigin(0.5, below ? 0 : 1)
@@ -2417,6 +2420,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** 진 무전 한 줄 (없으면 화면 가운데 안내) */
   private phoneMsg(text: string): void {
+    if (TALK_OFF) return;
     const t = this.add.text(VIEW_W / 2, 96, text, { ...TEXT, fontSize: '11px', color: '#39ff88', backgroundColor: '#120a24cc', padding: { x: 8, y: 4 } }).setOrigin(0.5).setScrollFactor(0).setDepth(130);
     Sound.play('select');
     this.tweens.add({ targets: t, alpha: 0, delay: 2600, duration: 500, onComplete: () => t.destroy() });
@@ -5065,7 +5069,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   // ───────────────────────────── 의뢰인 대화 ─────────────────────────────
   private startDialog(lines: Line[], done: () => void): void {
-    if (!lines.length) return done();
+    if (!lines.length || TALK_OFF) return done();
     this.state = 'dialog';
     this.levelUi.hide();
     Sound.duck(0.4);
@@ -6076,7 +6080,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 보스 클로즈업 시작: 세상 시간을 멈추고 카메라가 보스로 다가가 확대, delay초 뒤부터 대사를 한 줄씩. 화면 고정 UI는 숨김 */
   private startCine(b: Enemy, keys: string[], delay: number): void {
     const cd = (this.bossDef as { cine?: CineDef } | null)?.cine;
-    if (!cd || this.cine) return;
+    if (!cd || this.cine || TALK_OFF) return;
     const cam = this.cameras.main;
     // 바닥 배경·먼 배경(화면 고정 타일)은 남기고 UI만 숨긴다
     const keep = new Set<unknown>([this.bg, this.skyline]);
@@ -7391,6 +7395,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** tex: 메시지에 붙일 그림 (처음 보는 적 소개 등) */
   private phoneText(msg: string, tex?: string): void {
+    if (TALK_OFF) return;
     this.phoneQueue.push({ msg, tex: tex && this.textures.exists(tex) ? tex : undefined });
     if (!this.phoneBox) this.showNextPhone();
   }
