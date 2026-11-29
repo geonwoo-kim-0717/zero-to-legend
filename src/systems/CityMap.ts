@@ -1,33 +1,30 @@
 import Phaser from 'phaser';
+import SHAPES from '../data/city_shapes.json';
+import SURFACE from '../data/ground_surface.json';
 
 /**
- * 1챕터 도시 시안 (사용자 결정): 끝없는 맵을 640px 구획으로 나눠 도로망을 깔고, 구획마다 배치 규칙에 맞춰 구조물을 놓는다.
- * - 구획 경계선(x = k·B, y = k·B)마다 폭 168 띠는 통로로 비워 둔다 (예전 도로 자리, 도로 그림은 사용자 결정으로 뺌)
- * - 구획 안쪽(472×472)은 성격을 하나 정해 구조물을 놓는다: 야적장·뒷골목·노점 거리·빈 광장
- * - 구조물 아래쪽(바닥에 닿는 면, footprint)이 플레이어·적·탄을 막는다. 그림 윗부분은 뒤로 지나갈 수 있다
- * - 같은 구획은 언제 다시 와도 같은 모습 (판마다 씨앗만 다름)
- * 조명: 바닥·도로·구조물은 엔진 조명(Light2D, 노멀맵)으로 그린다. 캐릭터는 조명 없이 그대로.
+ * 1챕터 도시 시안 (사용자 결정): 바닥 그림(ground.png)을 아스팔트와 바닥 타일로 나눠 두고,
+ * 그 표면에 맞는 조건으로 구조물을 놓는다. 640px 구획마다 같은 씨앗이면 언제 다시 와도 같은 모습.
+ * - 아스팔트: 폐차(타일 가장자리 가까이 = 갓길), 공사 방벽 줄
+ * - 바닥 타일: 컨테이너 줄과 나무 상자, 쓰레기 수거함(아스팔트 가장자리), 노점(앞이 아스팔트 = 길을 바라봄)과 자판기, 표지판(아스팔트와 맞닿은 모서리)
+ * - 폐기물 더미는 수거함 바로 옆. 노점 근처에는 수거함·폐기물을 두지 않음
+ * - 이어 붙이는 구조물(컨테이너 줄·방벽 줄·수거함+폐기물·노점+자판기)은 간격과 높이를 조금씩 흔듦
+ * 충돌: 구조물마다 그림 아래쪽(땅에 닿는 면) 모양을 볼록 다각형(최대 8각, src/data/city_shapes.json)으로 두고,
+ * 캐릭터는 발밑 작은 원으로 부딪힌다. 탄은 발밑 높이로 내려 본 점이 다각형 안이면 막힌다.
+ * 조명: 바닥·구조물은 엔진 조명(Light2D, 노멀맵). 캐릭터는 조명 없이 그대로.
  */
 export const BLOCK = 640;
-const STRIP = 168;
-const HALF = STRIP / 2;
-const LANE_HALF = 56;
-const INNER = BLOCK - STRIP; // 472
+const MARGIN = 24;
+const CELL = 64;
 
-type Kind = 'container' | 'crates' | 'dumpster' | 'car' | 'stall' | 'barrier' | 'vending' | 'junk' | 'pipes' | 'sign';
+type Kind = 'container' | 'crates' | 'dumpster' | 'car' | 'stall' | 'barrier' | 'vending' | 'junk' | 'sign';
+type Pt = [number, number];
 
-/** 그림 크기와 바닥 면(막는 영역) 크기. 바닥 면은 그림 아래쪽 가운데에 붙는다 */
-const DEF: Record<Kind, { fw: number; fh: number; light?: { color: number; r: number; i: number; dy: number } }> = {
-  container: { fw: 84, fh: 40 },
-  crates: { fw: 60, fh: 32 },
-  dumpster: { fw: 58, fh: 28 },
-  car: { fw: 84, fh: 30 },
-  stall: { fw: 76, fh: 32, light: { color: 0xff5a8a, r: 130, i: 1.3, dy: -40 } },
-  barrier: { fw: 72, fh: 20 },
-  vending: { fw: 36, fh: 22, light: { color: 0x4aa8ff, r: 90, i: 1.1, dy: -30 } },
-  junk: { fw: 70, fh: 26 },
-  pipes: { fw: 80, fh: 28 },
-  sign: { fw: 10, fh: 8, light: { color: 0x3ac8ff, r: 110, i: 1.2, dy: -60 } },
+/** 스스로 빛나는 구조물: 빛 색·반지름·세기, 그림 바닥에서 빛까지 높이 */
+const GLOW: Partial<Record<Kind, { color: number; r: number; i: number; dy: number }>> = {
+  stall: { color: 0xff5a8a, r: 130, i: 1.3, dy: -40 },
+  vending: { color: 0x4aa8ff, r: 80, i: 0.9, dy: -30 },
+  sign: { color: 0x3ac8ff, r: 110, i: 1.2, dy: -60 },
 };
 
 export interface Rect {
@@ -37,24 +34,28 @@ export interface Rect {
   h: number;
 }
 
+export interface CityLight {
+  light: Phaser.GameObjects.Light;
+  /** 원래 세기 */
+  i: number;
+}
+
 interface Piece {
   kind: Kind;
-  /** 바닥 면 (막는 영역) */
-  r: Rect;
-  /** 그림이 차지하는 영역 (뒤에 선 캐릭터 가리기 판정) */
+  /** 땅에 닿는 면 (볼록 다각형, 월드 좌표) */
+  poly: Pt[];
+  /** poly를 감싸는 사각형 */
+  box: Rect;
+  /** 그림 영역 (뒤에 선 캐릭터 가리기) */
   img: Rect;
   sprite: Phaser.GameObjects.Image | null;
-  light: Phaser.GameObjects.Light | null;
+  glow: CityLight | null;
   dead: boolean;
 }
 
 interface Block {
-  key: string;
-  floor: Phaser.GameObjects.GameObject[];
   pieces: Piece[];
 }
-
-const CELL = 64;
 
 function hash(a: number, b: number, s: number): number {
   let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -71,15 +72,65 @@ function rng(seed: number): () => number {
   };
 }
 const overlap = (a: Rect, b: Rect, pad = 0) => a.x - pad < b.x + b.w && a.x + a.w + pad > b.x && a.y - pad < b.y + b.h && a.y + a.h + pad > b.y;
+const cellKey = (cx: number, cy: number) => ((cx & 0xffff) << 16) | (cy & 0xffff);
+
+/** 바닥 그림의 표면: true = 바닥 타일, false = 아스팔트 */
+const S = SURFACE as { period: number; cell: number; n: number; grid: string };
+export function isFloor(x: number, y: number): boolean {
+  const P = S.period;
+  const u = ((x % P) + P) % P;
+  const v = ((y % P) + P) % P;
+  return S.grid.charCodeAt(Math.floor(v / S.cell) * S.n + Math.floor(u / S.cell)) === 102; // 'f'
+}
+
+/** 볼록 다각형 안인지 (꼭짓점 순서와 무관) */
+function inPoly(poly: Pt[], x: number, y: number): boolean {
+  let sign = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, ay] = poly[i];
+    const [bx, by] = poly[(i + 1) % poly.length];
+    const c = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    if (c === 0) continue;
+    const s = c > 0 ? 1 : -1;
+    if (sign === 0) sign = s;
+    else if (s !== sign) return false;
+  }
+  return true;
+}
+/** 다각형 테두리에서 가장 가까운 점 */
+function closestOnPoly(poly: Pt[], x: number, y: number): Pt {
+  let best: Pt = poly[0];
+  let bd = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, ay] = poly[i];
+    const [bx, by] = poly[(i + 1) % poly.length];
+    const ex = bx - ax;
+    const ey = by - ay;
+    const l2 = ex * ex + ey * ey || 1;
+    const t = Phaser.Math.Clamp(((x - ax) * ex + (y - ay) * ey) / l2, 0, 1);
+    const px = ax + ex * t;
+    const py = ay + ey * t;
+    const d = (px - x) ** 2 + (py - y) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = [px, py];
+    }
+  }
+  return best;
+}
 
 export class CityMap {
   enabled = false;
   private seed = 1;
   private blocks = new Map<string, Block>();
   private cells = new Map<number, Piece[]>();
-  /** 비워 둘 곳 (시작 지점·보스 경계·상점): 겹치는 구조물은 치우고 다시 만들지 않는다 */
+  /** 비워 둘 곳 (시작 지점·상점·보스 경계): 겹치는 구조물은 치우고 다시 만들지 않는다 */
   private clears: { x: number; y: number; r: number }[] = [];
   private clearRects: Rect[] = [];
+  /** 스스로 빛나는 구조물의 빛 (조명 우선순위 계산용) */
+  readonly glows = new Set<CityLight>();
+  /** 위 빛들 (빛 고르기에서 간판인지 빨리 보기) */
+  readonly glowLights = new Set<Phaser.GameObjects.Light>();
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -91,28 +142,26 @@ export class CityMap {
     this.cells.clear();
     if (on) {
       this.seed = (Math.random() * 1e9) | 0;
-      this.clears = [{ x: startX, y: startY, r: 170 }];
+      this.clears = [{ x: startX, y: startY, r: 150 }];
       this.clearRects = [];
     }
   }
 
-  /** 이 원 안의 구조물을 치우고 앞으로도 비워 둠 (상점 자리 등) */
   clearCircle(x: number, y: number, r: number): void {
     if (!this.enabled) return;
     this.clears.push({ x, y, r });
-    this.killWhere((p) => this.hitsCircle(p, x, y, r));
+    this.killWhere((p) => this.circleHitsImg(p.img, x, y, r));
   }
 
-  /** 이 사각형 안의 구조물을 치우고 앞으로도 비워 둠 (보스 경계) */
   clearRect(r: Rect): void {
     if (!this.enabled) return;
     this.clearRects.push({ ...r });
-    this.killWhere((p) => overlap(p.img, r, 8) || overlap(p.r, r, 24));
+    this.killWhere((p) => overlap(p.img, r, 8) || overlap(p.box, r, 24));
   }
 
-  private hitsCircle(p: Piece, x: number, y: number, r: number): boolean {
-    const nx = Phaser.Math.Clamp(x, p.img.x, p.img.x + p.img.w);
-    const ny = Phaser.Math.Clamp(y, p.img.y, p.img.y + p.img.h + 8);
+  private circleHitsImg(img: Rect, x: number, y: number, r: number): boolean {
+    const nx = Phaser.Math.Clamp(x, img.x, img.x + img.w);
+    const ny = Phaser.Math.Clamp(y, img.y, img.y + img.h + 8);
     return (nx - x) ** 2 + (ny - y) ** 2 < r * r;
   }
 
@@ -121,11 +170,19 @@ export class CityMap {
       for (const p of b.pieces) {
         if (p.dead || !f(p)) continue;
         p.dead = true;
-        p.sprite?.destroy();
-        p.sprite = null;
-        if (p.light) this.scene.lights.removeLight(p.light);
-        p.light = null;
+        this.freePiece(p);
       }
+  }
+
+  private freePiece(p: Piece): void {
+    p.sprite?.destroy();
+    p.sprite = null;
+    if (p.glow) {
+      this.scene.lights.removeLight(p.glow.light);
+      this.glows.delete(p.glow);
+      this.glowLights.delete(p.glow.light);
+    }
+    p.glow = null;
   }
 
   /** 카메라 근처 구획을 만들고 먼 구획은 지움 */
@@ -136,17 +193,10 @@ export class CityMap {
     const bx1 = Math.floor((cam.scrollX + viewW + m) / BLOCK);
     const by0 = Math.floor((cam.scrollY - m) / BLOCK);
     const by1 = Math.floor((cam.scrollY + viewH + m) / BLOCK);
-    const keep = new Set<string>();
-    for (let by = by0; by <= by1; by++)
-      for (let bx = bx0; bx <= bx1; bx++) {
-        const k = `${bx},${by}`;
-        keep.add(k);
-        if (!this.blocks.has(k)) this.makeBlock(bx, by);
-      }
+    for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) if (!this.blocks.has(`${bx},${by}`)) this.makeBlock(bx, by);
     for (const [k, b] of this.blocks) {
-      if (keep.has(k)) continue;
-      // 화면에서 충분히 멀어졌을 때만 지운다 (경계에서 깜빡이지 않게 한 칸 여유)
       const [bx, by] = k.split(',').map(Number);
+      // 한 칸 여유를 두고 지운다 (경계에서 만들고 지우기를 되풀이하지 않게)
       if (bx >= bx0 - 1 && bx <= bx1 + 1 && by >= by0 - 1 && by <= by1 + 1) continue;
       this.dropBlock(b);
       this.blocks.delete(k);
@@ -154,96 +204,74 @@ export class CityMap {
   }
 
   // ───────────── 충돌 ─────────────
-  private near(x0: number, y0: number, x1: number, y1: number, out: Piece[]): Piece[] {
+  private buf: Piece[] = [];
+  private near(x0: number, y0: number, x1: number, y1: number): Piece[] {
+    const out = this.buf;
     out.length = 0;
-    const cx0 = Math.floor(x0 / CELL);
-    const cx1 = Math.floor(x1 / CELL);
-    const cy0 = Math.floor(y0 / CELL);
-    const cy1 = Math.floor(y1 / CELL);
-    for (let cy = cy0; cy <= cy1; cy++)
-      for (let cx = cx0; cx <= cx1; cx++) {
+    for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL); cy++)
+      for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
         const l = this.cells.get(cellKey(cx, cy));
         if (l) for (const p of l) if (!p.dead && !out.includes(p)) out.push(p);
       }
     return out;
   }
-  private buf: Piece[] = [];
 
-  /** 탄이 구조물 바닥 면 안에 있는지 */
+  /** 이 점(발밑 높이)이 구조물 바닥 면 안인지 (탄 막기) */
   blocked(x: number, y: number): boolean {
     if (!this.enabled) return false;
     const l = this.cells.get(cellKey(Math.floor(x / CELL), Math.floor(y / CELL)));
     if (!l) return false;
-    for (const p of l) if (!p.dead && x > p.r.x && x < p.r.x + p.r.w && y > p.r.y && y < p.r.y + p.r.h) return true;
+    for (const p of l) if (!p.dead && x > p.box.x && x < p.box.x + p.box.w && y > p.box.y && y < p.box.y + p.box.h && inPoly(p.poly, x, y)) return true;
     return false;
   }
 
   /**
-   * 원(캐릭터)을 구조물 밖으로 밀어냄. slide가 있으면 벽을 따라 그만큼 미끄러진다 (부호 = 시계·반시계).
-   * 돌려주는 값: 밀린 뒤 위치와, 그림 뒤에 서 있는지(가려야 하는지)
+   * 발밑 원(x, y = 발 위치)을 구조물 밖으로 밀어냄. slide가 있으면 벽을 따라 그만큼 미끄러진다 (부호 = 도는 방향).
+   * behind: 그림 뒤(바닥 면보다 위)에 서 있어 구조물이 캐릭터를 가려야 함
    */
   resolve(x: number, y: number, rad: number, slide = 0): { x: number; y: number; behind: boolean; hit: boolean } {
     const res = { x, y, behind: false, hit: false };
     if (!this.enabled) return res;
-    for (const p of this.near(x - rad - 4, y - rad - 4, x + rad + 4, y + rad + 90, this.buf)) {
-      const r = p.r;
-      const nx = Phaser.Math.Clamp(res.x, r.x, r.x + r.w);
-      const ny = Phaser.Math.Clamp(res.y, r.y, r.y + r.h);
-      let dx = res.x - nx;
-      let dy = res.y - ny;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < rad * rad) {
-        res.hit = true;
-        if (d2 > 0.0001) {
-          const d = Math.sqrt(d2);
-          res.x = nx + (dx / d) * rad;
-          res.y = ny + (dy / d) * rad;
-          dx /= d;
-          dy /= d;
-        } else {
-          // 중심이 바닥 면 안: 가장 가까운 변으로 꺼냄
-          const l = res.x - r.x;
-          const rt = r.x + r.w - res.x;
-          const t = res.y - r.y;
-          const b = r.y + r.h - res.y;
-          const m = Math.min(l, rt, t, b);
-          if (m === l) (res.x = r.x - rad), (dx = -1), (dy = 0);
-          else if (m === rt) (res.x = r.x + r.w + rad), (dx = 1), (dy = 0);
-          else if (m === t) (res.y = r.y - rad), (dx = 0), (dy = -1);
-          else (res.y = r.y + r.h + rad), (dx = 0), (dy = 1);
-        }
-        // 막혔을 때 벽을 따라 미끄러져 돌아 나감. slide 부호 = 도는 방향(캐릭터마다 고정)이라
-        // 컨테이너 여러 개가 붙은 줄에서도 이음매마다 방향이 바뀌어 끼는 일이 없다
-        if (slide !== 0) {
-          res.x += -dy * slide;
-          res.y += dx * slide;
+    for (const p of this.near(x - rad - 2, y - rad - 2, x + rad + 2, y + rad + 90)) {
+      const b = p.box;
+      if (res.x > b.x - rad && res.x < b.x + b.w + rad && res.y > b.y - rad && res.y < b.y + b.h + rad) {
+        const inside = inPoly(p.poly, res.x, res.y);
+        const [cx, cy] = closestOnPoly(p.poly, res.x, res.y);
+        let nx = res.x - cx;
+        let ny = res.y - cy;
+        const d = Math.hypot(nx, ny);
+        if (inside || d < rad) {
+          res.hit = true;
+          if (d > 0.0001) {
+            nx /= d;
+            ny /= d;
+          } else {
+            // 테두리 위: 다각형 가운데에서 바깥쪽으로
+            const mx = b.x + b.w / 2;
+            const my = b.y + b.h / 2;
+            const l = Math.hypot(res.x - mx, res.y - my) || 1;
+            nx = (res.x - mx) / l;
+            ny = (res.y - my) / l;
+          }
+          if (inside) (nx = -nx), (ny = -ny);
+          res.x = cx + nx * rad;
+          res.y = cy + ny * rad;
+          if (slide !== 0) {
+            res.x += -ny * slide;
+            res.y += nx * slide;
+          }
         }
       }
-      // 그림 뒤 (바닥 면보다 위, 그림 안)
-      if (res.y < r.y + 2 && res.x > p.img.x - 4 && res.x < p.img.x + p.img.w + 4 && res.y + 12 > p.img.y) res.behind = true;
+      if (res.y < b.y + 3 && res.y > p.img.y && res.x > p.img.x - 2 && res.x < p.img.x + p.img.w + 2) res.behind = true;
     }
     return res;
   }
 
-  /** 이 자리가 구조물 바닥 면과 겹치는지 (아이템 떨어뜨릴 자리 고르기) */
-  freeAt(x: number, y: number, rad: number): boolean {
-    if (!this.enabled) return true;
-    for (const p of this.near(x - rad, y - rad, x + rad, y + rad, this.buf)) {
-      const nx = Phaser.Math.Clamp(x, p.r.x, p.r.x + p.r.w);
-      const ny = Phaser.Math.Clamp(y, p.r.y, p.r.y + p.r.h);
-      if ((nx - x) ** 2 + (ny - y) ** 2 < rad * rad) return false;
-    }
-    return true;
-  }
-
   // ───────────── 생성 ─────────────
   private dropBlock(b: Block): void {
-    for (const o of b.floor) o.destroy();
     for (const p of b.pieces) {
-      p.sprite?.destroy();
-      if (p.light) this.scene.lights.removeLight(p.light);
-      const c = cellsOf(p.r);
-      for (const k of c) {
+      this.freePiece(p);
+      for (const k of this.cellsOf(p.box)) {
         const l = this.cells.get(k);
         if (!l) continue;
         const i = l.indexOf(p);
@@ -253,145 +281,173 @@ export class CityMap {
     }
   }
 
+  private cellsOf(r: Rect): number[] {
+    const out: number[] = [];
+    for (let cy = Math.floor(r.y / CELL); cy <= Math.floor((r.y + r.h) / CELL); cy++) for (let cx = Math.floor(r.x / CELL); cx <= Math.floor((r.x + r.w) / CELL); cx++) out.push(cellKey(cx, cy));
+    return out;
+  }
+
+  /** 다각형 안쪽 점들 중 바닥 타일 비율 */
+  private floorRatio(poly: Pt[], box: Rect): number {
+    let n = 0;
+    let f = 0;
+    for (let y = box.y + 3; y < box.y + box.h; y += 6)
+      for (let x = box.x + 3; x < box.x + box.w; x += 6) {
+        if (!inPoly(poly, x, y)) continue;
+        n++;
+        if (isFloor(x, y)) f++;
+      }
+    return n ? f / n : isFloor(box.x + box.w / 2, box.y + box.h / 2) ? 1 : 0;
+  }
+  /** 사각형 띠 안 아스팔트 비율 */
+  private asphaltIn(x0: number, y0: number, x1: number, y1: number): number {
+    let n = 0;
+    let a = 0;
+    for (let y = y0; y <= y1; y += 6)
+      for (let x = x0; x <= x1; x += 6) {
+        n++;
+        if (!isFloor(x, y)) a++;
+      }
+    return n ? a / n : 0;
+  }
+
   private makeBlock(bx: number, by: number): void {
     const s = this.scene;
     const ox = bx * BLOCK;
     const oy = by * BLOCK;
-    const floor: Phaser.GameObjects.GameObject[] = [];
-    const lit = <T extends Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite>(o: T): T => o.setPipeline('Light2D') as T;
-    // 도로 그림은 사용자 결정으로 뺌 (구획 경계의 띠는 그림 없이 빈 통로로만 남음)
-    const b: Block = { key: `${bx},${by}`, floor, pieces: [] };
-    this.blocks.set(b.key, b);
+    const b: Block = { pieces: [] };
+    this.blocks.set(`${bx},${by}`, b);
     const R = rng(hash(bx, by, this.seed));
-    const placed: Rect[] = [];
-    /** 놓기: 바닥 면 왼쪽 위(fx, fy) 기준. gap = 다른 구조물과 띄울 거리 */
-    const put = (kind: Kind, fx: number, fy: number, gap = 40, ignore: Rect[] = []): Rect | null => {
-      const d = DEF[kind];
-      const r = { x: fx, y: fy, w: d.fw, h: d.fh };
-      if (placed.some((o) => !ignore.includes(o) && overlap(o, r, gap))) return null;
+    const rand = (a: number, z: number) => a + R() * (z - a);
+    const placed: { box: Rect; kind: Kind }[] = [];
+
+    /** 그림 바닥 가운데(ax, ay)에 kind를 놓을 수 있는지 보고 다각형·사각형을 돌려줌 */
+    const shapeAt = (kind: Kind, ax: number, ay: number) => {
+      const poly = (SHAPES as unknown as Record<string, Pt[]>)[kind].map(([x, y]) => [ax + x, ay + y] as Pt);
+      const xs = poly.map((p) => p[0]);
+      const ys = poly.map((p) => p[1]);
+      const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
       const tex = s.textures.get(`city_${kind}`).getSourceImage() as HTMLImageElement;
-      const img = { x: fx + d.fw / 2 - tex.width / 2, y: fy + d.fh - tex.height, w: tex.width, h: tex.height };
-      for (const c of this.clears) {
-        const nx = Phaser.Math.Clamp(c.x, img.x, img.x + img.w);
-        const ny = Phaser.Math.Clamp(c.y, img.y, img.y + img.h + 8);
-        if ((nx - c.x) ** 2 + (ny - c.y) ** 2 < c.r * c.r) return null;
+      const img = { x: ax - tex.width / 2, y: ay - tex.height, w: tex.width, h: tex.height };
+      return { poly, box, img };
+    };
+    /** 놓기. gap = 다른 구조물과 띄울 거리, mates = 붙여도 되는 짝 (이어 붙이기) */
+    const put = (kind: Kind, ax: number, ay: number, need: 'floor' | 'asphalt' | 'any', gap = 40, mates: Rect[] = []): Rect | null => {
+      const { poly, box, img } = shapeAt(kind, ax, ay);
+      if (box.x < ox + MARGIN || box.x + box.w > ox + BLOCK - MARGIN || box.y < oy + MARGIN || box.y + box.h > oy + BLOCK - MARGIN) return null;
+      if (placed.some((o) => overlap(o.box, box, mates.includes(o.box) ? 1 : gap))) return null;
+      if (need !== 'any') {
+        const fr = this.floorRatio(poly, box);
+        if (need === 'floor' ? fr < 0.75 : fr > 0.1) return null;
       }
-      if (this.clearRects.some((c) => overlap(img, c, 8) || overlap(r, c, 24))) return null;
-      placed.push(r);
-      const sprite = lit(s.add.image(fx + d.fw / 2, fy + d.fh, `city_${kind}`).setOrigin(0.5, 1).setDepth(9.5));
-      let light: Phaser.GameObjects.Light | null = null;
-      if (d.light) light = s.lights.addLight(fx + d.fw / 2, fy + d.fh + d.light.dy, d.light.r, d.light.color, d.light.i);
-      const p: Piece = { kind, r, img, sprite, light, dead: false };
+      for (const c of this.clears) if (this.circleHitsImg(img, c.x, c.y, c.r)) return null;
+      if (this.clearRects.some((c) => overlap(img, c, 8) || overlap(box, c, 24))) return null;
+      placed.push({ box, kind });
+      const sprite = s.add.image(ax, ay, `city_${kind}`).setOrigin(0.5, 1).setDepth(9.5).setPipeline('Light2D');
+      let glow: CityLight | null = null;
+      const g = GLOW[kind];
+      if (g) {
+        glow = { light: s.lights.addLight(ax, ay + g.dy, g.r, g.color, g.i), i: g.i };
+        this.glows.add(glow);
+        this.glowLights.add(glow.light);
+      }
+      const p: Piece = { kind, poly, box, img, sprite, glow, dead: false };
       b.pieces.push(p);
-      for (const k of cellsOf(r)) {
+      for (const k of this.cellsOf(box)) {
         let l = this.cells.get(k);
         if (!l) this.cells.set(k, (l = []));
         l.push(p);
       }
-      return r;
+      return box;
     };
-    const pick = <T>(a: T[]): T => a[Math.floor(R() * a.length)];
-    const between = (a: number, z: number) => a + R() * (z - a);
+    /** 조건에 맞는 자리를 여러 번 찾아봄 */
+    const tryN = (n: number, f: (ax: number, ay: number) => boolean) => {
+      for (let i = 0; i < n; i++) if (f(rand(ox + 60, ox + BLOCK - 60), rand(oy + 80, oy + BLOCK - 30))) return true;
+      return false;
+    };
+    const nearKinds = (x: number, y: number, r: number, kinds: Kind[]) => placed.some((o) => kinds.includes(o.kind) && Math.hypot(o.box.x + o.box.w / 2 - x, o.box.y + o.box.h / 2 - y) < r);
 
-    // ── 도로 위 (가로 도로만: 차·방벽 그림이 가로 방향) ──
-    // 차도 y 범위: oy-56 ~ oy+56. 한가운데는 비우고 갓길(연석 쪽)에만
-    const roadX0 = ox + HALF + 30;
-    const roadX1 = ox + BLOCK - HALF - 30;
-    const rv = R();
-    if (rv < 0.35) {
-      const d = DEF.car;
-      const top = R() < 0.5;
-      put('car', between(roadX0, roadX1 - d.fw), top ? oy - LANE_HALF + 6 : oy + LANE_HALF - 6 - d.fh, 20);
-    } else if (rv < 0.5) {
-      // 공사 구간: 한쪽 차선에만 방벽 2~3개 (다른 차선은 늘 열려 있음)
-      const d = DEF.barrier;
-      const n = 2 + Math.floor(R() * 2);
-      const top = R() < 0.5;
-      const x0 = between(roadX0, roadX1 - n * (d.fw + 2));
-      const y = top ? oy - LANE_HALF + 4 : oy + LANE_HALF - 4 - d.fh;
-      const row: Rect[] = [];
-      for (let i = 0; i < n; i++) {
-        const r = put('barrier', x0 + i * (d.fw + 2), y, 1, row);
-        if (r) row.push(r);
-      }
-    }
-    // 갈림길 모서리 인도에 네온 표지판 (도로 쪽을 향함)
-    if (R() < 0.3) {
-      const cx = pick([-1, 1]);
-      const cy = pick([-1, 1]);
-      put('sign', ox + cx * (HALF - 14) - DEF.sign.fw / 2, oy + cy * (HALF - 14) - DEF.sign.fh / 2, 10);
-    }
-
-    // ── 구획 안쪽 ──
-    const ix = ox + HALF;
-    const iy = oy + HALF;
-    const t = R();
-    const kind = t < 0.3 ? 'yard' : t < 0.55 ? 'alley' : t < 0.8 ? 'market' : 'plaza';
-    const EDGE = 18; // 안쪽 가장자리에서 띄움 (차도와 최소 46 떨어짐)
-    if (kind === 'yard') {
-      // 야적장: 컨테이너 2~3개 한 줄 + 끝에 나무 상자, 다른 가장자리에 배관, 가끔 고철 더미
-      const d = DEF.container;
-      const n = 2 + Math.floor(R() * 2);
-      const top = R() < 0.5;
-      const y = top ? iy + EDGE + 40 : iy + INNER - EDGE - d.fh;
-      const x0 = ix + EDGE + Math.floor(R() * (INNER - 2 * EDGE - n * (d.fw + 4) - DEF.crates.fw - 6));
-      const row: Rect[] = [];
-      for (let i = 0; i < n; i++) {
-        const r = put('container', x0 + i * (d.fw + 4), y, 4, row);
-        if (r) row.push(r);
-      }
-      if (row.length) put('crates', x0 + n * (d.fw + 4) + 2, y + d.fh - DEF.crates.fh, 4, row);
-      if (R() < 0.6) {
-        const py = top ? iy + INNER - EDGE - DEF.pipes.fh : iy + EDGE + 40;
-        put('pipes', ix + EDGE + R() * (INNER - 2 * EDGE - DEF.pipes.fw), py, 48);
-      }
-      if (R() < 0.4) put('junk', ix + between(80, INNER - 160), iy + between(160, INNER - 160), 64);
-    } else if (kind === 'alley') {
-      // 뒷골목: 쓰레기 수거함은 가장자리(인도 안쪽)에, 폐기물 더미는 수거함 바로 옆
-      const n = 1 + Math.floor(R() * 2);
-      for (let i = 0; i < n; i++) {
-        const d = DEF.dumpster;
-        const side = pick(['top', 'bottom', 'left', 'right'] as const);
-        let fx: number;
-        let fy: number;
-        if (side === 'top' || side === 'bottom') {
-          fx = ix + EDGE + R() * (INNER - 2 * EDGE - d.fw - DEF.junk.fw);
-          fy = side === 'top' ? iy + 40 : iy + INNER - 8 - d.fh;
-        } else {
-          fx = side === 'left' ? ix + 8 : ix + INNER - 8 - d.fw - DEF.junk.fw - 4;
-          fy = iy + 60 + R() * (INNER - 120 - d.fh);
+    // 노점 거리: 노점은 타일 위, 바로 앞(아래)이 아스팔트 = 길을 바라봄. 옆에 자판기 1~2대, 가까운 아스팔트 모서리에 표지판
+    if (R() < 0.35)
+      tryN(30, (ax, ay) => {
+        if (this.asphaltIn(ax - 24, ay + 8, ax + 24, ay + 34) < 0.7) return false;
+        const st = put('stall', ax, ay, 'floor', 48);
+        if (!st) return false;
+        const mates = [st];
+        let vx = ax + 40 + 18 + rand(3, 9);
+        for (let i = 0; i < (R() < 0.5 ? 2 : 1); i++) {
+          const v = put('vending', vx, ay + rand(-2, 2), 'floor', 40, mates);
+          if (!v) break;
+          mates.push(v);
+          vx += 46 + rand(2, 7);
         }
-        const r = put('dumpster', fx, fy, 48);
-        if (r && R() < 0.85) put('junk', fx + d.fw + 4, fy + d.fh - DEF.junk.fh, 4, [r]);
-      }
-      if (R() < 0.4) put('crates', ix + between(100, INNER - 160), iy + between(140, INNER - 140), 64);
-    } else if (kind === 'market') {
-      // 노점 거리: 라멘 노점은 아래 가장자리에서 길을 바라봄(앞은 인도), 옆에 자판기 1~2대. 폐기물·수거함은 두지 않음
-      const d = DEF.stall;
-      const fx = ix + EDGE + R() * (INNER - 2 * EDGE - d.fw - 2 * (DEF.vending.fw + 6));
-      const fy = iy + INNER - 10 - d.fh;
-      const r = put('stall', fx, fy, 48);
-      if (r) {
-        const row = [r];
-        const v1 = put('vending', fx + d.fw + 6, fy + d.fh - DEF.vending.fh, 4, row);
-        if (v1) row.push(v1);
-        if (R() < 0.5) put('vending', fx + d.fw + 6 + DEF.vending.fw + 4, fy + d.fh - DEF.vending.fh, 4, row);
-        // 노점 쪽 모서리 인도에 표지판
-        put('sign', (R() < 0.5 ? ox + BLOCK - HALF + 14 : ox + HALF - 14) - DEF.sign.fw / 2, oy + BLOCK - HALF + 14, 10);
-      }
-    } else if (R() < 0.4) {
-      // 빈 광장: 숨 돌릴 곳. 가끔 가장자리에 자판기 하나
-      put('vending', ix + EDGE + R() * (INNER - 2 * EDGE - DEF.vending.fw), iy + EDGE + 40, 48);
-    }
+        put('sign', ax - 48 - rand(0, 10), ay + rand(4, 12), 'any', 12, mates);
+        return true;
+      });
+    // 야적장: 타일 위 컨테이너 1~3개 줄 (간격·높이 조금씩 다름) + 끝에 나무 상자
+    if (R() < 0.55)
+      tryN(30, (ax, ay) => {
+        if (this.asphaltIn(ax - 50, ay - 44, ax + 50, ay + 10) > 0.3) return false; // 길가에 바짝 붙이지 않음
+        const first = put('container', ax, ay, 'floor', 56);
+        if (!first) return false;
+        const mates = [first];
+        let x = ax;
+        const n = 1 + Math.floor(R() * 3);
+        for (let i = 1; i < n; i++) {
+          x += 80 + rand(2, 10);
+          const r = put('container', x, ay + rand(-3, 3), 'floor', 56, mates);
+          if (!r) break;
+          mates.push(r);
+        }
+        // 나무 상자: 줄 끝 오른쪽, 안 되면 왼쪽
+        if (!put('crates', x + 72 + rand(2, 8), ay + rand(-2, 4), 'floor', 56, mates)) put('crates', ax - 72 - rand(2, 8), ay + rand(-2, 4), 'floor', 56, mates);
+        return true;
+      });
+    // 뒷골목: 쓰레기 수거함은 타일 가장자리(바로 옆이 아스팔트), 폐기물 더미는 수거함 바로 옆. 노점 근처는 피함
+    const dumps = R() < 0.6 ? 1 + Math.floor(R() * 2) : 0;
+    for (let d = 0; d < dumps; d++)
+      tryN(30, (ax, ay) => {
+        if (nearKinds(ax, ay, 160, ['stall', 'vending'])) return false;
+        if (this.asphaltIn(ax - 44, ay - 30, ax + 44, ay + 14) < 0.15) return false;
+        const r = put('dumpster', ax, ay, 'floor', 48);
+        if (!r) return false;
+        if (R() < 0.85) {
+          const side = R() < 0.5 ? 1 : -1;
+          put('junk', ax + side * (30 + 38 + rand(2, 8)), ay + rand(-2, 3), 'any', 48, [r]);
+        }
+        return true;
+      });
+    // 폐차: 아스팔트 위, 가까이에 타일(갓길)이 있는 곳. 길 한가운데 금지
+    const cars = Math.floor(R() * 2.4);
+    for (let c = 0; c < cars; c++)
+      tryN(30, (ax, ay) => {
+        const curb = this.asphaltIn(ax - 44, ay - 60, ax + 44, ay - 34) < 0.6 || this.asphaltIn(ax - 44, ay + 4, ax + 44, ay + 30) < 0.6;
+        return curb && !!put('car', ax, ay, 'asphalt', 56);
+      });
+    // 공사 방벽: 아스팔트 위 2~3개 한 줄 (간격·높이 조금씩 다름)
+    if (R() < 0.3)
+      tryN(30, (ax, ay) => {
+        const first = put('barrier', ax, ay, 'asphalt', 56);
+        if (!first) return false;
+        const mates = [first];
+        let x = ax;
+        const n = 2 + Math.floor(R() * 2);
+        for (let i = 1; i < n; i++) {
+          x += 70 + rand(1, 8);
+          const r = put('barrier', x, ay + rand(-2, 2), 'asphalt', 56, mates);
+          if (!r) break;
+          mates.push(r);
+        }
+        return true;
+      });
+    // 표지판: 타일이 아스팔트와 맞닿은 모서리
+    if (R() < 0.35)
+      tryN(30, (ax, ay) => {
+        if (!isFloor(ax, ay - 4)) return false;
+        const edge = [!isFloor(ax + 22, ay - 4), !isFloor(ax - 22, ay - 4), !isFloor(ax, ay + 18), !isFloor(ax, ay - 26)].filter(Boolean).length;
+        return edge >= 2 && !!put('sign', ax, ay, 'any', 48);
+      });
+    // 홀로 선 자판기: 타일 위, 아스팔트 가장자리
+    if (R() < 0.2) tryN(20, (ax, ay) => this.asphaltIn(ax - 20, ay + 4, ax + 20, ay + 24) > 0.5 && !!put('vending', ax, ay, 'floor', 48));
   }
-}
-
-function cellKey(cx: number, cy: number): number {
-  return ((cx & 0xffff) << 16) | (cy & 0xffff);
-}
-function cellsOf(r: Rect): number[] {
-  const out: number[] = [];
-  for (let cy = Math.floor(r.y / CELL); cy <= Math.floor((r.y + r.h) / CELL); cy++)
-    for (let cx = Math.floor(r.x / CELL); cx <= Math.floor((r.x + r.w) / CELL); cx++) out.push(cellKey(cx, cy));
-  return out;
 }

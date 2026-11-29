@@ -55,6 +55,10 @@ import { pickAct, roleOf, type Role } from '../systems/SquadBrain';
 import { RANGED, type DirSense } from '../systems/Director';
 import visorAnchors from '../data/visor_anchors.json';
 import { CityMap } from '../systems/CityMap';
+import { ra, rs } from '../weapons/rangeFx';
+/** 도시 시안 충돌: 플레이어 발 = 중심에서 아래로 12px, 탄은 발 높이로 10px 내려 본 점으로 판정 */
+const PLAYER_FOOT = 12;
+const BULLET_FOOT = 10;
 
 /** 아군이 된 적 빛깔 (사이코시스 광폭화는 빨간빛) */
 const CHARM_TINT = 0xff2bd6;
@@ -193,6 +197,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   stats!: Stats;
   overdrive = false;
   fx!: Phaser.GameObjects.Graphics;
+  /** 바닥 층: 무기 범위 원·장판 (캐릭터·적·구조물 아래) */
+  groundFx!: Phaser.GameObjects.Graphics;
   get phaser(): Phaser.Scene {
     return this;
   }
@@ -416,7 +422,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private floorG!: Phaser.GameObjects.Graphics;
   /** 1챕터 도시 시안: 도로망·구조물·엔진 조명 */
   private city!: CityMap;
-  private cityLights: { gun: Phaser.GameObjects.Light; missiles: Phaser.GameObjects.Light[]; booms: { l: Phaser.GameObjects.Light; t: number; life: number; i: number }[] } | null = null;
+  private cityLights: { gun: Phaser.GameObjects.Light; missiles: Phaser.GameObjects.Light[]; booms: { l: Phaser.GameObjects.Light; t: number; life: number; i: number }[]; glows: Phaser.GameObjects.Light[]; chests: Phaser.GameObjects.Light[] } | null = null;
   private gunFlashT = 0;
   private laser: { phase: 'idle' | 'warn' | 'fire'; t: number; lines: number[][]; hit: boolean } = { phase: 'idle', t: 5, lines: [], hit: false };
   private dialog: { lines: Line[]; i: number; box: Phaser.GameObjects.Container; text: Phaser.GameObjects.Text; full: string; shown: number; ev: Phaser.Time.TimerEvent | null; done: () => void } | null = null;
@@ -880,6 +886,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.floorG = this.add.graphics().setDepth(1);
     this.rainFx = this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'rain').setOrigin(0).setScrollFactor(0).setDepth(144).setAlpha(0.7);
     this.fx = this.add.graphics().setDepth(17);
+    this.groundFx = this.add.graphics().setDepth(4.5);
     this.arenaG = this.add.graphics().setDepth(13);
     this.flashRect = this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0xffffff, 1).setOrigin(0).setScrollFactor(0).setDepth(142).setVisible(false);
 
@@ -2975,6 +2982,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const p = this.player;
 
     this.fx.clear();
+    this.groundFx.clear();
     const subW = this.weapons.find((w) => w.slot === 'secondary');
     this.controls.subUse = subW ? ((weaponsData[subW.id] as { use?: SubUse }).use ?? 'tap') : 'none';
     const cam0 = this.cameras.main;
@@ -3049,11 +3057,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
       p.glow.setPosition(p.x, p.y);
     }
     if (this.city.enabled) {
-      // 도시 시안: 구조물이 플레이어를 막음. 구조물 그림 뒤로 지나가면 그림이 플레이어를 가린다
-      const r = this.city.resolve(p.x, p.y, p.radius + 2);
+      // 도시 시안: 구조물이 플레이어를 막음 (발밑 기준). 구조물 그림 뒤로 지나가면 그림이 플레이어를 가린다
+      const r = this.city.resolve(p.x, p.y + PLAYER_FOOT, 5);
       if (r.hit) {
         p.x = r.x;
-        p.y = r.y;
+        p.y = r.y - PLAYER_FOOT;
         p.sprite.setPosition(p.x, p.y);
         p.glow.setPosition(p.x, p.y);
       }
@@ -3359,9 +3367,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
       }
       // 도시 시안: 구조물이 적을 막음 (드론·보스는 넘어감). 막히면 벽을 따라 돌아 나간다 (적마다 도는 방향 고정)
       if (this.city.enabled && !e.flying && !e.isBoss) {
-        const r = this.city.resolve(e.x, e.y, e.radius, e.speed * dt * 0.9 * (Math.sin(e.phase * 7) > 0 ? 1 : -1));
+        // 발밑 기준: 발 위치 = 그림 아래쪽
+        const foot = e.sprite.originY === 1 ? e.footOff : e.sprite.displayHeight * 0.42;
+        const r = this.city.resolve(e.x, e.y + foot, Math.max(4, Math.min(e.radius * 0.7, 9)), e.speed * dt * 0.9 * (Math.sin(e.phase * 7) > 0 ? 1 : -1));
         e.x = r.x;
-        e.y = r.y;
+        e.y = r.y - foot;
         e.sprite.setDepth(r.behind ? 9.4 : 10);
       }
       this.placeEnemy(e);
@@ -3593,7 +3603,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       b.update(dt);
       if (!b.active) continue;
       // 도시 시안: 구조물이 탄을 막음 (미사일은 위로 날아 넘어감)
-      if (this.city.enabled && !b.sprite.texture.key.startsWith('fx_microMissile') && this.city.blocked(b.x, b.y)) {
+      if (this.city.enabled && !b.sprite.texture.key.startsWith('fx_microMissile') && this.city.blocked(b.x, b.y + BULLET_FOOT)) {
         this.burst(b.x, b.y, 0xb8a8d0, 3);
         b.kill();
         continue;
@@ -3942,7 +3952,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.frostT = 0.25;
       const r = L.v('chip.frost', 'r', 50);
       for (const o of this.grid.query(p.x, p.y, r, this.chainBuf)) if (o.active && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < r * r) this.slow(o, 0.4);
-      this.fx.lineStyle(1, 0x9fe8ff, 0.18).strokeCircle(p.x, p.y, r);
+      this.groundFx.lineStyle(1, 0x9fe8ff, rs(0.18)).strokeCircle(p.x, p.y, r);
     }
     if (L.has('gear.shield') && this.gShield <= 0 && (this.gShieldCd -= dt) <= 0) {
       this.gShield = L.v('gear.shield');
@@ -3995,7 +4005,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     for (const r of this.synRings) {
       r.life -= dt;
       r.r += ((r.max - r.r) * dt) / 0.1;
-      fx.lineStyle(2, r.color, Math.max(0, r.life / 0.3)).strokeCircle(r.x, r.y, r.r);
+      this.groundFx.lineStyle(2, r.color, rs(Math.max(0, r.life / 0.3))).strokeCircle(r.x, r.y, r.r);
     }
     this.synRings = this.synRings.filter((r) => r.life > 0);
   }
@@ -4060,10 +4070,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (!k.magnet && (d < radius || (k.kind === 'xp' && k.age > pk.autoMagnetAge))) k.magnet = true;
       if (!k.magnet && this.city.enabled && k.age < 0.5) {
         // 도시 시안: 구조물 안에 떨어진 칩·상자는 밖으로 꺼냄 (못 줍는 일이 없게)
-        const r = this.city.resolve(k.x, k.y, 10);
+        const r = this.city.resolve(k.x, k.y + 4, 9);
         if (r.hit) {
           k.x = r.x;
-          k.y = r.y;
+          k.y = r.y - 4;
           k.sprite.setPosition(k.x, k.y);
           k.follow();
         }
@@ -4421,7 +4431,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const dps = this.os.v('burn', 30) * this.stats.damageMul;
       for (const z of this.fireZones) {
         z.t -= dt;
-        fx.fillStyle(COLORS.orange, 0.18 + Math.sin(this.elapsed * 20 + z.x) * 0.05).fillCircle(z.x, z.y, 28);
+        this.groundFx.fillStyle(COLORS.orange, ra(0.18 + Math.sin(this.elapsed * 20 + z.x) * 0.05)).fillCircle(z.x, z.y, 28);
         // 0.25초마다 묶어서 (최종 피해가 정수라 매 프레임 작은 피해는 부풀려짐)
         if (Math.floor((z.t + dt) * 4) === Math.floor(z.t * 4)) continue;
         for (const e of this.grid.query(z.x, z.y, 28, this.chainBuf).slice()) if (e.active && (e.x - z.x) ** 2 + (e.y - z.y) ** 2 < 28 * 28) this.synDamage(e, dps * 0.25, 'explosive');
@@ -4586,16 +4596,20 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private setCity(on: boolean): void {
     const C = gameData.city;
     const hex = (c: string) => Phaser.Display.Color.HexStringToColor(c).color;
+    Pickup.litByLights = on;
     if (on) {
       this.lights.enable().setAmbientColor(hex(C.ambient));
+      this.installLightCull();
       this.bg.setPipeline('Light2D');
       this.city.setEnabled(true, this.player.x, this.player.y);
       if (!this.cityLights) {
-        const off = (l: Phaser.GameObjects.Light) => l.setIntensity(0).setVisible(false);
+        const pool = (n: number, r: number, color: string) => Array.from({ length: n }, () => this.lights.addLight(0, 0, r, hex(color), 0).setVisible(false));
         this.cityLights = {
           gun: this.lights.addLight(0, 0, C.gun.r, hex(C.gun.color), C.gun.base),
-          missiles: Array.from({ length: C.missile.max }, () => off(this.lights.addLight(0, 0, C.missile.r, hex(C.missile.color), 0))),
-          booms: Array.from({ length: C.boom.max }, () => ({ l: off(this.lights.addLight(0, 0, C.boom.r, hex(C.boom.color), 0)), t: 0, life: 1, i: 0 })),
+          missiles: pool(C.missile.max, C.missile.r, C.missile.color),
+          booms: pool(C.boom.max, C.boom.r, C.boom.color).map((l) => ({ l, t: 0, life: 1, i: 0 })),
+          glows: pool(C.weaponGlow.max, 60, '#ffffff'),
+          chests: pool(C.chest.max, C.chest.r, '#ffffff'),
         };
       }
     } else {
@@ -4603,11 +4617,43 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.bg.resetPipeline();
       if (this.cityLights) {
         const L = this.cityLights;
-        for (const l of [L.gun, ...L.missiles, ...L.booms.map((b) => b.l)]) this.lights.removeLight(l);
+        for (const l of [L.gun, ...L.missiles, ...L.booms.map((b) => b.l), ...L.glows, ...L.chests]) this.lights.removeLight(l);
         this.cityLights = null;
       }
       this.lights.disable();
     }
+  }
+
+  /**
+   * 엔진 기본 빛 고르기는 카메라 worldView(이 게임은 왼쪽 위 기준 확대라 어긋남)로 골라, 화면 가장자리 빛이 늦게 켜지거나 일찍 꺼졌다.
+   * 실제 보이는 영역(scrollX·Y)에 빛 반지름이 닿기만 해도 켜고(화면 살짝 밖에서부터 발광, 사용자 결정),
+   * 개수가 넘치면 움직이는 빛(총·미사일·폭발·무기·상자)을 먼저, 그다음 가까운 간판 순으로 쓴다
+   */
+  private installLightCull(): void {
+    const lm = this.lights as unknown as { getLights: (c: Phaser.Cameras.Scene2D.Camera) => { light: Phaser.GameObjects.Light; distance: number }[]; visibleLights: number; maxLights: number };
+    lm.getLights = (cam) => {
+      const x0 = cam.scrollX;
+      const y0 = cam.scrollY;
+      const x1 = x0 + VIEW_W;
+      const y1 = y0 + VIEW_H;
+      const cx = (x0 + x1) / 2;
+      const cy = (y0 + y1) / 2;
+      const out: { light: Phaser.GameObjects.Light; distance: number }[] = [];
+      for (const l of this.lights.lights) {
+        if (!l.visible || l.intensity <= 0.01) continue;
+        const nx = Phaser.Math.Clamp(l.x, x0, x1);
+        const ny = Phaser.Math.Clamp(l.y, y0, y1);
+        if ((nx - l.x) ** 2 + (ny - l.y) ** 2 > l.radius * l.radius) continue;
+        const d = Math.hypot(l.x - cx, l.y - cy);
+        out.push({ light: l, distance: (this.city.glowLights.has(l) ? 10000 : 0) + d });
+      }
+      if (out.length > lm.maxLights) {
+        out.sort((a, b) => a.distance - b.distance);
+        out.length = lm.maxLights;
+      }
+      lm.visibleLights = out.length;
+      return out;
+    };
   }
 
   /** 총구·폭발 이펙트가 나올 때 잠깐 켜지는 빛 */
@@ -4629,7 +4675,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
     b.l.setPosition(x, y).setRadius(C.r * k).setVisible(true);
   }
 
+  /** 무기 발광 요청 (맨티스 블레이드·모노와이어·EMP 필드): 이번 프레임에 켤 빛. 센 순으로 몇 개만 */
+  private glowReq: { x: number; y: number; r: number; color: number; i: number }[] = [];
+  glow(x: number, y: number, r: number, color: number, intensity: number): void {
+    if (!this.cityLights || intensity <= 0.02) return;
+    this.glowReq.push({ x, y, r, color, i: intensity * gameData.city.weaponGlow.i });
+  }
+
   private updateCity(dt: number): void {
+    const req = this.glowReq;
+    this.glowReq = [];
     if (!this.city.enabled || !this.cityLights) return;
     const cam = this.cameras.main;
     this.city.update(cam, VIEW_W, VIEW_H);
@@ -4643,14 +4698,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const ad = Math.hypot(ax - p.x, ay - p.y) || 1;
     const flick = 0.9 + Math.sin(this.elapsed * 31) * 0.05 + Math.sin(this.elapsed * 13) * 0.05;
     L.gun.setPosition(p.x + ((ax - p.x) / ad) * 10, p.y + ((ay - p.y) / ad) * 6 + 2).setIntensity((C.gun.base + (this.gunFlashT > 0 ? C.gun.flash : 0)) * flick);
-    // 날아가는 미사일 (플레이어에 가까운 순)
+    // 날아가는 미사일: 빛은 꼬리(분사구) 쪽 (사용자 결정)
     const ms: Projectile[] = [];
     for (const b of this.bullets.items) if (b.active && b.sprite.texture.key.startsWith('fx_microMissile')) ms.push(b);
     if (ms.length > L.missiles.length) ms.sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2));
     L.missiles.forEach((l, i) => {
       const m = ms[i];
-      if (m) l.setPosition(m.x, m.y).setIntensity(C.missile.i * (0.85 + Math.random() * 0.3)).setVisible(true);
-      else l.setIntensity(0).setVisible(false);
+      if (!m) return void l.setIntensity(0).setVisible(false);
+      const sp = Math.hypot(m.vx, m.vy) || 1;
+      const tail = C.missile.tail * m.sprite.scaleX;
+      l.setPosition(m.x - (m.vx / sp) * tail, m.y - (m.vy / sp) * tail).setIntensity(C.missile.i * (0.85 + Math.random() * 0.3)).setVisible(true);
     });
     for (const b of L.booms) {
       if (b.t <= 0) continue;
@@ -4659,6 +4716,24 @@ export class GameScene extends Phaser.Scene implements GameContext {
       b.l.setIntensity(b.i * k * k);
       if (b.t <= 0) b.l.setVisible(false);
     }
+    // 무기 발광: 센 것부터
+    if (req.length > L.glows.length) req.sort((a, b) => b.i - a.i);
+    L.glows.forEach((l, i) => {
+      const g = req[i];
+      if (g) l.setPosition(g.x, g.y).setRadius(g.r).setColor(g.color).setIntensity(g.i).setVisible(true);
+      else l.setIntensity(0).setVisible(false);
+    });
+    // 보급 상자: 그림 자체 발광 대신 빛 (가까운 상자부터, 등급 색)
+    const chests: Pickup[] = [];
+    for (const k of this.pickups.items) if (k.active && k.kind === 'chest') chests.push(k);
+    if (chests.length > L.chests.length) chests.sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2));
+    L.chests.forEach((l, i) => {
+      const k = chests[i];
+      if (!k) return void l.setIntensity(0).setVisible(false);
+      const rank = Math.max(0, Math.min(4, Math.round(k.value)));
+      const breathe = 0.85 + Math.sin(this.elapsed * 3.5 + i) * 0.15;
+      l.setPosition(k.x, k.y - 2).setRadius(C.chest.r * (1 + rank * 0.12)).setColor(Phaser.Display.Color.HexStringToColor(C.chest.colors[rank]).color).setIntensity(C.chest.i * breathe).setVisible(true);
+    });
   }
 
   private applyZone(fanfare: boolean): void {
@@ -5946,6 +6021,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const def = this.bossDef;
     c.t += dt;
     this.fx.clear();
+    this.groundFx.clear();
     // 2페이즈 전환 동작은 연출 중에도 재생 (전환 시간이 연출 앞부분)
     if (this.bossPhase === 'phaseShift') this.bossTimer = Math.max(0.0001, this.bossTimer - dt);
     // XM-4 2페이즈 전개도 연출 중에 재생
@@ -7026,7 +7102,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         if (xmMis) this.playSheet('fx_boss2_missile_hit', 8, b.x, b.y, 0.5, 0.5, 20, 16);
         continue;
       }
-      if (!xmMis && this.city.enabled && this.city.blocked(b.x, b.y)) {
+      if (!xmMis && this.city.enabled && this.city.blocked(b.x, b.y + BULLET_FOOT)) {
         this.burst(b.x, b.y, 0xff6a6a, 3);
         b.kill();
         continue;

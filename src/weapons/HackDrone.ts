@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { WeaponBase } from './WeaponBase';
 import { COLORS } from '../config';
+import { ra, rs } from './rangeFx';
 import type { Enemy } from '../entities/Enemy';
 
 const BASE_ORBIT = 60;
@@ -52,6 +53,7 @@ export class HackDrone extends WeaponBase {
     const combo = this.ctx.mod('combo.droneScanner');
     const focus = !!this.ctx.mod('tactical.focus');
     const fx = this.ctx.fx;
+    const gfx = this.ctx.groundFx;
     for (const b of this.beams) {
       b.life -= dt;
       fx.lineStyle(1.5, 0x00e5f2, Math.max(0, b.life / 0.12)).lineBetween(b.x1, b.y1, b.x2, b.y2);
@@ -107,6 +109,7 @@ export class HackDrone extends WeaponBase {
     }
     if (this.sprites.length < this.droneCount) this.syncSprites();
     const { player: p, fx } = this.ctx;
+    const gfx = this.ctx.groundFx;
     this.angle += this.s.speed * (this.ctx.overdrive ? 2 : 1) * dt;
     const orbit = BASE_ORBIT * this.area;
     const n = this.droneCount;
@@ -137,8 +140,8 @@ export class HackDrone extends WeaponBase {
     // 전설 방어 궤도: 궤도 표시 (탄 차단·밀어내기는 드론 몸에 닿은 것만, 아래 드론마다 처리)
     if (this.has('defenseOrbit')) {
       const pulse = 0.25 + Math.sin(this.angle * 3) * 0.08;
-      this.ctx.fx.fillStyle(COLORS.cyan, 0.06).fillCircle(p.x, p.y, orbit + 6);
-      this.ctx.fx.lineStyle(2, COLORS.cyan, pulse).strokeCircle(p.x, p.y, orbit);
+      gfx.fillStyle(COLORS.cyan, ra(0.06)).fillCircle(p.x, p.y, orbit + 6);
+      gfx.lineStyle(2, COLORS.cyan, rs(pulse)).strokeCircle(p.x, p.y, orbit);
     }
     const jamT = this.wc('t');
     if (this.prev.length !== n) this.prev = [];

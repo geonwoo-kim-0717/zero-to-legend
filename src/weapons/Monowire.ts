@@ -89,6 +89,8 @@ export class Monowire extends WeaponBase {
       const a = Math.max(0, l.life / 0.18);
       fx.lineStyle(l.wide ? 3 : 2, COLORS.magenta, a * 0.6).lineBetween(l.x1, l.y1, l.x2, l.y2);
       fx.lineStyle(1, 0xffffff, a).lineBetween(l.x1, l.y1, l.x2, l.y2);
+      // 실 발광 (플라스마 실): 가운데에 실 길이만큼
+      this.ctx.glow((l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2, Math.hypot(l.x2 - l.x1, l.y2 - l.y1) * 0.55 + 30, COLORS.magenta, 1.3 * a);
     }
     this.lashes = this.lashes.filter((l) => l.life > 0);
     this.tickEffects(dt, COLORS.magenta);

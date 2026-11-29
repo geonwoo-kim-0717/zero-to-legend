@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { WeaponBase } from './WeaponBase';
 import { COLORS } from '../config';
 import gameData from '../data/game.json';
+import { ra, rs } from './rangeFx';
 import type { Enemy } from '../entities/Enemy';
 
 const THROW_RANGE = 220;
@@ -55,6 +56,7 @@ export class PlasmaGrenade extends WeaponBase {
 
   update(dt: number): void {
     const { player: p, fx } = this.ctx;
+    const gfx = this.ctx.groundFx;
     this.chainBudget = Math.min(25, this.chainBudget + 25 * dt);
     this.timer -= dt;
     if (this.timer <= 0 && this.trigger) {
@@ -74,7 +76,7 @@ export class PlasmaGrenade extends WeaponBase {
       const k = Math.min(1, g.t / g.fuse);
       if (g.orbital) {
         // 궤도 폭격 예고 원
-        fx.lineStyle(1.5, 0xff2a3a, 0.4 + Math.sin(g.t * 30) * 0.3).strokeCircle(g.tx, g.ty, g.r * (1 - k * 0.2));
+        gfx.lineStyle(1.5, 0xff2a3a, rs(0.4 + Math.sin(g.t * 30) * 0.3)).strokeCircle(g.tx, g.ty, g.r * (1 - k * 0.2));
       } else if (g.sprite) {
         const arc = Math.sin(k * Math.PI) * (g.mini ? 12 : 30);
         g.sprite.setPosition(g.sx + (g.tx - g.sx) * k, g.sy + (g.ty - g.sy) * k - arc);
@@ -107,8 +109,8 @@ export class PlasmaGrenade extends WeaponBase {
         pl.tick = 0.5;
         this.hitCircle(pl.x, pl.y, pl.r, pl.dmg);
       }
-      fx.fillStyle(COLORS.magenta, 0.12 * Math.min(1, pl.life)).fillCircle(pl.x, pl.y, pl.r);
-      fx.lineStyle(1, COLORS.magenta, 0.5 * Math.min(1, pl.life)).strokeCircle(pl.x, pl.y, pl.r);
+      gfx.fillStyle(COLORS.magenta, ra(0.12 * Math.min(1, pl.life))).fillCircle(pl.x, pl.y, pl.r);
+      gfx.lineStyle(1, COLORS.magenta, rs(0.5 * Math.min(1, pl.life))).strokeCircle(pl.x, pl.y, pl.r);
     }
     this.pools = this.pools.filter((pl) => pl.life > 0);
 
@@ -116,8 +118,8 @@ export class PlasmaGrenade extends WeaponBase {
       b.life -= dt;
       const t = Math.max(0, b.life / 0.25);
       // 큰 폭발일수록 채우기를 옅게 해서 화면이 가려지지 않게
-      fx.fillStyle(COLORS.magenta, 0.08 * t * Math.min(1, 60 / b.r)).fillCircle(b.x, b.y, b.r * (1.1 - t * 0.3));
-      fx.lineStyle(2, COLORS.yellow, t).strokeCircle(b.x, b.y, b.r * (1.1 - t * 0.3));
+      gfx.fillStyle(COLORS.magenta, ra(0.08 * t * Math.min(1, 60 / b.r))).fillCircle(b.x, b.y, b.r * (1.1 - t * 0.3));
+      gfx.lineStyle(2, COLORS.yellow, rs(t)).strokeCircle(b.x, b.y, b.r * (1.1 - t * 0.3));
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
   }

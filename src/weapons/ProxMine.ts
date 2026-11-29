@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { WeaponBase } from './WeaponBase';
 import { COLORS, MAX_ENEMY_RADIUS } from '../config';
+import { ra, rs } from './rangeFx';
 import type { Enemy } from '../entities/Enemy';
 
 /** 폭발 반경 (블랙마켓 상향: 40 → 46) */
@@ -32,6 +33,7 @@ export class ProxMine extends WeaponBase {
 
   update(dt: number): void {
     const { player: p, fx } = this.ctx;
+    const gfx = this.ctx.groundFx;
     this.timer -= dt;
     if (this.timer <= 0 && this.trigger) {
       // 트윈스틱: 오른쪽 클릭으로 커서 자리에 지뢰 (여러 개면 그 둘레에)
@@ -62,7 +64,7 @@ export class ProxMine extends WeaponBase {
       if (m.pull >= 0) {
         // 블랙홀: 주변 적을 끌어모은 뒤 대폭발
         m.pull -= dt;
-        fx.lineStyle(2, COLORS.magenta, 0.7).strokeCircle(m.x, m.y, 10 + m.pull * 160);
+        gfx.lineStyle(2, COLORS.magenta, rs(0.7)).strokeCircle(m.x, m.y, 10 + m.pull * 160);
         for (const e of this.ctx.grid.query(m.x, m.y, 110, this.buf)) {
           if (!e.active || e.isBoss) continue;
           const d = Math.hypot(m.x - e.x, m.y - e.y) || 1;
@@ -99,8 +101,8 @@ export class ProxMine extends WeaponBase {
     this.mines = this.mines.filter((o) => o.life > 0);
     for (const b of this.blasts) {
       b.life -= dt;
-      fx.fillStyle(COLORS.orange, (b.life / 0.3) * 0.4).fillCircle(b.x, b.y, b.r);
-      fx.lineStyle(2, COLORS.yellow, b.life / 0.3).strokeCircle(b.x, b.y, b.r);
+      gfx.fillStyle(COLORS.orange, ra((b.life / 0.3) * 0.4)).fillCircle(b.x, b.y, b.r);
+      gfx.lineStyle(2, COLORS.yellow, rs(b.life / 0.3)).strokeCircle(b.x, b.y, b.r);
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
   }

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { WeaponBase } from './WeaponBase';
 import { COLORS } from '../config';
+import { ra, rs } from './rangeFx';
 import type { Enemy } from '../entities/Enemy';
 
 /** 포탑 유지 시간 (블랙마켓 상향: 6 → 8초) */
@@ -35,6 +36,7 @@ export class Turret extends WeaponBase {
 
   update(dt: number): void {
     const { player: p, fx } = this.ctx;
+    const gfx = this.ctx.groundFx;
     const sentry = this.has('sentryNet');
     const fortress = this.has('fortress');
     const mobile = this.has('mobilePost');
@@ -68,7 +70,7 @@ export class Turret extends WeaponBase {
         t.y = p.y + t.oy;
         t.img.setPosition(t.x, t.y);
       }
-      fx.lineStyle(1, COLORS.yellow, 0.15).strokeCircle(t.x, t.y, range);
+      gfx.lineStyle(1, COLORS.yellow, rs(0.15)).strokeCircle(t.x, t.y, range);
       if ((t.x - p.x) ** 2 + (t.y - p.y) ** 2 < REPAIR_R * REPAIR_R) nearPost = true;
       // 방벽 포탑 조합: 포탑 몸에 닿은 적 탄을 막음
       if (this.ctx.mod('combo.turretWall')) this.ctx.blockEnemyBullets(t.x, t.y, WALL_R);
@@ -129,7 +131,7 @@ export class Turret extends WeaponBase {
     this.posts = this.posts.filter((o) => o.life > 0);
     for (const b of this.blasts) {
       b.life -= dt;
-      fx.lineStyle(2, COLORS.orange, b.life / 0.3).strokeCircle(b.x, b.y, b.r * (1.2 - b.life));
+      gfx.lineStyle(2, COLORS.orange, rs(b.life / 0.3)).strokeCircle(b.x, b.y, b.r * (1.2 - b.life));
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
   }

@@ -4,6 +4,7 @@ import abilities from '../data/abilities.json';
 import gameData from '../data/game.json';
 import type { GameContext, DamageTag } from './types';
 import { MAX_ENEMY_RADIUS } from '../config';
+import { ra, rs } from './rangeFx';
 import type { Enemy } from '../entities/Enemy';
 
 export type WeaponId = keyof typeof weapons;
@@ -331,6 +332,7 @@ export abstract class WeaponBase {
   /** 출혈·화상·장판을 진행 (쓰는 무기가 update에서 부름) */
   protected tickEffects(dt: number, dotColor: number): void {
     const fx = this.ctx.fx;
+    const gfx = this.ctx.groundFx;
     for (const d of this.dots) {
       d.t -= dt;
       d.acc += dt;
@@ -346,8 +348,8 @@ export abstract class WeaponBase {
       z.t -= dt;
       z.acc += dt;
       const a = Math.min(1, z.t) * 0.35;
-      if (z.x1 === z.x2 && z.y1 === z.y2) fx.fillStyle(z.color, a).fillCircle(z.x1, z.y1, z.r);
-      else fx.lineStyle(z.r * 2, z.color, a).lineBetween(z.x1, z.y1, z.x2, z.y2);
+      if (z.x1 === z.x2 && z.y1 === z.y2) gfx.fillStyle(z.color, ra(a)).fillCircle(z.x1, z.y1, z.r);
+      else gfx.lineStyle(z.r * 2, z.color, rs(a)).lineBetween(z.x1, z.y1, z.x2, z.y2);
       if (z.acc >= 0.4) {
         z.acc -= 0.4;
         if (z.x1 === z.x2 && z.y1 === z.y2) this.hitCircle(z.x1, z.y1, z.r, z.dmg);

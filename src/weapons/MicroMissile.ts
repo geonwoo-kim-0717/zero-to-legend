@@ -1,5 +1,6 @@
 import { WeaponBase } from './WeaponBase';
 import type { Enemy } from '../entities/Enemy';
+import { ra, rs } from './rangeFx';
 import { COLORS } from '../config';
 
 /** 폭발 반경 (블랙마켓 상향: 26 → 30) */
@@ -30,6 +31,7 @@ export class MicroMissile extends WeaponBase {
 
   update(dt: number): void {
     const fx = this.ctx.fx;
+    const gfx = this.ctx.groundFx;
     this.timer -= dt;
     this.reloadBudget = Math.min(8, this.reloadBudget + dt * 8);
     if (this.timer <= 0 && this.trigger) {
@@ -74,8 +76,8 @@ export class MicroMissile extends WeaponBase {
     }
     for (const b of this.blasts) {
       b.life -= dt;
-      fx.fillStyle(COLORS.orange, (b.life / 0.25) * 0.35).fillCircle(b.x, b.y, b.r);
-      fx.lineStyle(1, COLORS.yellow, b.life / 0.25).strokeCircle(b.x, b.y, b.r);
+      gfx.fillStyle(COLORS.orange, ra((b.life / 0.25) * 0.35)).fillCircle(b.x, b.y, b.r);
+      gfx.lineStyle(1, COLORS.yellow, rs(b.life / 0.25)).strokeCircle(b.x, b.y, b.r);
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
     this.tickEffects(dt, COLORS.orange);
@@ -125,7 +127,8 @@ export class MicroMissile extends WeaponBase {
   private missile(e: Enemy, r: number, dmg: number, big: boolean, retarget = false, from?: { x: number; y: number }): void {
     const p = from ?? this.ctx.player;
     const a = Math.atan2(e.y - p.y, e.x - p.x) + (from ? 0 : (Math.random() - 0.5) * 2.2);
-    this.ctx.fireBullet(p.x, p.y, a, big ? this.s.speed * 0.7 : this.s.speed, 0, {
+    // 사용자 결정: 미사일 속도 1.2배(기본 200→240), 대형 탄두 1.5배(예전 200×0.7=140 → 240×0.875=210)
+    this.ctx.fireBullet(p.x, p.y, a, big ? this.s.speed * 0.875 : this.s.speed, 0, {
       target: e,
       texture: 'fx_microMissile_missile_1',
       life: 2.5,

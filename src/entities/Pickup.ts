@@ -5,6 +5,8 @@ import { CRATE_COLOR, crateKey } from '../ui/CrateArt';
 export type PickupKind = 'xp' | 'heal' | 'chest' | 'chip';
 
 export class Pickup {
+  /** 엔진 조명이 켜진 구역이면 상자 그림 발광을 끄고 빛으로 대신함 */
+  static litByLights = false;
   active = false;
   kind: PickupKind = 'xp';
   x = 0;
@@ -69,10 +71,14 @@ export class Pickup {
     this.stopFx();
     const col = Phaser.Display.Color.HexStringToColor(CRATE_COLOR[rank]).color;
     const tw = this.scene.tweens;
+    // 엔진 조명 구역(1챕터 도시 시안)에서는 그림 발광(후광·빛 무리) 대신 GameScene이 빛을 비춘다 (사용자 결정)
+    const lit = Pickup.litByLights;
     // 흰 후광: 모든 상자 (바닥 무늬에 묻히지 않게, 천천히 숨쉬기)
-    this.halo.setVisible(true).setAlpha(0.8).setScale(1);
-    this.fxTweens.push(tw.add({ targets: this.halo, alpha: { from: 0.6, to: 1 }, scale: { from: 0.9, to: 1.1 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' }));
-    if (rank >= 2) {
+    if (!lit) {
+      this.halo.setVisible(true).setAlpha(0.8).setScale(1);
+      this.fxTweens.push(tw.add({ targets: this.halo, alpha: { from: 0.6, to: 1 }, scale: { from: 0.9, to: 1.1 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' }));
+    }
+    if (rank >= 2 && !lit) {
       this.glow.setTint(col).setVisible(true).setAlpha(0.7).setScale(rank >= 4 ? 1.3 : 1);
       this.fxTweens.push(tw.add({ targets: this.glow, alpha: { from: 0.45, to: 1 }, duration: rank >= 4 ? 450 : 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' }));
     }

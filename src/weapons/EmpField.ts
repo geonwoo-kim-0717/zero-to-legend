@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { WeaponBase } from './WeaponBase';
 import { COLORS, MAX_ENEMY_RADIUS } from '../config';
+import { ra, rs } from './rangeFx';
 import type { Enemy } from '../entities/Enemy';
 
 const BASE_R = 50;
@@ -35,6 +36,7 @@ export class EmpField extends WeaponBase {
     }
     this.wasOn = true;
     const { player: p, fx } = this.ctx;
+    const gfx = this.ctx.groundFx;
     const r = BASE_R * this.area;
     this.pulse += dt;
     this.timer -= dt;
@@ -74,7 +76,7 @@ export class EmpField extends WeaponBase {
     for (let i = this.ringIdx; i < this.rings.length; i++) this.rings[i].setVisible(false);
     if (this.boom > 0) {
       this.boom -= dt;
-      fx.lineStyle(3, COLORS.cyan, this.boom / 0.35).strokeCircle(p.x, p.y, r * 3 * (1 - (this.boom / 0.35) * 0.5));
+      gfx.lineStyle(3, COLORS.cyan, rs(this.boom / 0.35)).strokeCircle(p.x, p.y, r * 3 * (1 - (this.boom / 0.35) * 0.5));
     }
   }
 
@@ -147,21 +149,24 @@ export class EmpField extends WeaponBase {
 
   private draw(x: number, y: number, r: number): void {
     const fx = this.ctx.fx;
+    const gfx = this.ctx.groundFx;
     const wob = Math.sin(this.pulse * 6) * 2;
-    fx.fillStyle(COLORS.cyan, 0.05).fillCircle(x, y, r);
+    // 전기장 발광
+    this.ctx.glow(x, y, r * 1.15, COLORS.cyan, 0.7 + Math.sin(this.pulse * 9) * 0.12);
+    gfx.fillStyle(COLORS.cyan, ra(0.05)).fillCircle(x, y, r);
     const sc = this.ctx.phaser;
     if (sc.textures.exists('fx_empField_ring_1')) {
       let img = this.rings[this.ringIdx];
       if (!img) {
-        img = sc.add.image(x, y, 'fx_empField_ring_1').setDepth(17).setBlendMode(1);
+        img = sc.add.image(x, y, 'fx_empField_ring_1').setDepth(4.6).setBlendMode(1); // 범위 원: 캐릭터 아래 층
         this.rings.push(img);
       }
       this.ringIdx++;
       img.setTexture(Math.floor(this.pulse * 10) % 2 ? 'fx_empField_ring_2' : 'fx_empField_ring_1');
-      img.setPosition(x, y).setScale(((r + wob) * 2) / 116).setAlpha(0.85).setVisible(true);
-    } else fx.lineStyle(1, COLORS.cyan, 0.45).strokeCircle(x, y, r + wob);
+      img.setPosition(x, y).setScale(((r + wob) * 2) / 116).setAlpha(rs(0.85)).setVisible(true);
+    } else gfx.lineStyle(1, COLORS.cyan, rs(0.45)).strokeCircle(x, y, r + wob);
     const k = (this.pulse * 1.5) % 1;
-    fx.lineStyle(1, COLORS.cyan, 0.3 * (1 - k)).strokeCircle(x, y, r * k);
+    gfx.lineStyle(1, COLORS.cyan, rs(0.3 * (1 - k))).strokeCircle(x, y, r * k);
   }
 
   destroy(): void {

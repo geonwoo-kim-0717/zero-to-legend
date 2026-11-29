@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { WeaponBase } from './WeaponBase';
+import { ra, rs } from './rangeFx';
 import { COLORS } from '../config';
 
 const BASE_R = 58; // 48에서 20% 상향 (베기 그림·발동 거리·판정 모두 이 값을 따른다)
@@ -20,6 +21,7 @@ export class MantisBlade extends WeaponBase {
 
   update(dt: number): void {
     const { player: p, fx } = this.ctx;
+    const gfx = this.ctx.groundFx;
     const whirl = this.has('whirlwind');
     this.timer -= dt;
     // 트윈스틱: 왼쪽 클릭을 누르고 있으면 커서 방향으로 벰 (판정은 베기 그림보다 10% 넓음)
@@ -69,13 +71,16 @@ export class MantisBlade extends WeaponBase {
     for (const s of this.slashes) {
       s.life -= dt;
       const t = Math.max(0, s.life / 0.15);
-      fx.fillStyle(COLORS.cyan, 0.12 * t);
-      if (s.half >= Math.PI) fx.fillCircle(p.x, p.y, s.r);
-      else fx.slice(p.x, p.y, s.r, s.angle - s.half, s.angle + s.half, false).fillPath();
-      fx.lineStyle(1, 0xffffff, 0.35 * t);
-      fx.beginPath();
-      fx.arc(p.x, p.y, s.r, s.angle - s.half, s.angle + s.half, false);
-      fx.strokePath();
+      // 칼날 발광 (레이저 칼날)
+      const gr = s.half >= Math.PI ? 0 : s.r * 0.5;
+      this.ctx.glow(p.x + Math.cos(s.angle) * gr, p.y + Math.sin(s.angle) * gr, s.r * 1.3, COLORS.cyan, 1.4 * t);
+      gfx.fillStyle(COLORS.cyan, ra(0.12 * t));
+      if (s.half >= Math.PI) gfx.fillCircle(p.x, p.y, s.r);
+      else gfx.slice(p.x, p.y, s.r, s.angle - s.half, s.angle + s.half, false).fillPath();
+      gfx.lineStyle(1, 0xffffff, rs(0.35 * t));
+      gfx.beginPath();
+      gfx.arc(p.x, p.y, s.r, s.angle - s.half, s.angle + s.half, false);
+      gfx.strokePath();
     }
     this.slashes = this.slashes.filter((s) => s.life > 0);
   }

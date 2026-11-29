@@ -45,6 +45,10 @@ export interface GameContext {
   /** 택티컬 OS: 표식된 적인지 (포탑이 먼저 노림) */
   isMarked(e: Enemy): boolean;
   fx: Phaser.GameObjects.Graphics;
+  /** 바닥 층 그림판: 범위 원·장판 (캐릭터·적보다 아래, 사용자 결정) */
+  groundFx: Phaser.GameObjects.Graphics;
+  /** 이번 프레임 무기 발광 (엔진 조명 구역에서만 켜짐): 맨티스 블레이드·모노와이어·EMP 필드 */
+  glow(x: number, y: number, r: number, color: number, intensity: number): void;
   /** 마지막 damage()가 치명타였는지 (약점 방전 조합) */
   readonly lastCrit: boolean;
   /** 피해를 주고, 그 공격으로 죽었으면 true */

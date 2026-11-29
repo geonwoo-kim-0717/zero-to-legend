@@ -1,5 +1,6 @@
 import { WeaponBase } from './WeaponBase';
 import type { Enemy } from '../entities/Enemy';
+import { ra, rs } from './rangeFx';
 import { COLORS } from '../config';
 
 const RANGE = 200;
@@ -20,6 +21,7 @@ export class ArcCoil extends WeaponBase {
 
   update(dt: number): void {
     const { player: p, fx } = this.ctx;
+    const gfx = this.ctx.groundFx;
     this.timer -= dt;
     if (this.timer <= 0 && this.trigger) {
       // 트윈스틱: 조준선 근처의 첫 적에게서 시작 (없으면 커서 쪽 가장 가까운 적, 그래도 없으면 헛방전)
@@ -86,8 +88,8 @@ export class ArcCoil extends WeaponBase {
     this.bolts = this.bolts.filter((b) => b.life > 0);
     for (const b of this.blasts) {
       b.life -= dt;
-      fx.fillStyle(COLORS.cyan, (b.life / 0.2) * 0.3).fillCircle(b.x, b.y, b.r);
-      fx.lineStyle(1, 0xffffff, b.life / 0.2).strokeCircle(b.x, b.y, b.r);
+      gfx.fillStyle(COLORS.cyan, ra((b.life / 0.2) * 0.3)).fillCircle(b.x, b.y, b.r);
+      gfx.lineStyle(1, 0xffffff, rs(b.life / 0.2)).strokeCircle(b.x, b.y, b.r);
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
   }
