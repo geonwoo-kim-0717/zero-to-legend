@@ -59,6 +59,11 @@
       "minGap": 90,
       "detune": 150
     },
+    "missileboom": {
+      "volume": 0.3,
+      "minGap": 70,
+      "detune": 200
+    },
     "explode": {
       "volume": 0.5,
       "minGap": 90,

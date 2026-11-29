@@ -641,11 +641,11 @@
           },
           "1": {
             "name": "Big Warhead",
-            "desc": "Every 10s, one big missile: 4x area, x10 damage"
+            "desc": "Every 5s, one big missile: 4x area, x10 damage"
           },
           "2": {
             "name": "Infinite Reload",
-            "desc": "Each missile kill instantly fires one more missile"
+            "desc": "Each missile kill instantly fires two more missiles"
           }
         }
       },

@@ -398,6 +398,7 @@
    "해킹"
   ],
   "shotgun": [
+   "폭발",
    "근접"
   ],
   "railgun": [
@@ -405,6 +406,7 @@
    "전기"
   ],
   "mantisBlade": [
+   "전기",
    "근접"
   ],
   "monowire": [
@@ -412,9 +414,11 @@
    "해킹"
   ],
   "arcCoil": [
-   "전기"
+   "전기",
+   "해킹"
   ],
   "plasmaGrenade": [
+   "전기",
    "폭발"
   ],
   "microMissile": [
@@ -422,7 +426,9 @@
    "기계"
   ],
   "proxMine": [
-   "폭발"
+   "폭발",
+   "근접",
+   "기계"
   ],
   "turret": [
    "정밀",
@@ -430,8 +436,7 @@
   ],
   "hackDrone": [
    "기계",
-   "해킹",
-   "전기"
+   "해킹"
   ],
   "empField": [
    "전기",
@@ -479,7 +484,7 @@
   },
   "plasmaGrenade": {
    "plasmaPool": [
-    "폭발"
+    "전기"
    ],
    "cluster": [
     "폭발"
@@ -501,9 +506,15 @@
    "bleed": [
     "근접"
    ],
-   "rewind": [],
-   "laserNet": [],
-   "cutStorm": [],
+   "rewind": [
+    "근접"
+   ],
+   "laserNet": [
+    "해킹"
+   ],
+   "cutStorm": [
+    "해킹"
+   ],
    "puppet": [
     "해킹"
    ]
@@ -513,13 +524,17 @@
     "해킹"
    ],
    "magShield": [
-    "기계"
+    "정밀"
    ],
-   "ampCurrent": [],
+   "ampCurrent": [
+    "전기"
+   ],
    "blackout": [
     "폭발"
    ],
-   "roamStorm": [],
+   "roamStorm": [
+    "전기"
+   ],
    "shutdown": [
     "해킹"
    ]
@@ -535,9 +550,11 @@
     "정밀"
    ],
    "crossfire": [],
-   "orbitalRail": [],
+   "orbitalRail": [
+    "폭발"
+   ],
    "chargeShot": [
-    "정밀"
+    "폭발"
    ]
   },
   "shotgun": {
@@ -550,8 +567,12 @@
    "closeHunt": [
     "근접"
    ],
-   "doubleTap": [],
-   "flechette": [],
+   "doubleTap": [
+    "정밀"
+   ],
+   "flechette": [
+    "폭발"
+   ],
    "shrapnel": [
     "폭발"
    ]
@@ -563,7 +584,9 @@
    "rocketPost": [
     "폭발"
    ],
-   "sentryNet": [],
+   "sentryNet": [
+    "기계"
+   ],
    "fortress": [
     "전기"
    ],
@@ -572,28 +595,39 @@
    ]
   },
   "microMissile": {
-   "cluster": [],
+   "cluster": [
+    "폭발"
+   ],
    "incendiary": [
     "폭발"
    ],
    "retarget": [
     "정밀"
    ],
-   "missileStorm": [],
+   "missileStorm": [
+    "정밀"
+   ],
    "bigWarhead": [
     "정밀"
    ],
-   "infiniteReload": []
+   "infiniteReload": [
+    "정밀"
+   ]
   },
   "arcCoil": {
    "staticShock": [
     "해킹"
    ],
-   "overcurrent": [],
-   "lightningRod": [
-    "근접"
+   "overcurrent": [
+    "정밀"
    ],
-   "thunderstorm": [],
+   "lightningRod": [
+    "근접",
+    "해킹"
+   ],
+   "thunderstorm": [
+    "해킹"
+   ],
    "teslaCage": [
     "기계"
    ],
@@ -618,7 +652,8 @@
   }
  },
  "abilityMemos": {
-  "smartPistol.bulletStorm": "탄막오버로드로 발사된 총알도 적을 추적"
+  "smartPistol.bulletStorm": "탄막오버로드로 발사된 총알도 적을 추적",
+  "microMissile.bigWarhead": "큰 미사일 투사체가 안보임. 효과 넣어줘"
  },
  "tagTiers": {
   "전기": [
@@ -1068,8 +1103,8 @@
    "text": "피격당한 뒤 {t}초 동안 샷건 피해가 {v}% 오른다.",
    "textEn": "After taking a hit, shotgun damage rises by {v}% for {t}s.",
    "params": {
-    "v": 50,
-    "t": 2
+    "t": 2,
+    "v": 50
    },
    "hook": "combo.shotgunGuard",
    "enabled": true
@@ -1084,8 +1119,8 @@
    "text": "레일건 빔에 맞은 적은 {dur}초 동안 감전되어 초당 {dps} 피해를 입는다.",
    "textEn": "Foes hit by the railgun beam are shocked for {dur}s, taking {dps} damage per second.",
    "params": {
-    "dur": 2,
-    "dps": 10
+    "dps": 10,
+    "dur": 2
    },
    "hook": "combo.railShock",
    "enabled": true

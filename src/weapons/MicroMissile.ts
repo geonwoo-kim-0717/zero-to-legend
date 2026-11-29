@@ -4,6 +4,13 @@ import { COLORS } from '../config';
 
 /** 폭발 반경 (블랙마켓 상향: 26 → 30) */
 const BASE_R = 30;
+/** 신화 대형 탄두: 발사 간격(초), 그림 배율 */
+const BIG_EVERY = 5;
+const BIG_SCALE = 2.6;
+/** 대형 탄두가 출발하는 자리 (표적 기준) */
+const BIG_FROM = { x: 70, y: -240 };
+/** 신화 무한 장전: 처치 1번에 더 쏘는 미사일 수 */
+const RELOAD_N = 2;
 /** 요격 칩셋: 플레이어에서 이 거리 안의 적 탄을 노림 */
 const INTERCEPT_R = 260;
 
@@ -15,7 +22,9 @@ export class MicroMissile extends WeaponBase {
   /** 미사일 폭풍: 1초 동안 나눠 쏠 남은 수 */
   private stormLeft = 0;
   private stormGap = 0;
-  private bigT = 10;
+  private bigT = BIG_EVERY;
+  /** 대형 탄두가 날아가는 동안 표적 (조준 고리 표시) */
+  private bigMark: { e: Enemy; t: number } | null = null;
   /** 무한 장전: 1초에 너무 많이 쏘지 않도록 */
   private reloadBudget = 8;
 
@@ -44,9 +53,23 @@ export class MicroMissile extends WeaponBase {
     if (this.has('bigWarhead') && (this.bigT -= dt) <= 0) {
       const e = this.randomOnScreen();
       if (e) {
-        this.bigT = 10;
-        this.missile(e, BASE_R * this.area * 4, this.damage * 10, true);
+        this.bigT = BIG_EVERY;
+        // 하늘(표적 위쪽)에서 날아와 비행이 보이게 (플레이어 곁 적이면 바로 터져 안 보이던 것)
+        this.missile(e, BASE_R * this.area * 4, this.damage * 10, true, false, { x: e.x + BIG_FROM.x, y: e.y + BIG_FROM.y });
+        this.bigMark = { e, t: 2.5 };
         this.ctx.sfx('shoot');
+      }
+    }
+    // 대형 탄두 표적: 맞을 때까지 붉은 조준 고리 (사용자 메모: 큰 미사일이 안 보임)
+    if (this.bigMark) {
+      const m = this.bigMark;
+      m.t -= dt;
+      if (m.t <= 0 || !m.e.active) this.bigMark = null;
+      else {
+        const pulse = 0.5 + Math.sin(m.t * 18) * 0.5;
+        const r = BASE_R * this.area * 4;
+        fx.lineStyle(2, 0xff2a3a, 0.4 + pulse * 0.5).strokeCircle(m.e.x, m.e.y, r * (0.6 + pulse * 0.15));
+        fx.lineStyle(1, COLORS.yellow, 0.7).lineBetween(m.e.x - 8, m.e.y, m.e.x + 8, m.e.y).lineBetween(m.e.x, m.e.y - 8, m.e.x, m.e.y + 8);
       }
     }
     for (const b of this.blasts) {
@@ -107,6 +130,10 @@ export class MicroMissile extends WeaponBase {
       texture: 'fx_microMissile_missile_1',
       life: 2.5,
       turnRate: 5,
+      // 대형 탄두는 크게 그려 날아가는 게 보이게
+      scale: big ? BIG_SCALE : 1,
+      radius: big ? 8 : undefined,
+      onlyTarget: big,
       onHit: (hit) => {
         // 폭발 5단계 대폭발: n번째 폭발은 범위·피해 배율
         const bs = this.ctx.boomScale();
@@ -116,10 +143,13 @@ export class MicroMissile extends WeaponBase {
           // 신화: 무한 장전 (처치하면 1발 더)
           if (killed && this.has('infiniteReload') && this.reloadBudget >= 1) {
             this.reloadBudget--;
-            this.launch(1);
+            this.launch(RELOAD_N);
           }
         });
         if (this.blasts.length < 40) this.blasts.push({ x: hit.x, y: hit.y, r, life: big ? 0.45 : 0.25 });
+        // 미사일 폭발음 (큰 탄두는 아래 explode)
+        if (!big) this.ctx.sfx('missileboom');
+        else this.bigMark = null;
         this.ctx.playFx('microMissile_boom', hit.x, hit.y, { scale: (r * 1.5) / 40, frameTime: big ? 0.08 : 0.05, alpha: 0.9 });
         if (big) {
           this.ctx.screenFlash(0xff8a1f, 0.18, 220);

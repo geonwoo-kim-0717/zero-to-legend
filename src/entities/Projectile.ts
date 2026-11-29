@@ -22,6 +22,8 @@ export interface BulletOpts {
   radius?: number;
   /** 그림 크기 배율 (기본 1) */
   scale?: number;
+  /** true면 목표(target)에만 맞고 다른 적은 지나침 (대형 탄두) */
+  onlyTarget?: boolean;
   /** 수명이 다했을 때. true를 돌려주면 사라지지 않고 계속 (재조준 칩셋) */
   onExpire?: (b: Projectile) => boolean;
 }
@@ -45,6 +47,7 @@ export class Projectile {
   tag: DamageTag | undefined = undefined;
   onHit: ((e: Enemy, killed: boolean) => void) | null = null;
   onExpire: ((b: Projectile) => boolean) | null = null;
+  onlyTarget = false;
   hitFx: string | undefined = undefined;
   readonly hits: Enemy[] = [];
   /** 이 탄을 쏜 무기 id (무기별 DPS 집계용) */
@@ -73,6 +76,7 @@ export class Projectile {
     this.tag = o.tag;
     this.onHit = o.onHit ?? null;
     this.onExpire = o.onExpire ?? null;
+    this.onlyTarget = o.onlyTarget ?? false;
     this.hitFx = o.hitFx;
     const tex = o.texture ?? 'bullet';
     this.radius = o.radius ?? (tex === 'wave' ? 9 : 3);

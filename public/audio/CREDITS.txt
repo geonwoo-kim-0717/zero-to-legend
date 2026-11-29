@@ -36,7 +36,9 @@ MUSIC (Nov 2026, redesign)
 
 SOUND EFFECTS (made for this game, CC0)
 - trooperland.mp3 : synthesized with tools/audio/synth_raid.py
-- shotgun.mp3, dash.mp3, levelup.mp3, raidsiren.mp3, trooperdash.mp3 : synthesized with tools/audio/synth_batch1.py (Nov 2026)
+- shotgun.mp3, dash.mp3, raidsiren.mp3, trooperdash.mp3 : synthesized with tools/audio/synth_batch1.py (Nov 2026)
+- levelup.mp3 : back to the original 512-pack sound (user request)
+- missileboom.mp3 : micro missile blast, for now a copy of explode.mp3 at lower volume
 - slash.mp3 (Mantis Blade), monowire.mp3, arccoil.mp3 : synthesized with tools/audio/synth_blades.py (Nov 2026; replaces the old 512-pack slash)
 
 SOUND EFFECTS (VARCO Sound, Nov 2026)

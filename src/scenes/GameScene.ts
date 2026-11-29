@@ -3551,6 +3551,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.dmgSrc = b.src;
       for (const e of this.grid.query(b.x, b.y, b.radius + MAX_ENEMY_RADIUS, this.near)) {
         if (!e.active || b.hits.includes(e) || e.dodgeT > 0) continue;
+        // 목표만 맞는 탄(대형 탄두): 목표가 살아 있으면 다른 적은 지나침
+        if (b.onlyTarget && b.target?.active && e !== b.target) continue;
         const rr = e.radius + b.radius;
         if ((e.x - b.x) ** 2 + (e.y - b.y) ** 2 < rr * rr) {
           // 관통: 꿰뚫을 때마다 피해 ×0.8 누적 (첫 적 100%). 슬러그 탄·검기는 제외
