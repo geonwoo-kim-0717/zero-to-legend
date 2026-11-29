@@ -11,14 +11,13 @@ KS, KD, KU = 'kenney_scifi/x/Audio', 'kenney_digital/x', 'kenney_ui/x/Audio'
 # 게임 키: (원본 파일, 최대 길이 초 또는 None)
 SFX = {
     'shoot':      (f'{KS}/laserSmall_000.ogg', None),
-    'slash':      (f'{J}/Weapons/Melee/sfx_wpn_sword1.wav', None),
+    # slash 는 tools/audio/synth_blades.py 로 만든다 (2026-11)
     'explode':    (f'{J}/Explosions/Short/sfx_exp_short_hard4.wav', None),
     'kill':       (f'{J}/Explosions/Shortest/sfx_exp_shortest_soft1.wav', None),
     'pickup':     (f'{J}/General Sounds/Coins/sfx_coin_single3.wav', None),
     'heal':       (f'{J}/General Sounds/Positive Sounds/sfx_sounds_powerup3.wav', None),
-    'levelup':    (f'{J}/General Sounds/Fanfares/sfx_sounds_fanfare1.wav', None),
+    # levelup·dash 는 tools/audio/synth_batch1.py 로 만든다 (2026-11)
     'hurt':       (f'{J}/General Sounds/Simple Damage Sounds/sfx_damage_hit3.wav', None),
-    'dash':       (f'{KD}/phaseJump1.mp3', None),
     'overclock':  (f'{KS}/lowFrequency_explosion_000.ogg', 1.6),
     'glitch':     (f'{KU}/glitch_004.ogg', None),
     'enemyshot':  (f'{KS}/laserRetro_000.ogg', None),

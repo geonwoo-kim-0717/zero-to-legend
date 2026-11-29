@@ -7252,6 +7252,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       // 블랙 실드 출동 경보: 오르내리는 사이렌
       Sound.raidFocus(true);
       Sound.play('raidsiren');
+      // 이송기가 날아오는 엔진 소리 (flyIn 2.8초 동안 다가옴)
+      Sound.play('shipin');
       return;
     }
     const r = this.raid;

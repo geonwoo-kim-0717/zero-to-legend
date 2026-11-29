@@ -1,7 +1,7 @@
 """블랙 실드 출동 효과음 3종 (게임의 다른 효과음처럼 짧고 묵직하게, 음 높이가 크게 미끄러지는 성분 없이)
-- shiphover.mp3  : 이송기가 멈춰 떠 있을 때 덕트 엔진 소리 (저음 웅웅 + 터빈 바람, 1.7초, 끝은 서서히 줄어듦)
+- shiphover.mp3  : (2026-11 부터 VARCO Sound 소리로 바뀜, 이 스크립트로 다시 만들면 덮어씀) 이송기가 멈춰 떠 있을 때 덕트 엔진 소리 (저음 웅웅 + 터빈 바람, 1.7초, 끝은 서서히 줄어듦)
 - trooperland.mp3: 요원 착지 '쿵' (저음 충격 + 금속 장갑 철컥 + 짧은 먼지 바람, 0.45초)
-- trooperdash.mp3: 요원 회피 대시 (짧은 바람 '쉭' + 서보 모터 지잉, 0.25초)
+- trooperdash.mp3: (2026-11 부터 synth_batch1.py 소리) 요원 회피 대시 (짧은 바람 '쉭' + 서보 모터 지잉, 0.25초)
 사용: python3 tools/audio/synth_raid.py  (ffmpeg 필요)"""
 import os, sys
 import numpy as np
