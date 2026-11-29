@@ -112,6 +112,8 @@ const CONTAINER_FADE = 0.5;
 const HACK_RED = 0xff2a3a;
 const HACK_FX_DUR = 0.5;
 const HACK_FX_FLASH = 0.08;
+/** 궤도 폭격 광선·빛이 남는 시간 (초) */
+const ORBITAL_HIT = 0.3;
 type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
@@ -846,6 +848,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.freeTurrets = [];
     this.orbitalTargets = [];
     this.orbitalPick = -1;
+    this.orbitalHits = [];
     this.revives = Save.clinicLevel('revive');
     this.regen = Save.clinicValue('regen');
     this.run = { kills: 0, droneKills: 0, meleeKills: 0, trooperKills: 0, midbossKills: 0, bossKills: 0, hexKills: 0, coreKills: 0, time: 0, level: 1, zone: 1 };
@@ -3330,6 +3333,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.updateFx(dt);
     this.updateShouts(dt);
     this.updateHackFx(dt);
+    this.updateOrbitalHits(dt);
     this.updateChatter(dt);
     this.drawOverclockFx(realDt);
     this.updatePickups(dt);
@@ -4469,7 +4473,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** OS 능력 지속 시간 */
   private get specialDuration(): number {
     const os = this.os;
-    if (this.specialId === 'orbital') return 0.6 + os.v('strikes', 2) * 2.5;
+    if (this.specialId === 'orbital') return 1.0 + os.v('strikes', 2) * 2.5;
     return os.v('dur', OD.duration);
   }
 
@@ -4678,7 +4682,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const warn = SP.orbital.warn;
     this.orbitalT += dt;
     if (this.orbitalDone >= strikes) return;
-    const at = 0.4 + this.orbitalDone * 2.5;
+    // 첫 폭격은 1초 뒤: 대상은 폭격 1초 전에 정함 (사용자 결정, meta.specials.orbital.warn = 1초)
+    const at = warn + this.orbitalDone * 2.5;
     const all = os.has('orbital.full');
     if (this.orbitalT >= at - warn) {
       const k = Phaser.Math.Clamp((at - this.orbitalT) / warn, 0, 1);
@@ -4701,7 +4706,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
       let bursts = 0;
       for (const e of this.orbitalTargets.slice()) {
         if (!e.active) continue;
-        if (bursts++ < 24) this.burst(e.x, e.y, COLORS.yellow, 6);
+        // 대상마다: 하늘에서 내리꽂는 광선 + 폭발 그림 + 빛 (사용자 결정, 그림은 24곳까지)
+        if (bursts++ < 24) {
+          this.burst(e.x, e.y, COLORS.yellow, 6);
+          this.playFx('microMissile_boom', e.x, e.y, { scale: 1.3, frameTime: 0.06, alpha: 0.95 });
+          if (this.orbitalHits.length < 40) this.orbitalHits.push({ x: e.x, y: e.y, t: ORBITAL_HIT });
+        }
         if (os.has('orbital.burn') && this.fireZones.length < 40) this.fireZones.push({ x: e.x, y: e.y, t: os.v('burnT', 3) });
         if (e.isBoss && os.has('orbital.stun')) this.stunBoss(os.v('stun', 1), os.v('bossCd', 15));
         this.damage(e, dmg, 'explosive');
@@ -4714,6 +4724,19 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
   private orbitalTargets: Enemy[] = [];
   private orbitalPick = -1;
+  /** 궤도 폭격이 떨어진 자리 (광선·빛이 잠깐 남음) */
+  private orbitalHits: { x: number; y: number; t: number }[] = [];
+
+  private updateOrbitalHits(dt: number): void {
+    for (const h of this.orbitalHits) {
+      h.t -= dt;
+      const k = Math.max(0, h.t / ORBITAL_HIT);
+      this.fx.lineStyle(5, COLORS.yellow, 0.35 * k).lineBetween(h.x, h.y - 220, h.x, h.y);
+      this.fx.lineStyle(2, 0xffffff, 0.9 * k).lineBetween(h.x, h.y - 220, h.x, h.y);
+      this.glow(h.x, h.y - 6, 90, 0xffe27a, 2.2 * k);
+    }
+    this.orbitalHits = this.orbitalHits.filter((h) => h.t > 0);
+  }
 
   /** 레벨업 카드 + 리퍼닥 영구 강화 + 러너 특성 + 광전사 모드를 합쳐 능력치를 다시 계산 */
   private recalcStats(): void {
@@ -6278,6 +6301,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     this.updateShouts(dt);
     this.updateHackFx(dt);
+    this.updateOrbitalHits(dt);
     // 확대: 처음 0.4초 들어가고 마지막 0.4초 나옴
     const kin = Phaser.Math.Easing.Cubic.Out(Math.min(1, c.t / 0.4));
     const kout = Phaser.Math.Easing.Cubic.In(Math.min(1, Math.max(0, (c.dur - c.t) / 0.4)));
