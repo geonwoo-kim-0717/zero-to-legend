@@ -2363,7 +2363,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     let light: Phaser.GameObjects.Light | null = null;
     let piece: unknown = null;
     if (this.cityLights) {
-      img.setTint(Phaser.Display.Color.HexStringToColor(gameData.city.ambient).color);
+      img.setTint(Phaser.Display.Color.HexStringToColor(gameData.city.stationTint).color);
       light = this.lights.addLight(s.x + A.light.dx, s.y + A.light.dy, A.light.r, Phaser.Display.Color.HexStringToColor(A.light.color).color, A.light.i);
       this.city.glowLights.add(light);
     }
