@@ -15,7 +15,7 @@
       "ruleHint": "",
       "raidStart": 330,
       "hpMul": 1,
-      "music": "amb1",
+      "music": "battle",
       "intro": [
         {
           "who": "client",
