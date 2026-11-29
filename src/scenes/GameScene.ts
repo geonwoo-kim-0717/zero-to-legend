@@ -18,7 +18,7 @@ import { pickBoss, pickBasili, pickGregor, pickXm4, type BossAct, type BasiliAct
 import { InputController, type SubUse } from '../systems/InputController';
 import { createWeapon, WEAPON_IDS, type WeaponBase, type WeaponId } from '../weapons';
 import { weaponSlot } from '../weapons/WeaponBase';
-import { rollItems, itemName, itemText, socketLabel, weaponAbilities, ITEMS, rarityById, itemArt, PART_NAME, abilityTags, type ItemKind, type ItemRoll } from '../systems/Build';
+import { rollItems, rollItemRarity, itemName, itemText, socketLabel, weaponAbilities, ITEMS, rarityById, itemArt, PART_NAME, abilityTags, type ItemKind, type ItemRoll } from '../systems/Build';
 import { Loadout, weaponTags, itemTags, combosWith, type Sock } from '../systems/Loadout';
 import { OsState, OS_IDS, OS_DEFS, devOsPick, saveDevOsPick } from '../systems/Os';
 import { tagName, tierShort, comboName, comboShort } from '../ui/synergyText';
@@ -58,6 +58,8 @@ import visorAnchors from '../data/visor_anchors.json';
 /** 아군이 된 적 빛깔 (사이코시스 광폭화는 빨간빛) */
 const CHARM_TINT = 0xff2bd6;
 const PSYCHO_TINT = 0xff4a5a;
+/** 등급 id → 순위 (일반 0 … 신화 4) */
+const rarityRank = (id: string) => Math.max(0, gameData.rarity.findIndex((r) => r.id === id));
 /** 띄우기 칩셋: 가장 높이 떴을 때 높이 (px) */
 const AIR_LIFT = 26;
 /** 기계 5단계 작은 드론: 사격 간격(초), 사거리, 한 발 피해 */
@@ -341,7 +343,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 엘리트(중간) 보스 처치로 받을 전설·신화 확정 보상 수 */
   private bossRewards = 0;
   /** 개편 2단계: 열 보급 상자 (각 상자의 최소 등급 id) */
-  private chestQueue: string[] = [];
+  /** 열 상자: 최소 등급, 미리 뽑아 둔 내용물 등급(있으면) */
+  private chestQueue: { min: string; rolls?: string[] }[] = [];
   /** 개편 2단계: 전설·신화 무기를 얻은 뒤 고를 능력 */
   private abilityPending: { weapon: WeaponId; tier: 'legendary' | 'mythic' } | null = null;
   /** 개편 2단계: 판 안 재화 (칩). 3단계에서 상점·리퍼닥에 씀 */
@@ -959,7 +962,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (this.zoneIdx > 0) {
       // 챕터 바로 시작(임시): 그 챕터 브리핑 뒤 전설·신화 확정 카드를 startCards[챕터]번 고름
       const zs = ZONES[this.zoneIdx] as Zone & { intro?: Line[] };
-      for (let i = 0; i < ((gameData as unknown as { startCards: number[] }).startCards[this.zoneIdx] ?? 0); i++) this.chestQueue.push('legendary');
+      for (let i = 0; i < ((gameData as unknown as { startCards: number[] }).startCards[this.zoneIdx] ?? 0); i++) this.chestQueue.push({ min: 'legendary' });
       this.startDialog(zs.intro ?? [], () => undefined);
     } else this.startDialog(lines ?? z0.intro ?? [], () => undefined);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -2641,8 +2644,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private openChest(): void {
     if (this.state === 'play') Sound.play('levelup');
     this.state = 'levelup';
-    const min = this.chestQueue.shift();
-    const rolls = rollItems(3, this.equippedRarity(), min);
+    const q = this.chestQueue.shift() ?? { min: 'common' };
+    const min = q.min;
+    const rolls = rollItems(3, this.equippedRarity(), min, undefined, q.rolls);
     this.choices = rolls.map((r) => this.itemChoice(r));
     this.levelUi.show(this.choices, 0, (i) => this.pick(i), () => undefined, tr('item.title'), this.skipButton(Math.max(0, gameData.rarity.findIndex((r) => r.id === min)), () => undefined));
   }
@@ -2840,9 +2844,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   /** 보급 상자를 떨어뜨림 (minRarity: 최소 등급) */
+  /** 보급 상자: 떨어질 때 내용물 3개의 등급을 미리 뽑고, 상자 그림은 그중 최고 등급 (사용자 결정) */
   private dropChest(x: number, y: number, minRarity = 'common'): void {
-    const idx = gameData.rarity.findIndex((r) => r.id === minRarity);
-    this.dropPickup('chest', x, y, Math.max(0, idx));
+    const rolls = [0, 1, 2].map(() => rollItemRarity(minRarity).id);
+    const top = Math.max(...rolls.map(rarityRank));
+    const k = this.pickups.acquire();
+    k.spawn('chest', x, y, top);
+    k.rolls = rolls;
   }
 
   /** 무기 장착: 주무기·보조무기 소켓에 하나씩. 같은 소켓에 있던 무기는 빼고, 소켓 레벨·등급 보너스는 새 무기가 이어받음 */
@@ -3683,7 +3691,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       else this.run.coreKills++;
       if (def.final && this.zoneIdx < ZONES.length - 1) {
         // 개편 2단계: 챕터 보스 보상 — 다음 챕터 시작 때 여는 전설 이상 보급 상자 + 칩
-        this.chestQueue.push(gameData.supply.bossMin);
+        this.chestQueue.push({ min: gameData.supply.bossMin });
         this.addChips(gameData.supply.chips.boss);
         // 구역 보스: 주변 적을 정리하고 의뢰인 대화 뒤 다음 구역으로
         this.clearArena();
@@ -4020,7 +4028,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.heal(k.value);
           Sound.play('heal');
         } else if (k.kind === 'chest') {
-          this.chestQueue.push(gameData.rarity[Math.round(k.value)]?.id ?? 'common');
+          this.chestQueue.push({ min: k.rolls.length ? k.rolls.reduce((a, b) => (rarityRank(a) < rarityRank(b) ? a : b)) : (gameData.rarity[Math.round(k.value)]?.id ?? 'common'), rolls: k.rolls.length ? [...k.rolls] : undefined });
           Sound.play('select');
         } else if (k.kind === 'chip') {
           // 칩 = 재화 + 경험치

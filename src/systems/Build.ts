@@ -119,12 +119,18 @@ function itemPool(): { kind: ItemKind; id: string }[] {
  * 보급 상자·상점: 서로 다른 아이템 n개 (minRarity 이상, weights가 있으면 그 확률).
  * equipped: 끼고 있는 아이템 id → 지금 등급. 신화가 아니면 '등급 승급' 카드로 나옴(오를 등급 고정), 신화면 안 나옴
  */
-export function rollItems(n: number, equipped: Map<string, string>, minRarity?: string, weights?: Record<string, number>): ItemRoll[] {
+/** fixed: 카드마다 미리 정해 둔 등급 (보급 상자는 떨어질 때 뽑아 둠). 승급 카드는 다음 등급 그대로 */
+export function rollItems(n: number, equipped: Map<string, string>, minRarity?: string, weights?: Record<string, number>, fixed?: string[]): ItemRoll[] {
   const pool = Phaser.Utils.Array.Shuffle(itemPool().filter((p) => !equipped.has(p.id) || nextRarity(equipped.get(p.id)!)));
+  // 미리 정한 등급은 높은 것부터 승급이 아닌 카드에 (최고 등급 카드가 꼭 나오게)
+  const order = (fixed ?? []).slice().sort((a, b) => rarities.findIndex((r) => r.id === b) - rarities.findIndex((r) => r.id === a));
+  let j = 0;
   return pool.slice(0, n).map((p) => {
     const cur = equipped.get(p.id);
     if (cur) return { ...p, rarity: nextRarity(cur)!, promote: true };
-    return { ...p, rarity: rollItemRarity(minRarity, weights) };
+    const fid = order[j++];
+    const f = fid ? rarities.find((r) => r.id === fid) : undefined;
+    return { ...p, rarity: f ?? rollItemRarity(minRarity, weights) };
   });
 }
 
