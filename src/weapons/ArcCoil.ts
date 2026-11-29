@@ -4,9 +4,9 @@ import { ra, rs } from './rangeFx';
 import { COLORS } from '../config';
 
 const RANGE = 200;
-const HOP = 90;
+const HOP = 60;
 /** 테슬라 감옥 울타리 한 칸 최대 길이 (px) */
-const CAGE_MAX = 60;
+const CAGE_MAX = 90;
 /** 약점 방전 조합: 한 번 연쇄에 치명타로 늘어나는 최대 수 */
 const CRIT_HOP_MAX = 5;
 
