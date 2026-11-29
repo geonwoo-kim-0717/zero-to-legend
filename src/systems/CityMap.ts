@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 
 /**
  * 1챕터 도시 시안 (사용자 결정): 끝없는 맵을 640px 구획으로 나눠 도로망을 깔고, 구획마다 배치 규칙에 맞춰 구조물을 놓는다.
- * - 도로: 구획 경계선(x = k·B, y = k·B)마다 폭 168 (인도 28 + 차도 112 + 인도 28), 만나는 곳은 교차로
+ * - 구획 경계선(x = k·B, y = k·B)마다 폭 168 띠는 통로로 비워 둔다 (예전 도로 자리, 도로 그림은 사용자 결정으로 뺌)
  * - 구획 안쪽(472×472)은 성격을 하나 정해 구조물을 놓는다: 야적장·뒷골목·노점 거리·빈 광장
  * - 구조물 아래쪽(바닥에 닿는 면, footprint)이 플레이어·적·탄을 막는다. 그림 윗부분은 뒤로 지나갈 수 있다
  * - 같은 구획은 언제 다시 와도 같은 모습 (판마다 씨앗만 다름)
@@ -259,9 +259,7 @@ export class CityMap {
     const oy = by * BLOCK;
     const floor: Phaser.GameObjects.GameObject[] = [];
     const lit = <T extends Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite>(o: T): T => o.setPipeline('Light2D') as T;
-    floor.push(lit(s.add.image(ox, oy, 'road_x').setDepth(0.5)));
-    floor.push(lit(s.add.tileSprite(ox + HALF, oy - HALF, INNER, STRIP, 'road_h').setOrigin(0).setDepth(0.5)));
-    floor.push(lit(s.add.tileSprite(ox - HALF, oy + HALF, STRIP, INNER, 'road_v').setOrigin(0).setDepth(0.5)));
+    // 도로 그림은 사용자 결정으로 뺌 (구획 경계의 띠는 그림 없이 빈 통로로만 남음)
     const b: Block = { key: `${bx},${by}`, floor, pieces: [] };
     this.blocks.set(b.key, b);
     const R = rng(hash(bx, by, this.seed));
