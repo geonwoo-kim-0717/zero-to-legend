@@ -195,8 +195,8 @@ export class HackDrone extends WeaponBase {
         dmg,
         canHit,
         (e, killed) => {
-          // 빨간 레이저 (사용자 결정): 드론에서 맞은 적까지 짧은 광선 + 빛 (판정·피해는 그대로 닿은 적)
-          if (this.beams.length < 30) this.beams.push({ x1: x, y1: y, x2: e.x, y2: e.y - 4, life: 0.12 });
+          // 닿아서 주는 피해는 원래 방전 그림 (빨간 레이저는 원거리 공격 조건에서만, 사용자 결정)
+          this.ctx.playFx('hackDrone_zap', e.x, e.y);
           // 무기 전용 칩셋 교란: 닿은 원거리 적은 t초 동안 쏘지 못함 (다음 사격까지 남은 시간을 늘림)
           if (jamT > 0 && !killed) e.cd = Math.max(e.cd, jamT);
           // 전설: 방어 궤도 — 바깥으로 밀어냄
