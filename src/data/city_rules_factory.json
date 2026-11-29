@@ -1,0 +1,22 @@
+{
+  "_설명": "2챕터(인더스트리얼) 구조물 규칙. 항목 뜻은 city_rules.json과 같다. surface.floor는 컨베이어 주기(period) 안에서 철판 구역 [시작, 끝) px. 그 밖은 컨베이어 띠와 위아래 경고 레일이라 구조물을 놓지 않는다. groups: 한 구획에 놓는 묶음. anchor를 먼저 놓고 mates를 좌우(안 되면 위아래)에 붙인다. p = 구획마다 묶음이 나올 확률, mates의 p = 그 짝이 함께 놓일 확률.",
+  "surface": { "type": "bands", "period": 176, "floor": [54, 160] },
+  "kinds": {
+    "tank": { "surface": "floor", "edge": 4, "with": ["ventunit"], "never": { "forklift": 140, "shelving": 140, "robotarm": 120 }, "smallGlow": ["몸체 표시등"] },
+    "ventunit": { "surface": "floor", "edge": 4, "with": ["tank"], "lights": [{ "part": "팬 안쪽", "x": 43, "y": 30, "r": 60, "color": "#4ad8ff", "i": 0.5 }], "smallGlow": ["옆면 빨간 표시등"] },
+    "robotarm": { "surface": "floor", "edge": 4, "with": ["console", "spool"], "never": { "forklift": 140, "shelving": 140, "steelcrates": 120 }, "smallGlow": ["관절 표시등"] },
+    "console": { "surface": "floor", "edge": 4, "with": ["robotarm"], "never": { "forklift": 140 }, "lights": [{ "part": "화면", "x": 33, "y": 20, "r": 70, "color": "#4ad8ff", "i": 0.9 }], "smallGlow": ["버튼 표시등"] },
+    "spool": { "surface": "floor", "edge": 4, "with": ["robotarm"] },
+    "generator": { "surface": "floor", "edge": 4, "with": ["machine"], "never": { "tank": 120 }, "lights": [{ "part": "빨간 경광등", "x": 36, "y": 8, "r": 90, "color": "#ff3a3a", "i": 1.2 }], "smallGlow": ["몸체 표시등"] },
+    "machine": { "surface": "floor", "edge": 4, "with": ["generator"], "smallGlow": ["상태 표시등"] },
+    "shelving": { "surface": "floor", "edge": 4, "with": ["steelcrates", "forklift"], "smallGlow": ["상자 표시등"] },
+    "steelcrates": { "surface": "floor", "edge": 4, "with": ["shelving", "forklift"], "smallGlow": ["빨간 표시등"] },
+    "forklift": { "surface": "floor", "edge": 4, "with": ["shelving", "steelcrates"] }
+  },
+  "groups": [
+    { "name": "작업 라인", "p": 0.55, "anchor": "robotarm", "mates": [{ "kind": "console", "p": 0.9 }, { "kind": "spool", "p": 0.5 }] },
+    { "name": "창고", "p": 0.5, "anchor": "shelving", "mates": [{ "kind": "steelcrates", "p": 0.9 }, { "kind": "forklift", "p": 0.6 }] },
+    { "name": "저장 탱크", "p": 0.4, "anchor": "tank", "mates": [{ "kind": "ventunit", "p": 0.8 }] },
+    { "name": "발전 설비", "p": 0.4, "anchor": "generator", "mates": [{ "kind": "machine", "p": 0.8 }] }
+  ]
+}

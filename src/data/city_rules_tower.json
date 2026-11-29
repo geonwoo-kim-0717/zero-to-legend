@@ -1,0 +1,17 @@
+{
+  "_설명": "3챕터(기업 타워) 구조물 규칙. 항목 뜻은 city_rules.json, city_rules_factory.json과 같다. surface.lines: 바닥 그림(528px 주기)의 굵은 경계선 [시작, 끝) px (x는 세로줄, y는 가로줄). 구조물은 패널 한 칸 안에만 놓고 경계선에 걸치지 않는다.",
+  "surface": { "type": "grid", "period": 528, "x": [[0, 4], [44, 52], [173, 182], [344, 353], [476, 482], [523, 528]], "y": [[48, 56], [130, 139], [215, 223], [301, 310], [431, 441]] },
+  "kinds": {
+    "serverrack": { "surface": "floor", "edge": 3, "with": ["serverrack", "datacore", "coolerA", "coolerB"], "never": { "reception": 220, "holopillar": 220 }, "lights": [{ "part": "빨간 표시등 줄", "x": 28, "y": 43, "r": 70, "color": "#ff4a5a", "i": 0.5 }], "smallGlow": ["하늘색 표시등"] },
+    "datacore": { "surface": "floor", "edge": 3, "with": ["serverrack"], "never": { "reception": 220, "holopillar": 220 }, "lights": [{ "part": "가운데 하늘색 기둥", "x": 25, "y": 30, "r": 90, "color": "#3ad0ff", "i": 1.0 }], "smallGlow": ["빨간 표시등"] },
+    "coolerA": { "surface": "floor", "edge": 3, "with": ["serverrack"], "never": { "reception": 220, "holopillar": 220 }, "smallGlow": ["모서리 표시등"] },
+    "coolerB": { "surface": "floor", "edge": 3, "with": ["serverrack"], "never": { "reception": 220, "holopillar": 220 }, "smallGlow": ["빨간 표시등"] },
+    "reception": { "surface": "floor", "edge": 3, "with": ["holopillar"], "never": { "reception": 300 }, "lights": [{ "part": "앞면 하늘색 줄", "x": 24, "y": 44, "r": 80, "color": "#4ae0ff", "i": 0.9 }], "smallGlow": ["빨간 줄", "모니터"] },
+    "holopillar": { "surface": "floor", "edge": 3, "with": ["reception"], "lights": [{ "part": "홀로그램", "x": 25, "y": 20, "r": 100, "color": "#4a9cff", "i": 1.1 }], "smallGlow": ["받침 빨간 표시등"] }
+  },
+  "groups": [
+    { "name": "서버실", "p": 0.6, "anchor": "serverrack", "mates": [{ "kind": "serverrack", "p": 0.8 }, { "kind": "datacore", "p": 0.6 }, { "kind": "coolerB", "p": 0.4 }, { "kind": "coolerA", "p": 0.4 }] },
+    { "name": "로비", "p": 0.45, "anchor": "reception", "mates": [{ "kind": "holopillar", "p": 0.9 }] },
+    { "name": "냉각 설비", "p": 0.25, "anchor": "coolerB", "mates": [{ "kind": "coolerA", "p": 0.7 }] }
+  ]
+}
