@@ -313,6 +313,13 @@ export class CityMap {
     return out;
   }
 
+  /** 다각형(월드 좌표)의 바닥 타일 비율 (가게 자리 고르기) */
+  floorRatioOf(poly: Pt[]): number {
+    const xs = poly.map((p) => p[0]);
+    const ys = poly.map((p) => p[1]);
+    return this.floorRatio(poly, { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
+  }
+
   /** 다각형 안쪽 점들 중 바닥 타일 비율 */
   private floorRatio(poly: Pt[], box: Rect): number {
     let n = 0;

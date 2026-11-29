@@ -2316,6 +2316,36 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   /**
+   * 가게 나타날 자리 (사용자 결정): 그림 전체가 화면 밖, 1챕터 도시에서는 바닥 면이 아스팔트를 피해 타일 위.
+   * 방향·거리를 조금씩 바꿔 여러 번 찾고, 못 찾으면 마지막 후보
+   */
+  private stationSpot(kind: 'shop' | 'ripper', ang: number, taken: { x: number; y: number; w: number; h: number }[]): { x: number; y: number } {
+    const ST = gameData.stations;
+    const A = (ST.art as Record<string, { anchor: number[]; foot: number[][] }>)[kind];
+    const tex = this.textures.exists(`station_${kind}`) ? (this.textures.get(`station_${kind}`).getSourceImage() as HTMLImageElement) : null;
+    const w = tex?.width ?? 60;
+    const h = tex?.height ?? 60;
+    const cam = this.cameras.main;
+    const p = this.player;
+    let best = { x: p.x + Math.cos(ang) * ST.dist, y: p.y + Math.sin(ang) * ST.dist * 0.7 };
+    for (let i = 0; i < 60; i++) {
+      const a = ang + (i === 0 ? 0 : (Math.random() - 0.5) * Math.min(Math.PI * 2, 0.4 + i * 0.12));
+      const d = ST.dist + Math.random() * Math.min(200, i * 8);
+      const x = Math.round(p.x + Math.cos(a) * d);
+      const y = Math.round(p.y + Math.sin(a) * d * 0.7);
+      const r = { x: x - A.anchor[0], y: y - A.anchor[1], w, h };
+      if (i === 0) best = { x, y };
+      // 그림 전체가 화면 밖
+      if (r.x < cam.scrollX + VIEW_W + 8 && r.x + w > cam.scrollX - 8 && r.y < cam.scrollY + VIEW_H + 8 && r.y + h > cam.scrollY - 8) continue;
+      if (taken.some((t) => r.x < t.x + t.w + 40 && r.x + w + 40 > t.x && r.y < t.y + t.h + 40 && r.y + h + 40 > t.y)) continue;
+      if (this.city.enabled && this.city.floorRatioOf(A.foot.map(([fx, fy]) => [r.x + fx, r.y + fy] as [number, number])) < 0.8) continue;
+      taken.push(r);
+      return { x, y };
+    }
+    return best;
+  }
+
+  /**
    * 블랙마켓·리퍼닥 컨테이너 그림. 닿으면 열리는 자리(s.x, s.y)가 가게 입구 앞이 되게 그림을 놓는다.
    * 빛: 몸체는 엔진 조명을 받지 않고 어두운 바탕색만 입혀(컨테이너 위·왼쪽에 빛이 번지지 않게, 사용자 결정),
    * 실내·간판만 따로 밝게 덧그리고, 바닥 빛은 입구 앞 오른쪽 아래에 둔다
@@ -2368,9 +2398,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const ST = gameData.stations;
     const p = this.player;
     const a = Math.random() * Math.PI * 2;
+    const taken: { x: number; y: number; w: number; h: number }[] = [];
     const make = (kind: 'shop' | 'ripper', ang: number): Station => {
-      const x = p.x + Math.cos(ang) * ST.dist;
-      const y = p.y + Math.sin(ang) * ST.dist * 0.7;
+      const { x, y } = this.stationSpot(kind, ang, taken);
       const color = kind === 'shop' ? '#fff23a' : '#39ff88';
       const name = tr(kind === 'shop' ? 'station.shop' : 'station.ripper');
       const label = this.add.text(x, y - 22, name, { ...TEXT, fontSize: '10px', color }).setOrigin(0.5, 1).setDepth(12);
