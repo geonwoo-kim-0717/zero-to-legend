@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <script>
-    // GitHub Pages 맨 위 주소에서만: ?legacy 는 기존 판(legacy/, 예전 저장 그대로), ?preview 는 개편 브랜치 미리보기(redesign/)로 보냄
+    // GitHub Pages 맨 위 주소에서만: ?preview 는 개편 브랜치 미리보기(redesign/)로 보냄 (기존 판 ?legacy 는 11월 29일 삭제)
     (function () {
       var q = new URLSearchParams(location.search);
       var root = /github\.io$/.test(location.hostname) && /\/zero-to-legend\/(index\.html)?$/.test(location.pathname);
-      if (root && q.has('legacy')) location.replace('legacy/' + location.search + location.hash);
-      else if (root && q.has('preview')) location.replace('redesign/' + location.search + location.hash);
+      if (root && q.has('preview')) location.replace('redesign/' + location.search + location.hash);
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover" />
