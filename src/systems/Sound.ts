@@ -49,12 +49,15 @@ function fade(s: Vol, from: number, to: number, ms: number, done?: () => void): 
 
 const target = (key: MusicKey) => audio.musicVolume * audio.music[key].volume * duckFactor * (raidFocusOn() ? audio.raidDuck.factor : 1);
 
+/** 소리 파일 버전: 파일을 같은 이름으로 바꾸면 audio.json assetVersion을 올려 브라우저 캐시에 남은 옛 소리를 피한다 */
+const AV = `?v=${(audio as { assetVersion?: number }).assetVersion ?? 1}`;
+
 /** 효과음·배경음악 관리. 모든 장면이 같은 전역 사운드 매니저를 쓴다 */
 export const Sound = {
   preload(scene: Phaser.Scene): void {
-    for (const k of Object.keys(audio.sfx)) scene.load.audio(`sfx-${k}`, `audio/sfx/${k}.mp3`);
+    for (const k of Object.keys(audio.sfx)) scene.load.audio(`sfx-${k}`, `audio/sfx/${k}.mp3${AV}`);
     // 2·3챕터 곡은 첫 로딩을 늘리지 않도록 전투가 시작된 뒤 뒤에서 받는다 (lazyLoad)
-    for (const [k, m] of Object.entries(audio.music)) if (!m.lazy) scene.load.audio(`music-${k}`, `audio/${m.file}`);
+    for (const [k, m] of Object.entries(audio.music)) if (!m.lazy) scene.load.audio(`music-${k}`, `audio/${m.file}${AV}`);
   },
 
   /** 나중에 쓰는 곡을 뒤에서 내려받는다. 받는 사이에 그 곡을 틀라고 했으면 받는 대로 튼다 */
@@ -63,7 +66,7 @@ export const Sound = {
     let n = 0;
     for (const [k, m] of Object.entries(audio.music)) {
       if (!m.lazy || game.cache.audio.exists(`music-${k}`)) continue;
-      scene.load.audio(`music-${k}`, `audio/${m.file}`);
+      scene.load.audio(`music-${k}`, `audio/${m.file}${AV}`);
       n++;
     }
     if (!n) return;
