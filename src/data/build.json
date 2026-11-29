@@ -7,13 +7,14 @@
    "name": "신경 가속기",
    "nameEn": "Neural Accelerator",
    "tags": [
-    "전기"
+    "전기",
+    "정밀"
    ],
    "text": "모든 무기 공격 속도 증가 {v}%",
    "params": {
     "v": {
      "base": 8,
-     "perLv": 6
+     "perLv": 2
     }
    },
    "rarityKeys": [
@@ -29,13 +30,14 @@
    "name": "반사 신경 증폭기",
    "nameEn": "Reflex Booster",
    "tags": [
+    "폭발",
     "근접"
    ],
    "text": "대시 재사용 대기 감소 {v}%",
    "params": {
     "v": {
      "base": 8,
-     "perLv": 5
+     "perLv": 2
     }
    },
    "rarityKeys": [
@@ -58,7 +60,7 @@
    "params": {
     "v": {
      "base": 8,
-     "perLv": 5
+     "perLv": 3
     }
    },
    "rarityKeys": [
@@ -74,13 +76,14 @@
    "name": "타겟팅 아이",
    "nameEn": "Targeting Eye",
    "tags": [
+    "전기",
     "정밀"
    ],
    "text": "치명타 확률 증가 {v}% (치명타 피해 ×2)",
    "params": {
     "v": {
      "base": 5,
-     "perLv": 3
+     "perLv": 2
     }
    },
    "rarityKeys": [
@@ -96,14 +99,14 @@
    "name": "열 감지 시야",
    "nameEn": "Thermal Vision",
    "tags": [
-    "정밀",
-    "폭발"
+    "폭발",
+    "근접"
    ],
    "text": "엘리트·보스에게 주는 피해 증가 {v}%",
    "params": {
     "v": {
      "base": 8,
-     "perLv": 5
+     "perLv": 3
     }
    },
    "rarityKeys": [
@@ -119,17 +122,18 @@
    "name": "수집 시야",
    "nameEn": "Collector Optics",
    "tags": [
+    "기계",
     "해킹"
    ],
    "text": "아이템 획득 범위 증가 {v}%, 칩 획득 증가 {chip}%",
    "params": {
     "chip": {
      "base": 5,
-     "perLv": 5
+     "perLv": 1
     },
     "v": {
-     "base": 25,
-     "perLv": 15
+     "base": 20,
+     "perLv": 3
     }
    },
    "rarityKeys": [
@@ -146,13 +150,14 @@
    "name": "강화 근섬유",
    "nameEn": "Muscle Fiber",
    "tags": [
+    "전기",
     "근접"
    ],
    "text": "모든 무기 공격력 증가 {v}%",
    "params": {
     "v": {
      "base": 8,
-     "perLv": 6
+     "perLv": 3
     }
    },
    "rarityKeys": [
@@ -168,13 +173,14 @@
    "name": "피하 장갑",
    "nameEn": "Dermal Plating",
    "tags": [
-    "기계"
+    "기계",
+    "해킹"
    ],
    "text": "최대 체력 증가 {v}",
    "params": {
     "v": {
      "base": 15,
-     "perLv": 10
+     "perLv": 6
     }
    },
    "rarityKeys": [
@@ -190,13 +196,14 @@
    "name": "유압식 하지",
    "nameEn": "Hydraulic Legs",
    "tags": [
-    "근접"
+    "폭발",
+    "정밀"
    ],
    "text": "이동 속도 증가 {v}%",
    "params": {
     "v": {
      "base": 5,
-     "perLv": 3
+     "perLv": 2
     }
    },
    "rarityKeys": [
@@ -218,7 +225,7 @@
    "params": {
     "v": {
      "base": 6,
-     "perLv": 3
+     "perLv": 1
     }
    },
    "rarityKeys": [
@@ -240,11 +247,11 @@
    "params": {
     "cd": {
      "base": 12,
-     "perLv": -1
+     "perLv": 0
     },
     "v": {
-     "base": 15,
-     "perLv": 8
+     "base": 10,
+     "perLv": 2
     }
    },
    "rarityKeys": [
@@ -266,7 +273,7 @@
    "params": {
     "v": {
      "base": 0.4,
-     "perLv": 0.3
+     "perLv": 0.1
     }
    },
    "rarityKeys": [
@@ -288,7 +295,7 @@
    "params": {
     "r": {
      "base": 70,
-     "perLv": 5
+     "perLv": 0
     },
     "v": {
      "base": 30,
@@ -296,7 +303,8 @@
     }
    },
    "rarityKeys": [
-    "v"
+    "v",
+    "r"
    ],
    "maxLevel": 5,
    "enabled": true,
@@ -314,7 +322,7 @@
    "params": {
     "v": {
      "base": 15,
-     "perLv": 10
+     "perLv": 3
     }
    },
    "rarityKeys": [
@@ -336,7 +344,7 @@
    "params": {
     "v": {
      "base": 10,
-     "perLv": 8
+     "perLv": 2
     }
    },
    "rarityKeys": [
@@ -358,7 +366,7 @@
    "params": {
     "v": {
      "base": 15,
-     "perLv": 10
+     "perLv": 3
     }
    },
    "rarityKeys": [
