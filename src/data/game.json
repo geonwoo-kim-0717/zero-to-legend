@@ -690,6 +690,11 @@
     "life": 60,
     "dist": 420,
     "reach": 22,
+    "artNote": "블랙마켓·리퍼닥 컨테이너 그림(사용자 그림, src/assets/city/station_*.png, _e = 빛나는 실내·간판). anchor = 그림 왼쪽 위 기준 '닿으면 열리는 자리'(입구 앞), foot = 땅에 닿는 면(충돌), light = 바닥 빛 (anchor 기준, 입구 앞 오른쪽 아래라 컨테이너 왼쪽에 번지지 않음)",
+    "art": {
+      "shop": { "anchor": [95, 110], "foot": [[1, 97], [45, 118], [127, 92], [83, 71]], "light": { "dx": 18, "dy": 6, "r": 110, "color": "#ffcf5a", "i": 2.0 } },
+      "ripper": { "anchor": [100, 112], "foot": [[1, 97], [47, 116], [128, 91], [83, 71]], "light": { "dx": 18, "dy": 6, "r": 110, "color": "#5aff9a", "i": 2.0 } }
+    },
     "shop": {
       "items": 3,
       "price": { "common": 40, "rare": 100, "epic": 180, "legendary": 320, "mythic": 520 },

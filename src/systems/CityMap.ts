@@ -203,6 +203,32 @@ export class CityMap {
     }
   }
 
+  /** 정해진 자리의 구조물(블랙마켓·리퍼닥 컨테이너): 그림은 부른 쪽이 관리, 여기서는 충돌·가리기만 */
+  addFixed(poly: Pt[], img: Rect): unknown {
+    const xs = poly.map((p) => p[0]);
+    const ys = poly.map((p) => p[1]);
+    const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    const p: Piece = { kind: 'container', poly, box, img, sprite: null, glow: null, dead: false };
+    for (const k of this.cellsOf(box)) {
+      let l = this.cells.get(k);
+      if (!l) this.cells.set(k, (l = []));
+      l.push(p);
+    }
+    return p;
+  }
+
+  removeFixed(h: unknown): void {
+    const p = h as Piece;
+    p.dead = true;
+    for (const k of this.cellsOf(p.box)) {
+      const l = this.cells.get(k);
+      if (!l) continue;
+      const i = l.indexOf(p);
+      if (i >= 0) l.splice(i, 1);
+      if (!l.length) this.cells.delete(k);
+    }
+  }
+
   // ───────────── 충돌 ─────────────
   private buf: Piece[] = [];
   private near(x0: number, y0: number, x1: number, y1: number): Piece[] {

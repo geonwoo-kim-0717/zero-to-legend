@@ -9,13 +9,15 @@ export const STATION_COLOR = { shop: 0xfff23a, ripper: 0x39ff88 } as const;
  * - 리퍼닥: 초록 십자 간판 + 진료 침대
  * g는 월드 좌표 그래픽(fx), a는 깜빡임 알파, time은 경과 초
  */
-export function drawStall(g: Phaser.GameObjects.Graphics, kind: 'shop' | 'ripper', x: number, y: number, a: number, time: number, reach: number): void {
+export function drawStall(g: Phaser.GameObjects.Graphics, kind: 'shop' | 'ripper', x: number, y: number, a: number, time: number, reach: number, ringOnly = false): void {
   const col = STATION_COLOR[kind];
   const pulse = 0.5 + Math.sin(time * 5) * 0.2;
   // 닿으면 열리는 범위
   g.lineStyle(1, col, 0.3 * a);
   const R = reach + 10 + Math.sin(time * 4) * 2;
   for (let i = 0; i < 24; i += 2) g.beginPath().arc(x, y, R, (i / 24) * Math.PI * 2, ((i + 1) / 24) * Math.PI * 2).strokePath();
+  // 컨테이너 그림(블랙마켓·리퍼닥)이 있으면 고리만
+  if (ringOnly) return;
   // 바닥 빛
   g.fillStyle(col, 0.08 * a).fillEllipse(x, y + 10, 52, 16);
   // 기둥

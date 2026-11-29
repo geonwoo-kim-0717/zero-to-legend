@@ -186,6 +186,8 @@ interface Station {
   osPage: number;
   /** 상점 값 배율 (k번째 상점 × 1.15^(k-1)) */
   priceMul: number;
+  /** 컨테이너 그림 (블랙마켓·리퍼닥, 사용자 그림): 몸체 + 빛나는 실내·간판 + 바닥 빛 + 충돌 */
+  art: { img: Phaser.GameObjects.Image; emis: Phaser.GameObjects.Image; light: Phaser.GameObjects.Light | null; piece: unknown } | null;
 }
 /** 진압대 걷기 루프 재생 속도 (아트: 한 걸음 주기 1초) */
 const WALK_FPS = 12;
@@ -2313,10 +2315,49 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
   }
 
+  /**
+   * 블랙마켓·리퍼닥 컨테이너 그림. 닿으면 열리는 자리(s.x, s.y)가 가게 입구 앞이 되게 그림을 놓는다.
+   * 빛: 몸체는 엔진 조명을 받지 않고 어두운 바탕색만 입혀(컨테이너 위·왼쪽에 빛이 번지지 않게, 사용자 결정),
+   * 실내·간판만 따로 밝게 덧그리고, 바닥 빛은 입구 앞 오른쪽 아래에 둔다
+   */
+  private makeStationArt(s: Station): void {
+    const A = (gameData.stations.art as Record<string, { anchor: number[]; foot: number[][]; light: { dx: number; dy: number; r: number; color: string; i: number } }>)[s.kind];
+    const key = `station_${s.kind}`;
+    if (!A || !this.textures.exists(key)) return;
+    const x0 = s.x - A.anchor[0];
+    const y0 = s.y - A.anchor[1];
+    const img = this.add.image(x0, y0, key).setOrigin(0).setDepth(9.5);
+    const emis = this.add.image(x0, y0, `${key}_e`).setOrigin(0).setDepth(9.51);
+    // 보스 경계처럼 이 자리의 구조물을 치움
+    this.city.clearRect({ x: x0 - 24, y: y0 - 16, w: img.width + 48, h: img.height + 40 });
+    let light: Phaser.GameObjects.Light | null = null;
+    let piece: unknown = null;
+    if (this.cityLights) {
+      img.setTint(Phaser.Display.Color.HexStringToColor(gameData.city.ambient).color);
+      light = this.lights.addLight(s.x + A.light.dx, s.y + A.light.dy, A.light.r, Phaser.Display.Color.HexStringToColor(A.light.color).color, A.light.i);
+      this.city.glowLights.add(light);
+    }
+    if (this.city.enabled) piece = this.city.addFixed(A.foot.map(([fx, fy]) => [x0 + fx, y0 + fy] as [number, number]), { x: x0, y: y0, w: img.width, h: img.height });
+    s.art = { img, emis, light, piece };
+  }
+
+  private dropStationArt(s: Station): void {
+    if (!s.art) return;
+    s.art.img.destroy();
+    s.art.emis.destroy();
+    if (s.art.light) {
+      this.city.glowLights.delete(s.art.light);
+      this.lights.removeLight(s.art.light);
+    }
+    if (s.art.piece) this.city.removeFixed(s.art.piece);
+    s.art = null;
+  }
+
   private clearStations(): void {
     for (const s of this.stations) {
       s.label.destroy();
       s.arrow.destroy();
+      this.dropStationArt(s);
     }
     this.stations = [];
     this.stationOpen = null;
@@ -2334,12 +2375,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const name = tr(kind === 'shop' ? 'station.shop' : 'station.ripper');
       const label = this.add.text(x, y - 22, name, { ...TEXT, fontSize: '10px', color }).setOrigin(0.5, 1).setDepth(12);
       const arrow = this.add.text(0, 0, '', { ...TEXT, fontSize: '9px', color }).setOrigin(0.5).setScrollFactor(0).setDepth(115);
-      return { kind, x, y, t: ST.life, label, arrow, stock: null, rerolls: 0, healed: false, osPage: -1, priceMul: kind === 'shop' ? ST.shop.priceGrowth ** Math.max(0, this.shopsSeen - 1) : 1 };
+      return { kind, x, y, t: ST.life, label, arrow, stock: null, rerolls: 0, healed: false, osPage: -1, priceMul: kind === 'shop' ? ST.shop.priceGrowth ** Math.max(0, this.shopsSeen - 1) : 1, art: null };
     };
     if (kinds.includes('shop')) this.shopsSeen++;
     // 이미 떠 있는 곳과 겹치지 않게 방향을 돌림
     kinds.forEach((k, i) => this.stations.push(make(k, a + i * 2.2)));
-    for (const st of this.stations) this.city.clearCircle(st.x, st.y, 70);
+    for (const st of this.stations) if (!st.art) this.makeStationArt(st);
     // 진이 알려 줌
     this.phoneMsg(tr(kinds.length > 1 ? 'station.notice' : `station.notice.${kinds[0]}`));
   }
@@ -2373,8 +2414,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const blink = s.t < 10 && Math.floor(s.t * 4) % 2 === 0 ? 0.4 : 1;
       const name = tr(s.kind === 'shop' ? 'station.shop' : 'station.ripper');
       // UI: 네온 노점 (src/ui/StationMarks.ts, 그림이 오기 전 코드로 그림)
-      drawStall(fx, s.kind, s.x, s.y, blink, this.elapsed, gameData.stations.reach);
-      s.label.setPosition(s.x, s.y - 28).setAlpha(blink).setText(`${name} · ${Math.ceil(s.t)}s`);
+      // 그림이 있으면 닿는 범위 고리만 (예전 코드 노점 그림 대신 컨테이너 그림)
+      drawStall(fx, s.kind, s.x, s.y, blink, this.elapsed, gameData.stations.reach, !!s.art);
+      if (s.art) {
+        s.art.img.setAlpha(blink);
+        s.art.emis.setAlpha(blink * (0.92 + Math.sin(this.elapsed * 7 + (s.kind === 'shop' ? 0 : 2)) * 0.08));
+      }
+      s.label.setPosition(s.x, s.art ? s.art.img.y - 2 : s.y - 28).setAlpha(blink).setText(`${name} · ${Math.ceil(s.t)}s`);
       // 화면 밖이면 가장자리에 둥근 안내 (문양 + 남은 시간 고리 + 방향)
       const sx = s.x - cam.scrollX;
       const sy = s.y - cam.scrollY;
@@ -2405,6 +2451,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     for (const s of this.stations) if (s.t <= 0) {
       s.label.destroy();
       s.arrow.destroy();
+      this.dropStationArt(s);
     }
     this.stations = this.stations.filter((s) => s.t > 0);
   }
