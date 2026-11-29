@@ -17,6 +17,8 @@ const RAMP_SHOTS = 12;
 const WALL_R = 12;
 /** 발사 빛 시간 */
 const MUZZLE_FLASH = 0.08;
+/** 포탑을 놓는 자리: 캐릭터 둘레 이 반경 안 (px) */
+const PLACE_R = 20;
 
 interface Post {
   x: number;
@@ -50,15 +52,17 @@ export class Turret extends WeaponBase {
     const max = this.cnt + (fortress ? 2 : 0) + (this.ctx.mod('syn.mech2')?.n ?? 0) + (this.ctx.mod('combo.turretDock')?.n ?? 0);
     this.timer -= dt;
     if (this.timer <= 0 && this.trigger) {
-      // 트윈스틱: 오른쪽 클릭으로 커서 자리에 설치 (휴대 포탑은 플레이어 곁)
+      // 캐릭터 반경 PLACE_R px 안 무작위 자리에 설치 (사용자 결정: 예전엔 커서 자리). 휴대 포탑은 예전처럼 플레이어 곁을 따라다님
       this.fired();
       this.timer = this.interval;
-      const at = this.aimPoint(140);
+      const pa = Math.random() * Math.PI * 2;
+      const pr = Math.sqrt(Math.random()) * PLACE_R;
+      const at = { x: p.x + Math.cos(pa) * pr, y: p.y + Math.sin(pa) * pr };
       // 신화 센트리 네트워크: 동시 포탑 수 제한 없음 (각 포탑은 유지 시간이 끝나야 사라짐)
       if (!sentry && this.posts.length >= max) this.expire(this.posts.shift()!);
       const a = this.placed++ * 2.4;
       const ox = mobile ? Math.cos(a) * 34 : 0;
-      const oy = mobile ? Math.sin(a) * 34 : 6;
+      const oy = mobile ? Math.sin(a) * 34 : 0;
       const bx = mobile ? p.x : at.x;
       const by = mobile ? p.y : at.y;
       const img = makeTurretArt(this.ctx.phaser, bx + ox, by + oy);

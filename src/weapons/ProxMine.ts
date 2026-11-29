@@ -21,6 +21,8 @@ interface Mine {
 }
 
 /** 근접 지뢰: 지나간 자리에 지뢰, 적이 가까이 오면 폭발 */
+/** 지뢰를 놓는 자리: 캐릭터 둘레 이 반경 안 (px) */
+const PLACE_R = 20;
 export class ProxMine extends WeaponBase {
   protected readonly tag = 'explosive' as const;
   private mines: Mine[] = [];
@@ -36,11 +38,14 @@ export class ProxMine extends WeaponBase {
     const gfx = this.ctx.groundFx;
     this.timer -= dt;
     if (this.timer <= 0 && this.trigger) {
-      // 트윈스틱: 오른쪽 클릭으로 커서 자리에 지뢰 (여러 개면 그 둘레에)
+      // 캐릭터 반경 PLACE_R px 안 무작위 자리에 지뢰 (사용자 결정: 예전엔 커서 자리)
       this.fired();
       this.timer = this.interval;
-      const at = this.aimPoint(160);
-      for (let i = 0; i < this.cnt; i++) this.drop(at.x + (i ? Math.cos(i * 2.4) * 18 : 0), at.y + (i ? Math.sin(i * 2.4) * 18 : 0), ARM);
+      for (let i = 0; i < this.cnt; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * PLACE_R;
+        this.drop(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, ARM);
+      }
     }
     // 신화: 클레이모어 벽
     if (this.has('claymore') && (this.clayT -= dt) <= 0) {
