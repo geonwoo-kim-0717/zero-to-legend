@@ -86,10 +86,33 @@ export class ArcCoil extends WeaponBase {
       fx.strokePath();
     }
     this.bolts = this.bolts.filter((b) => b.life > 0);
+    // 번개 빛: 갓 친 번개 몇 줄기 가운데에서 번쩍 (조명 수가 적어 가장 새것 3개만)
+    for (let i = this.bolts.length - 1, n = 0; i >= 0 && n < 3; i--, n++) {
+      const b = this.bolts[i];
+      const k = b.pts.length;
+      const x1 = b.pts[0];
+      const y1 = b.pts[1];
+      const x2 = b.pts[k - 2];
+      const y2 = b.pts[k - 1];
+      this.ctx.glow((x1 + x2) / 2, (y1 + y2) / 2, Math.hypot(x2 - x1, y2 - y1) * 0.5 + 40, 0x9ae8ff, 1.8 * Math.min(1, b.life / 0.12));
+    }
+    // 테슬라 감옥: 울타리 가운데 약한 빛
+    for (const c of this.cages) {
+      const live = c.list.filter((e) => e.active);
+      if (live.length < 2) continue;
+      let x = 0;
+      let y = 0;
+      for (const e of live) {
+        x += e.x;
+        y += e.y;
+      }
+      this.ctx.glow(x / live.length, y / live.length, 70, COLORS.cyan, 0.6);
+    }
     for (const b of this.blasts) {
       b.life -= dt;
       gfx.fillStyle(COLORS.cyan, ra((b.life / 0.2) * 0.3)).fillCircle(b.x, b.y, b.r);
       gfx.lineStyle(1, 0xffffff, rs(b.life / 0.2)).strokeCircle(b.x, b.y, b.r);
+      this.ctx.glow(b.x, b.y, b.r * 1.2, COLORS.cyan, 1.4 * (b.life / 0.2));
     }
     this.blasts = this.blasts.filter((b) => b.life > 0);
   }
