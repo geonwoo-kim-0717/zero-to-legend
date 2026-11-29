@@ -115,7 +115,7 @@ export class PlasmaGrenade extends WeaponBase {
       pl.age += dt;
       if (pl.img) {
         tickGroundFire(pl.img, pl.age, pl.life);
-        this.ctx.glow(pl.x, pl.y, pl.r * 1.5, COLORS.magenta, 0.5 * Math.min(1, pl.life / GROUND_FIRE_FADE));
+        this.ctx.glow(pl.x, pl.y - 4, pl.r * 2, COLORS.magenta, 1.1 * Math.min(1, pl.life / GROUND_FIRE_FADE, pl.age / GROUND_FIRE_FADE) * (0.9 + Math.sin(pl.age * 8 + pl.x) * 0.1));
       } else {
         gfx.fillStyle(COLORS.magenta, ra(0.12 * Math.min(1, pl.life))).fillCircle(pl.x, pl.y, pl.r);
         gfx.lineStyle(1, COLORS.magenta, rs(0.5 * Math.min(1, pl.life))).strokeCircle(pl.x, pl.y, pl.r);

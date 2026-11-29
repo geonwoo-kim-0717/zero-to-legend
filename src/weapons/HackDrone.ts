@@ -7,6 +7,8 @@ import type { Enemy } from '../entities/Enemy';
 const BASE_ORBIT = 60;
 /** 드론 판정 반경 (그림 8px보다 조금 넉넉하게) */
 const HIT_R = 8;
+/** 드론 레이저 색 (사용자 결정: 빨간 레이저) */
+const LASER_RED = 0xff2a3a;
 
 interface Zap {
   x1: number;
@@ -56,7 +58,11 @@ export class HackDrone extends WeaponBase {
     const gfx = this.ctx.groundFx;
     for (const b of this.beams) {
       b.life -= dt;
-      fx.lineStyle(1.5, 0x00e5f2, Math.max(0, b.life / 0.12)).lineBetween(b.x1, b.y1, b.x2, b.y2);
+      const a = Math.max(0, b.life / 0.12);
+      // 빨간 레이저 (사용자 결정): 바깥 번짐 + 밝은 심 + 맞은 자리 빛
+      fx.lineStyle(3, LASER_RED, a * 0.35).lineBetween(b.x1, b.y1, b.x2, b.y2);
+      fx.lineStyle(1, 0xffd0d0, a).lineBetween(b.x1, b.y1, b.x2, b.y2);
+      this.ctx.glow(b.x2, b.y2, 50, LASER_RED, 1.3 * a);
     }
     this.beams = this.beams.filter((b) => b.life > 0);
     if ((!combo && !focus) || (this.snipeT -= dt) > 0) return;
@@ -188,7 +194,8 @@ export class HackDrone extends WeaponBase {
         dmg,
         canHit,
         (e, killed) => {
-          this.ctx.playFx('hackDrone_zap', e.x, e.y);
+          // 빨간 레이저 (사용자 결정): 드론에서 맞은 적까지 짧은 광선 + 빛 (판정·피해는 그대로 닿은 적)
+          if (this.beams.length < 30) this.beams.push({ x1: x, y1: y, x2: e.x, y2: e.y - 4, life: 0.12 });
           // 무기 전용 칩셋 교란: 닿은 원거리 적은 t초 동안 쏘지 못함 (다음 사격까지 남은 시간을 늘림)
           if (jamT > 0 && !killed) e.cd = Math.max(e.cd, jamT);
           // 전설: 방어 궤도 — 바깥으로 밀어냄
@@ -233,6 +240,8 @@ export class HackDrone extends WeaponBase {
             onHit: (e) => {
               this.ctx.burst(e.x, e.y, COLORS.green, 10);
               this.ctx.playFx('hackDrone_zap', e.x, e.y);
+              // 자폭 폭발 빛
+              if (this.beams.length < 30) this.beams.push({ x1: e.x, y1: e.y, x2: e.x, y2: e.y, life: 0.12 });
             },
           });
         }

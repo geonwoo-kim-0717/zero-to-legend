@@ -369,7 +369,7 @@ export abstract class WeaponBase {
       z.age += dt;
       if (z.img) {
         tickGroundFire(z.img, z.age, z.t);
-        this.ctx.glow(z.x1, z.y1, z.r * 1.6, z.color, 0.5 * Math.min(1, z.t / GROUND_FIRE_FADE));
+        this.ctx.glow(z.x1, z.y1 - 4, z.r * 2.2, z.color, 1.1 * Math.min(1, z.t / GROUND_FIRE_FADE, z.age / GROUND_FIRE_FADE) * (0.9 + Math.sin(z.age * 9 + z.x1) * 0.1));
       } else if (z.x1 === z.x2 && z.y1 === z.y2) gfx.fillStyle(z.color, ra(a)).fillCircle(z.x1, z.y1, z.r);
       else gfx.lineStyle(z.r * 2, z.color, rs(a)).lineBetween(z.x1, z.y1, z.x2, z.y2);
       if (z.acc >= 0.4) {

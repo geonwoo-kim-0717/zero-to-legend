@@ -72,6 +72,15 @@ export class Railgun extends WeaponBase {
       const a = Math.max(0, b.life / 0.25);
       fx.lineStyle(b.w * 2 + 4, COLORS.cyan, a * 0.18).lineBetween(b.x1, b.y1, b.x2, b.y2);
     }
+    // 빔 빛: 가장 최근 빔 두 줄, 쏜 자리 가까이와 조금 먼 곳 두 군데
+    for (const b of this.beams.slice(-2)) {
+      const a = Math.max(0, b.life / 0.25);
+      const len = Math.hypot(b.x2 - b.x1, b.y2 - b.y1) || 1;
+      for (const d of [50, 200]) {
+        const t = Math.min(1, d / len);
+        this.ctx.glow(b.x1 + (b.x2 - b.x1) * t, b.y1 + (b.y2 - b.y1) * t, 110, COLORS.cyan, 1.6 * a);
+      }
+    }
     this.beams = this.beams.filter((b) => b.life > 0);
     this.tickEffects(dt, COLORS.orange);
   }

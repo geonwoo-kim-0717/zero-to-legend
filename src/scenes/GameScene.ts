@@ -1432,6 +1432,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       o.setCrop(0, fh - vis, o.frame.width, vis);
       const stripe = Math.floor(h.t * 30) % 2 ? 0.55 : 0.7;
       o.setAlpha(h.t < D ? stripe : 0.9 * (1 - (h.t - D) / HACK_FX_FLASH));
+      // 홀로그램 빛
+      this.glow(e.x, foot - H * 0.5, 60, HACK_RED, 1.4 * (h.t < D ? 0.6 + 0.4 * k : 1 - (h.t - D) / HACK_FX_FLASH));
       if (h.t < D) {
         // 덮이는 경계에 밝은 선
         const ly = foot - H * k;
@@ -5362,6 +5364,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       for (const [x1, y1, x2, y2] of z.lines) {
         this.fx.lineStyle(L.width + 4, 0xff2a3a, 0.35).lineBetween(x1, y1, x2, y2);
         this.fx.lineStyle(2, 0xffffff, 0.95).lineBetween(x1, y1, x2, y2);
+        // 레이저 빛: 줄 위에서 플레이어와 가장 가까운 자리
+        this.glow(y1 === y2 ? p.x : x1, y1 === y2 ? y1 : p.y, 170, 0xff2a3a, 2.2);
         const dist = y1 === y2 ? Math.abs(p.y - y1) : Math.abs(p.x - x1);
         if (!z.hit && p.invuln <= 0 && dist < L.width + p.radius) {
           z.hit = true;
