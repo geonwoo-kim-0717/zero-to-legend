@@ -1,0 +1,146 @@
+{
+  "_설명": "1챕터 구조물 배치 규칙. 새 구조물을 넣을 때 여기에 한 줄을 먼저 정한다. surface: 발밑 모양 전체가 놓일 표면(floor = 바닥 타일, asphalt = 아스팔트). 조금이라도 다른 표면에 걸치면 놓지 않는다. edge: 표면 경계에서 띄울 거리(px). with: 함께 놓일 확률이 높은 것(묶음으로 같이 놓는다). never: 이 거리(px) 안에 있으면 안 되는 것(양쪽 모두에 적용). lights: 빛나는 부분. 그림의 그 부분만 city_<종류>_e.png로 오려 조명 없이 밝게 그리고, 그 자리에 바닥을 비추는 빛을 둔다(x, y는 그림 왼쪽 위 기준). lights가 없는 구조물은 스스로 빛나지 않고 주변 빛만 받는다. smallGlow: 바닥 빛 없이 그림만 빛나는 작은 부분(표시등 등). 빛나지 않는 부분(차양 천, 몸체 도장, 의자 등)은 _e 그림에 넣지 않는다.",
+  "container": {
+    "surface": "floor",
+    "edge": 2,
+    "with": [
+      "container",
+      "crates"
+    ],
+    "never": {
+      "stall": 140,
+      "vending": 100
+    }
+  },
+  "crates": {
+    "surface": "floor",
+    "edge": 2,
+    "with": [
+      "container"
+    ],
+    "never": {
+      "stall": 100
+    }
+  },
+  "dumpster": {
+    "surface": "floor",
+    "edge": 2,
+    "with": [
+      "junk"
+    ],
+    "never": {
+      "stall": 160,
+      "vending": 140
+    }
+  },
+  "junk": {
+    "surface": "floor",
+    "edge": 2,
+    "with": [
+      "dumpster"
+    ],
+    "never": {
+      "stall": 160,
+      "vending": 140
+    }
+  },
+  "stall": {
+    "surface": "floor",
+    "edge": 2,
+    "with": [
+      "vending",
+      "sign"
+    ],
+    "never": {
+      "dumpster": 160,
+      "junk": 160,
+      "container": 140,
+      "crates": 100,
+      "stall": 260
+    },
+    "lights": [
+      {
+        "part": "네온 간판",
+        "x": 40,
+        "y": 12,
+        "r": 120,
+        "color": "#fb4969",
+        "i": 1.2
+      },
+      {
+        "part": "가판 안쪽 등",
+        "x": 42,
+        "y": 42,
+        "r": 90,
+        "color": "#f1772e",
+        "i": 1.0
+      }
+    ],
+    "smallGlow": [
+      "좌우 등롱",
+      "가운데 등"
+    ]
+  },
+  "vending": {
+    "surface": "floor",
+    "edge": 2,
+    "with": [
+      "stall"
+    ],
+    "never": {
+      "dumpster": 140,
+      "junk": 140,
+      "container": 100
+    },
+    "lights": [
+      {
+        "part": "상품 진열창",
+        "x": 30,
+        "y": 26,
+        "r": 80,
+        "color": "#3575d8",
+        "i": 0.9
+      }
+    ],
+    "smallGlow": [
+      "옆면 빨간 표시등"
+    ]
+  },
+  "sign": {
+    "surface": "floor",
+    "edge": 2,
+    "with": [
+      "stall"
+    ],
+    "never": {
+      "sign": 220
+    },
+    "lights": [
+      {
+        "part": "화살표 전광판",
+        "x": 17,
+        "y": 21,
+        "r": 110,
+        "color": "#2682d9",
+        "i": 1.1
+      }
+    ],
+    "smallGlow": [
+      "꼭대기 빨간 경광등"
+    ]
+  },
+  "car": {
+    "surface": "asphalt",
+    "edge": 4,
+    "never": {
+      "car": 120
+    }
+  },
+  "barrier": {
+    "surface": "asphalt",
+    "edge": 4,
+    "with": [
+      "barrier"
+    ]
+  }
+}
