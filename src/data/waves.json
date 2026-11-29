@@ -85,8 +85,8 @@
     {
       "start": 0,
       "end": 120,
-      "interval": 0.45,
-      "count": 7,
+      "interval": 0.55,
+      "count": 5,
       "weights": {
         "drone": 1,
         "thug": 1,
@@ -96,8 +96,8 @@
     {
       "start": 120,
       "end": 240,
-      "interval": 0.4,
-      "count": 8,
+      "interval": 0.45,
+      "count": 6,
       "weights": {
         "thug": 1,
         "gunner": 1,
@@ -111,8 +111,8 @@
     {
       "start": 240,
       "end": 336,
-      "interval": 0.38,
-      "count": 9,
+      "interval": 0.4,
+      "count": 7,
       "weights": {
         "drone": 1,
         "thug": 1,
@@ -127,8 +127,8 @@
     {
       "start": 336,
       "end": 480,
-      "interval": 0.37,
-      "count": 10,
+      "interval": 0.38,
+      "count": 8,
       "weights": {
         "drone": 1,
         "thug": 1,
@@ -156,8 +156,8 @@
     {
       "start": 0,
       "end": 120,
-      "interval": 0.38,
-      "count": 9,
+      "interval": 0.5,
+      "count": 6,
       "weights": {
         "drone": 1,
         "gunner": 1.5,
@@ -168,8 +168,8 @@
     {
       "start": 120,
       "end": 240,
-      "interval": 0.37,
-      "count": 10,
+      "interval": 0.42,
+      "count": 7,
       "weights": {
         "thug": 1,
         "gunner": 1.5,
@@ -184,8 +184,8 @@
     {
       "start": 240,
       "end": 336,
-      "interval": 0.36,
-      "count": 11,
+      "interval": 0.38,
+      "count": 8,
       "weights": {
         "drone": 1,
         "gunner": 1.5,
@@ -200,8 +200,8 @@
     {
       "start": 336,
       "end": 480,
-      "interval": 0.35,
-      "count": 12,
+      "interval": 0.36,
+      "count": 9,
       "weights": {
         "drone": 1,
         "thug": 1,
