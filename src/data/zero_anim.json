@@ -1,0 +1,240 @@
+{
+ "_note": "Zero remodel (suit + neon goggles). 64px-scale art: display at setScale(0.5) with pixelArt/roundPixels so 1 art px = 1 screen px at ZOOM 2. Each frame has a normal map <key>_n (flat 127,127,254; R=+x right, G=+y up) for Light2D. Files live in src/assets/zero/ (not in the inline ../assets/*.png glob).",
+ "scale": 0.5,
+ "dirs": {
+  "n": "n",
+  "ne": "ne",
+  "e": "e",
+  "se": "se",
+  "s": "s",
+  "sw": {
+   "from": "se",
+   "flipX": true
+  },
+  "w": {
+   "from": "e",
+   "flipX": true
+  },
+  "nw": {
+   "from": "ne",
+   "flipX": true
+  }
+ },
+ "flipNote": "Mirrored directions use flipX. With Light2D a flipped sprite must also flip its normal's red channel, otherwise west-facing frames are lit from the wrong side \u2014 check Phaser's Light2D handles flipX, else invert R in a canvas copy of the _n texture.",
+ "anims": {
+  "run_n": {
+   "frames": [
+    "zero_run_n_00",
+    "zero_run_n_01",
+    "zero_run_n_02",
+    "zero_run_n_03",
+    "zero_run_n_04",
+    "zero_run_n_05",
+    "zero_run_n_06",
+    "zero_run_n_07",
+    "zero_run_n_08",
+    "zero_run_n_09",
+    "zero_run_n_10",
+    "zero_run_n_11"
+   ],
+   "size": [
+    36,
+    77
+   ],
+   "origin": [
+    0.485,
+    0.987
+   ],
+   "frameRate": 15.19,
+   "repeat": -1,
+   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+  },
+  "run_ne": {
+   "frames": [
+    "zero_run_ne_00",
+    "zero_run_ne_01",
+    "zero_run_ne_02",
+    "zero_run_ne_03",
+    "zero_run_ne_04",
+    "zero_run_ne_05",
+    "zero_run_ne_06",
+    "zero_run_ne_07",
+    "zero_run_ne_08",
+    "zero_run_ne_09",
+    "zero_run_ne_10",
+    "zero_run_ne_11"
+   ],
+   "size": [
+    49,
+    69
+   ],
+   "origin": [
+    0.567,
+    0.986
+   ],
+   "frameRate": 15.19,
+   "repeat": -1,
+   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+  },
+  "run_e": {
+   "frames": [
+    "zero_run_e_00",
+    "zero_run_e_01",
+    "zero_run_e_02",
+    "zero_run_e_03",
+    "zero_run_e_04",
+    "zero_run_e_05",
+    "zero_run_e_06",
+    "zero_run_e_07",
+    "zero_run_e_08",
+    "zero_run_e_09",
+    "zero_run_e_10",
+    "zero_run_e_11"
+   ],
+   "size": [
+    57,
+    68
+   ],
+   "origin": [
+    0.587,
+    0.985
+   ],
+   "frameRate": 15.19,
+   "repeat": -1,
+   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+  },
+  "run_se": {
+   "frames": [
+    "zero_run_se_00",
+    "zero_run_se_01",
+    "zero_run_se_02",
+    "zero_run_se_03",
+    "zero_run_se_04",
+    "zero_run_se_05",
+    "zero_run_se_06",
+    "zero_run_se_07",
+    "zero_run_se_08",
+    "zero_run_se_09",
+    "zero_run_se_10",
+    "zero_run_se_11"
+   ],
+   "size": [
+    54,
+    67
+   ],
+   "origin": [
+    0.54,
+    0.985
+   ],
+   "frameRate": 15.19,
+   "repeat": -1,
+   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+  },
+  "run_s": {
+   "frames": [
+    "zero_run_s_00",
+    "zero_run_s_01",
+    "zero_run_s_02",
+    "zero_run_s_03",
+    "zero_run_s_04",
+    "zero_run_s_05",
+    "zero_run_s_06",
+    "zero_run_s_07",
+    "zero_run_s_08",
+    "zero_run_s_09",
+    "zero_run_s_10",
+    "zero_run_s_11"
+   ],
+   "size": [
+    33,
+    71
+   ],
+   "origin": [
+    0.494,
+    0.986
+   ],
+   "frameRate": 15.19,
+   "repeat": -1,
+   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+  },
+  "dash_e": {
+   "frames": [
+    "zero_dash_e_00",
+    "zero_dash_e_01",
+    "zero_dash_e_02",
+    "zero_dash_e_03",
+    "zero_dash_e_04",
+    "zero_dash_e_05",
+    "zero_dash_e_06",
+    "zero_dash_e_07"
+   ],
+   "size": [
+    61,
+    67
+   ],
+   "origin": [
+    0.556,
+    0.985
+   ],
+   "frameRate": 53.33,
+   "repeat": 0,
+   "use": "plays once over PLAYER.dashTime (0.15s); if dashTime changes set frameRate = frames / dashTime"
+  },
+  "dash_s": {
+   "frames": [
+    "zero_dash_s_00",
+    "zero_dash_s_01",
+    "zero_dash_s_02",
+    "zero_dash_s_03",
+    "zero_dash_s_04",
+    "zero_dash_s_05"
+   ],
+   "size": [
+    60,
+    75
+   ],
+   "origin": [
+    0.491,
+    0.987
+   ],
+   "frameRate": 40.0,
+   "repeat": 0,
+   "use": "plays once over PLAYER.dashTime (0.15s); if dashTime changes set frameRate = frames / dashTime"
+  },
+  "dash_n": {
+   "frames": [
+    "zero_dash_n_00",
+    "zero_dash_n_01",
+    "zero_dash_n_02",
+    "zero_dash_n_03",
+    "zero_dash_n_04",
+    "zero_dash_n_05"
+   ],
+   "size": [
+    50,
+    76
+   ],
+   "origin": [
+    0.518,
+    0.987
+   ],
+   "frameRate": 40.0,
+   "repeat": 0,
+   "use": "plays once over PLAYER.dashTime (0.15s); if dashTime changes set frameRate = frames / dashTime"
+  }
+ },
+ "dashMissing": {
+  "ne": "use dash_e",
+  "se": "use dash_e",
+  "sw": "use dash_e flipX",
+  "nw": "use dash_e flipX",
+  "why": "no diagonal dash clips yet"
+ },
+ "knownIssues": [
+  "run_n: sprite-gen flagged the same foot stepping twice in the cycle (a recut from another part of the clip is pending)",
+  "run_s/se/n: starting foot not named by sprite-gen, so switching direction can pop one step",
+  "dash_s frames 00-02 still spread the arms wide; a reshoot prompt was given",
+  "walk not made yet (clips not received)"
+ ],
+ "_originNote": "origin = (body mass centre x over the animation, lowest foot row) as a fraction of the frame"
+}
