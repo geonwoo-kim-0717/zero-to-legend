@@ -10,7 +10,7 @@ const LIFE = 10;
 const FIRE = 0.4;
 const RANGE = 160;
 /** 수리 포탑: 이 거리 안이면 회복 */
-const REPAIR_R = 70;
+const REPAIR_R = 25;
 /** 가열 연사 칩셋: 최대 속도까지 걸리는 발사 수 */
 const RAMP_SHOTS = 12;
 /** 방벽 포탑 조합: 탄을 막는 반경 */
@@ -30,6 +30,9 @@ interface Post {
   ox: number;
   oy: number;
   img: TurretArt;
+  /** 수리 포탑 회복 장판 그림 (전설 능력이 있을 때) */
+  heal?: Phaser.GameObjects.Image;
+  age: number;
   /** 발사 빛 남은 시간 */
   flash: number;
   aim: number;
@@ -66,7 +69,7 @@ export class Turret extends WeaponBase {
       const bx = mobile ? p.x : at.x;
       const by = mobile ? p.y : at.y;
       const img = makeTurretArt(this.ctx.phaser, bx + ox, by + oy);
-      this.posts.push({ x: bx + ox, y: by + oy, life: LIFE * (sentry ? 2 : 1) + (this.ctx.mod('syn.mech2')?.n ?? 0), fire: 0.2, shots: 0, ox, oy, img, flash: 0, aim: 0 });
+      this.posts.push({ x: bx + ox, y: by + oy, life: LIFE * (sentry ? 2 : 1) + (this.ctx.mod('syn.mech2')?.n ?? 0), fire: 0.2, shots: 0, ox, oy, img, flash: 0, aim: 0, age: 0 });
       this.ctx.sfx('select');
     }
     const range = RANGE * this.area;
@@ -81,7 +84,16 @@ export class Turret extends WeaponBase {
         moveTurretArt(t.img, t.x, t.y);
       }
       gfx.lineStyle(1, COLORS.yellow, rs(0.15)).strokeCircle(t.x, t.y, range);
-      if ((t.x - p.x) ** 2 + (t.y - p.y) ** 2 < REPAIR_R * REPAIR_R) nearPost = true;
+      const inside = (t.x - p.x) ** 2 + (t.y - p.y) ** 2 < REPAIR_R * REPAIR_R;
+      if (inside) nearPost = true;
+      // 수리 포탑: 회복 장판 그림 (3초마다 초록 고리가 퍼지고 + 표시가 오름) + 빛. 플레이어가 안에 있으면 더 진하게
+      t.age += dt;
+      if (this.has('repairPost')) {
+        if (!t.heal) t.heal = this.ctx.phaser.add.image(t.x, t.y, 'fx_repair_pulse', '0').setOrigin(0.49, 0.65).setDepth(4.6);
+        const f = Math.floor((t.age * 15) % 45);
+        t.heal.setPosition(t.x, t.y + 2).setFrame(String(f)).setAlpha(inside ? 1 : 0.7);
+        this.ctx.glow(t.x, t.y, REPAIR_R * 2.4, 0x6dff8a, (inside ? 0.9 : 0.5) * (0.75 + 0.25 * Math.sin(t.age * 4)));
+      }
       // 방벽 포탑 조합: 포탑 몸에 닿은 적 탄을 막음
       if (this.ctx.mod('combo.turretWall')) this.ctx.blockEnemyBullets(t.x, t.y, WALL_R);
       const jam = this.ctx.jammed(t.x, t.y);
@@ -182,9 +194,13 @@ export class Turret extends WeaponBase {
     }
     t.life = 0;
     destroyTurretArt(t.img);
+    t.heal?.destroy();
   }
 
   destroy(): void {
-    for (const t of this.posts) destroyTurretArt(t.img);
+    for (const t of this.posts) {
+      destroyTurretArt(t.img);
+      t.heal?.destroy();
+    }
   }
 }

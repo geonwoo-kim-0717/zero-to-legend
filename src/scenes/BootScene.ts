@@ -79,6 +79,8 @@ const SHEETS: Record<string, [number, number, number, number]> = {
   fx_land_dust: [112, 40, 18, 3],
   // 남는 장판 불길 (pixelfx 바탕 zerolegend/ground-fire, 15fps 고리). 원점 = 장판 가운데 (fire 0.5,0.6 / plasma 0.5,0.645)
   fx_groundfire_fire: [62, 60, 30, 6],
+  // 수리 포탑 회복 장판 (pixelfx holy/heal-aoe 바탕 zerolegend/heal-pulse, 15fps 45장 한 번 → 3초마다 다시). 원점 0.49, 0.65
+  fx_repair_pulse: [91, 77, 45, 9],
   // 해킹 드론 (사용자 시안 움짤: 10fps 30장, 붉은 눈이 깜빡임)
   hackdrone_anim: [16, 17, 30, 10],
   fx_groundfire_plasma: [104, 76, 30, 6],
