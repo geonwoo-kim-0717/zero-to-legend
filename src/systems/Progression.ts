@@ -43,7 +43,7 @@ export interface Choice {
   levelLabel: string;
   /** 아직 없는 무기·사이버웨어 (신규) */
   isNew?: boolean;
-  /** 트윈스틱: 같은 소켓의 무기와 바꿔 끼는 카드 */
+  /** 같은 소켓의 무기와 바꿔 끼는 카드 */
   swap?: boolean;
   /** 개편 2단계: 보급 상자 아이템 카드 (kind 'weapon'·'passive'와 함께, 장착하면 그 소켓에 들어감) */
   item?: { kind: 'weapon' | 'cyber' | 'gear'; id: string };
@@ -132,7 +132,7 @@ export function rollChoices(
   epicMul = 1;
   const forcedRarity = mode === 'boss' ? undefined : mode;
   const pool: Omit<Choice, 'rarity' | 'desc'>[] = [];
-  // 트윈스틱: 주무기·보조무기 소켓 하나씩. 가진 무기는 강화, 소켓이 비었으면 신규, 차 있으면 교체 카드(소켓 레벨 이어받음) 몇 장만
+  // 주무기·보조무기 소켓 하나씩. 가진 무기는 강화, 소켓이 비었으면 신규, 차 있으면 교체 카드(소켓 레벨 이어받음) 몇 장만
   const swaps: Omit<Choice, 'rarity' | 'desc'>[] = [];
   for (const id of WEAPON_IDS) {
     if (opts.pool && !opts.pool.includes(id)) continue;
@@ -145,7 +145,7 @@ export function rollChoices(
     if (!cur) pool.push({ kind: 'weapon', id, title: weapons[id].name, levelLabel: t('lvl.new'), isNew: true });
     else swaps.push({ kind: 'weapon', id, title: weapons[id].name, levelLabel: t('lvl.swap', { lv: cur.level }), isNew: true, swap: true });
   }
-  pool.push(...Phaser.Utils.Array.Shuffle(swaps).slice(0, gameData.twinStickCards.swapPerRoll));
+  pool.push(...Phaser.Utils.Array.Shuffle(swaps).slice(0, gameData.swapCards.swapPerRoll));
   for (const id of PASSIVE_IDS) {
     const st = ownedPassives.get(id);
     if (st && st.level < passives[id].maxLevel) pool.push({ kind: 'passive', id, title: passives[id].name, levelLabel: `Lv.${st.level + 1}` });

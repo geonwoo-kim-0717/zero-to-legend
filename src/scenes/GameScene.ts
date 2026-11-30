@@ -283,7 +283,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private stationUi!: StationUI;
 
   private weapons: WeaponBase[] = [];
-  /** 트윈스틱 조준 상태 (무기가 GameContext.aim으로 읽음). subX·subY: 보조무기를 쓸 자리 */
+  /** 자동 공격 조준 상태 (무기가 GameContext.aim으로 읽음). subX·subY: 보조무기를 쓸 자리 */
   readonly aim = { x: 0, y: 0, primary: false, secondary: false, subX: 0, subY: 0 };
 
   consumeSecondary(): void {
@@ -332,21 +332,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /**
    * 이번 프레임 조준
-   * - 주무기: 자동 발사. 마우스를 쓰면 커서 방향, 아니면(터치) 가장 가까운 적. fireRange 안에 적이 있을 때만 쏨
-   * - 보조무기: 신호를 받은 자리(우클릭·E = 커서, 끌어 놓은 자리). 자리 없이 누르면 가까운 적
+   * - 주무기: 자동 발사. 가장 가까운 적을 노리고, fireRange 안에 적이 있을 때만 쏨 (PC·모바일 같음)
+   * - 보조무기: 자동 발사. 아래 tap·drag 규칙으로 쓸 자리를 정함
    * - 자동 조준(봇·개발자 도구): 가까운 적, 보조무기도 적이 가까우면 알아서
    */
   private updateAim(): void {
     const p = this.player;
-    const c = this.controls;
-    const TS = gameData.twinStick;
+    const TS = gameData.autoAttack;
     const near = this.nearestEnemy(Math.max(TS.autoAimRange, TS.fireRange));
-    const mouse = c.aimMode === 'mouse' && !c.autoAim;
-    if (mouse) {
-      const w = this.cameras.main.getWorldPoint(c.pointerX * ZOOM, c.pointerY * ZOOM);
-      this.aim.x = w.x;
-      this.aim.y = w.y;
-    } else if (near.e) {
+    if (near.e) {
       this.aim.x = near.e.x;
       this.aim.y = near.e.y;
     } else {
@@ -971,9 +965,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.grid = new SpatialGrid<Enemy>(GRID_CELL);
     this.spawner = new Spawner((id, x, y, s) => this.spawnEnemy(id, x, y, s));
     this.controls = new InputController(this);
-    // 트윈스틱: 마우스 커서 대신 게임 십자선을 보여 줌 (장면이 끝나면 되돌림)
-    this.input.setDefaultCursor('none');
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.setDefaultCursor('default'));
     this.levelUi = new LevelUpUI(this);
     makeChipArt(this);
     this.invPanel = null;

@@ -26,7 +26,7 @@ export class ArcCoil extends WeaponBase {
     const gfx = this.ctx.groundFx;
     this.timer -= dt;
     if (this.timer <= 0 && this.trigger) {
-      // 트윈스틱: 조준선 근처의 첫 적에게서 시작 (없으면 커서 쪽 가장 가까운 적, 그래도 없으면 헛방전)
+      // 조준 방향 근처의 첫 적에게서 시작 (없으면 조준점 쪽 가장 가까운 적, 그래도 없으면 헛방전)
       const first = this.aimTarget(RANGE * this.area, 0.6) ?? this.nearestTo(this.aimPoint(RANGE * this.area), 60);
       if (!first) {
         this.timer = this.interval * 0.5;

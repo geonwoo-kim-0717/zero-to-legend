@@ -14,7 +14,7 @@ type LevelDef = Partial<Record<StatKey, number>> & { desc: string };
 
 export const WEAPON_MAX_LEVEL = 8;
 export type WeaponSlot = 'primary' | 'secondary';
-const TS = gameData.twinStick;
+const TS = gameData.autoAttack;
 
 /** 무기 소켓 종류 (주무기 / 보조무기) */
 export function weaponSlot(id: WeaponId): WeaponSlot {
@@ -64,7 +64,7 @@ export abstract class WeaponBase {
     return weaponSlot(this.id);
   }
 
-  // ── 트윈스틱 조준 ──
+  // ── 조준 (자동 공격: 조준점은 가까운 적) ──
   /** 플레이어에서 조준점으로의 각도 */
   protected get aimAngle(): number {
     const p = this.ctx.player;
@@ -233,7 +233,7 @@ export abstract class WeaponBase {
 
   protected get interval(): number {
     const od = 1 / this.ctx.odFireMul;
-    // 트윈스틱: 주무기는 한 자루뿐이라 직접 쏘는 간격을 조금 짧게
+    // 주무기는 한 자루뿐이라 공격 간격을 조금 짧게
     const tw = this.slot === 'primary' ? TS.primaryIntervalMul : 1;
     // 개편 2-2: 무기별 공격 속도(아드레날린·기계 3단계), 보조무기 재사용 대기(멀티태스킹 프로세서, 켜짐 창 무기는 activeWindow에서)
     const m = this.ctx.weaponMul(this.id);

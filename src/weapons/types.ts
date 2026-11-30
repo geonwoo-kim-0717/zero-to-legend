@@ -89,7 +89,7 @@ export interface GameContext {
   playFx(name: string, x: number, y: number, o?: FxOpts): void;
   /** 지금 화면에 보이는 월드 영역 */
   view(): { x: number; y: number; width: number; height: number };
-  /** 트윈스틱 조준: 조준점(월드), 주무기 방아쇠(자동: 사거리 안에 적), 보조무기 신호(눌렀음, 아직 안 씀)와 쓸 자리 */
+  /** 자동 공격 조준: 조준점(월드, 가까운 적), 주무기 방아쇠(사거리 안에 적), 보조무기 신호(쓸 때가 됨, 아직 안 씀)와 쓸 자리 */
   readonly aim: AimState;
   /** 보조무기 신호를 썼음 (한 번 누르면 한 번만 발사) */
   consumeSecondary(): void;

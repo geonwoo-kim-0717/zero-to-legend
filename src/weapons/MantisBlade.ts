@@ -24,7 +24,7 @@ export class MantisBlade extends WeaponBase {
     const gfx = this.ctx.groundFx;
     const whirl = this.has('whirlwind');
     this.timer -= dt;
-    // 트윈스틱: 왼쪽 클릭을 누르고 있으면 커서 방향으로 벰 (판정은 베기 그림보다 10% 넓음)
+    // 사거리 안에 적이 있으면 조준점 방향으로 자동으로 벰 (판정은 베기 그림보다 10% 넓음)
     if (this.timer <= 0 && this.trigger) {
       this.timer = this.interval * (whirl ? 0.6 : 1);
       // 전설: 반격 자세 — 대시 직후 강화
@@ -32,7 +32,7 @@ export class MantisBlade extends WeaponBase {
       // 칼날 강화 조합: 베기 범위 증가
       const r = BASE_R * this.area * counter * (whirl ? 1.15 : 1) * (1 + (this.ctx.mod('combo.bladeMuscle')?.v ?? 0) / 100);
       const dmg = this.damage * counter;
-      // 트윈스틱: 커서 방향으로 벤다 (검기도 같은 방향)
+      // 조준점 방향으로 벤다 (검기도 같은 방향)
       const base = this.aimAngle;
       const half = whirl ? Math.PI : HALF_ARC;
       const sides = whirl ? 1 : this.cnt;

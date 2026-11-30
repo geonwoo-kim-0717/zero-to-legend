@@ -55,7 +55,7 @@ export class Turret extends WeaponBase {
     const max = this.cnt + (fortress ? 2 : 0) + (this.ctx.mod('syn.mech2')?.n ?? 0) + (this.ctx.mod('combo.turretDock')?.n ?? 0);
     this.timer -= dt;
     if (this.timer <= 0 && this.trigger) {
-      // 캐릭터 반경 PLACE_R px 안 무작위 자리에 설치 (사용자 결정: 예전엔 커서 자리). 휴대 포탑은 예전처럼 플레이어 곁을 따라다님
+      // 캐릭터 반경 PLACE_R px 안 무작위 자리에 설치 (사용자 결정). 휴대 포탑은 예전처럼 플레이어 곁을 따라다님
       this.fired();
       this.timer = this.interval;
       const pa = Math.random() * Math.PI * 2;

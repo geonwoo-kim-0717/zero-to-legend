@@ -31,7 +31,7 @@ export class Monowire extends WeaponBase {
     // 채찍 길이 안에 적이 있을 때만 휘두름 (판정은 이보다 10% 더 길어서, 휘두르면 끝의 작은 적도 맞음)
     if (this.timer <= 0 && this.trigger) {
       this.timer = this.interval;
-      // 트윈스틱: 커서 방향으로 휘두름
+      // 조준점(가까운 적) 방향으로 휘두름
       const base = this.aimAngle;
       p.attackPose(p.x + Math.cos(base) * 10, 0.18);
       // count 1: 앞, 2: 앞뒤, 4: 네 방향

@@ -35,7 +35,7 @@ export class MicroMissile extends WeaponBase {
     this.timer -= dt;
     this.reloadBudget = Math.min(8, this.reloadBudget + dt * 8);
     if (this.timer <= 0 && this.trigger) {
-      // 트윈스틱: 오른쪽 클릭으로 커서 근처 적들에게 일제 발사 (근처에 없으면 화면 안 적)
+      // 조준점(가까운 적) 근처 적들에게 자동으로 일제 발사 (근처에 없으면 화면 안 적)
       this.fired();
       // 다중 락온 조합: 미사일 수 증가
       if (this.launch(this.cnt + (this.ctx.mod('combo.missileMulti')?.n ?? 0), true)) this.timer = this.interval;
@@ -110,7 +110,7 @@ export class MicroMissile extends WeaponBase {
     return true;
   }
 
-  /** 커서 근처(반경 120) 적을 가까운 순으로 n마리까지 */
+  /** 조준점 근처(반경 120) 적을 가까운 순으로 n마리까지 */
   private nearAim(n: number): Enemy[] {
     const a = this.aimPoint(420);
     const list: Enemy[] = [];

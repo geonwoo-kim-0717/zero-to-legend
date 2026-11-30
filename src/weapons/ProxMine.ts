@@ -38,7 +38,7 @@ export class ProxMine extends WeaponBase {
     const gfx = this.ctx.groundFx;
     this.timer -= dt;
     if (this.timer <= 0 && this.trigger) {
-      // 캐릭터 반경 PLACE_R px 안 무작위 자리에 지뢰 (사용자 결정: 예전엔 커서 자리)
+      // 캐릭터 반경 PLACE_R px 안 무작위 자리에 지뢰 (사용자 결정)
       this.fired();
       this.timer = this.interval;
       for (let i = 0; i < this.cnt; i++) {

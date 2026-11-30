@@ -63,7 +63,7 @@ export class PlasmaGrenade extends WeaponBase {
     this.chainBudget = Math.min(25, this.chainBudget + 25 * dt);
     this.timer -= dt;
     if (this.timer <= 0 && this.trigger) {
-      // 트윈스틱: 오른쪽 클릭으로 커서 자리에 던짐 (여러 개면 그 둘레에). 궤도 폭격은 3초마다 폭격
+      // 적이 가장 몰린 자리에 자동으로 던짐 (여러 개면 그 둘레에). 궤도 폭격은 3초마다 폭격
       this.fired();
       this.timer = this.has('orbitalStrike') ? 3 : this.interval;
       const at = this.aimPoint(this.has('orbitalStrike') ? 300 : THROW_RANGE);

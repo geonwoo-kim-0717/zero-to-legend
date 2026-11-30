@@ -7,20 +7,15 @@ import { t } from '../i18n';
 export type SubUse = 'tap' | 'drag' | 'none';
 
 /**
- * 트윈스틱 입력: 키보드·마우스와 터치(이동 스틱 + 버튼)를 하나로 합친다.
+ * 입력: 키보드와 터치(이동 스틱 + 버튼)를 하나로 합친다. 공격은 모두 자동이라 조준 입력은 없다 (마우스는 메뉴·버튼용).
  * - 이동: WASD/방향키, 터치는 버튼이 아닌 곳을 누르고 끄는 가상 스틱
- * - 주무기: 자동 발사. 마우스를 쓰면 커서 방향, 아니면(터치) 가장 가까운 적 (GameScene이 조준점을 정함)
+ * - 주무기: 자동 발사. 가장 가까운 적 (GameScene이 조준점을 정함)
  * - 보조무기: 자동 발사. 터치 화면 오른쪽 아래에 누르지 못하는 재사용 표시만 그림
  * - 대시: Space·Shift / 터치 버튼, OS 능력: Q / 터치 버튼
  */
 export class InputController {
   moveX = 0;
   moveY = 0;
-  /** 조준: mouse = 커서를 따라감, auto = 가까운 적 */
-  aimMode: 'mouse' | 'auto' = 'auto';
-  /** 마우스 화면 좌표 (VIEW 기준) */
-  pointerX = VIEW_W / 2;
-  pointerY = VIEW_H / 2;
   /** 자동 조준 (봇·개발자 도구): 가까운 적을 노림 */
   autoAim = false;
   /** 지금 낀 보조무기 종류 (GameScene이 정함, none이면 재사용 표시를 안 그림) */
@@ -74,14 +69,8 @@ export class InputController {
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       const x = p.x / ZOOM;
       const y = p.y / ZOOM;
-      if (!p.wasTouch) {
-        this.aimMode = 'mouse';
-        this.pointerX = x;
-        this.pointerY = y;
-        return;
-      }
+      if (!p.wasTouch) return;
       this.touchUsed = true;
-      this.aimMode = 'auto';
       if (near(x, y, this.dashBtn)) return void (this.dashQueued = true);
       if (near(x, y, this.skillBtn)) return void (this.skillQueued = true);
       const s = this.moveStick;
@@ -95,12 +84,7 @@ export class InputController {
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const x = p.x / ZOOM;
       const y = p.y / ZOOM;
-      if (!p.wasTouch) {
-        this.pointerX = x;
-        this.pointerY = y;
-        this.aimMode = 'mouse';
-        return;
-      }
+      if (!p.wasTouch) return;
       const s = this.moveStick;
       if (p.id !== s.id) return;
       const dx = x - s.bx;
@@ -123,7 +107,7 @@ export class InputController {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.game.events.off(Phaser.Core.Events.BLUR, this.reset, this));
   }
 
-  /** 일시정지·카드 화면 등에서는 버튼·조준점을 숨김 */
+  /** 일시정지·카드 화면 등에서는 버튼을 숨김 */
   setVisible(v: boolean): void {
     if (this.gfx.visible === v) return;
     this.gfx.setVisible(v);
@@ -176,17 +160,6 @@ export class InputController {
   private draw(dashReady: number, skillReady: boolean): void {
     const g = this.gfx;
     g.clear();
-    // 마우스 조준점 (십자선)
-    if (this.aimMode === 'mouse' && !this.autoAim) {
-      const cx = this.pointerX;
-      const cy = this.pointerY;
-      g.lineStyle(1.5, COLORS.cyan, 0.9);
-      g.strokeCircle(cx, cy, 5);
-      g.lineBetween(cx - 9, cy, cx - 3, cy);
-      g.lineBetween(cx + 3, cy, cx + 9, cy);
-      g.lineBetween(cx, cy - 9, cx, cy - 3);
-      g.lineBetween(cx, cy + 3, cx, cy + 9);
-    }
     // 버튼은 터치일 때만 (PC는 HUD 아래 막대가 같은 것을 보여 줌)
     const show = this.touchUsed && this.gfx.visible;
     for (const l of this.labels) l.setVisible(show);

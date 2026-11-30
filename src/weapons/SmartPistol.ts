@@ -78,7 +78,7 @@ export class SmartPistol extends WeaponBase {
     if (this.timer > 0 || !this.trigger) return;
     const count = this.shots;
     this.timer = this.interval;
-    // 트윈스틱: 커서 방향으로 쏘고, 조준선 근처 적에게는 약하게 휘어 감 (스마트 탄)
+    // 조준점(가까운 적) 방향으로 쏘고, 조준 방향 근처 적에게는 약하게 휘어 감 (스마트 탄)
     const ma = this.aimAngle;
     const lock = this.aimTarget(RANGE);
     p.attackPose(p.x + Math.cos(ma) * 10, 0.15);

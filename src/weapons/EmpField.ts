@@ -27,7 +27,7 @@ export class EmpField extends WeaponBase {
   private ringIdx = 0;
 
   update(dt: number): void {
-    // 트윈스틱 보조무기: 오른쪽 클릭으로 켜면 정해진 시간 동안만 전자기장
+    // 보조무기: 사거리 안에 적이 오면 자동으로 켜져 정해진 시간 동안만 전자기장
     if (!this.activeWindow(dt)) {
       for (const r of this.rings) r.setVisible(false);
       if (this.wasOn) this.release();

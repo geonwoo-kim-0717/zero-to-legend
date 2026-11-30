@@ -53,7 +53,7 @@ export class Shotgun extends WeaponBase {
     if (this.again > 0 && (this.again -= dt) <= 0) this.volley(this.lastAngle);
     if (this.timer > 0 || !this.trigger) return;
     this.timer = this.interval;
-    // 트윈스틱: 커서 방향으로
+    // 조준점(가까운 적) 방향으로
     this.lastAngle = this.aimAngle;
     this.ctx.player.attackPose(this.ctx.player.x + Math.cos(this.lastAngle) * 10, 0.15);
     this.volley(this.lastAngle);
