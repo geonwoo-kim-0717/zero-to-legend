@@ -15,6 +15,7 @@ import { tagName, tierShort, comboName, comboShort, chipStat } from './synergyTe
 import { CHIPSETS, chipName } from '../systems/Chipsets';
 import { CHIP_COLOR } from './ChipArt';
 import { I18n, t } from '../i18n';
+import { runnerArtKey } from '../systems/runnerArt';
 
 /** 장비창에 넘길 것 (GameScene이 가진 그대로) */
 export interface EquipInput {
@@ -182,10 +183,9 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     }
     lines.fillStyle(0x00f0ff, 1).fillCircle(tx, ty, 2);
   }
-  // 가운데 캐릭터 (3배, 정수 배율)
-  if (s.textures.exists('player')) {
-    add(s.add.image(174, 160, 'player').setScale(3));
-  }
+  // 가운데 캐릭터: 제로 리모델(80px대)은 1배, 예전 32px 그림은 3배 (정수 배율)
+  const art = runnerArtKey(s, 'player');
+  if (s.textures.exists(art.key)) add(s.add.image(174, 160, art.key).setScale(art.remodel ? 1 : 3));
 
   // 소켓 칸
   const tileFrames = new Map<SlotKey, Phaser.GameObjects.Graphics>();

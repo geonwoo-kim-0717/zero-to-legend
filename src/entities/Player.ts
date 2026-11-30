@@ -68,7 +68,8 @@ export class Player {
     this.atkTex = scene.textures.exists(`${texture}_atk`) ? `${texture}_atk` : null;
     this.zero = texture === 'player' && scene.textures.exists('zero_run_e_00') && scene.textures.exists('zero_dash_e_00');
     if (this.zero) {
-      this.sprite.setScale(zeroAnim.scale);
+      // 첫 프레임부터 새 제로 그림 (예전 32px 그림이 한 번 비치지 않게)
+      this.sprite.setTexture('zero_idle_s_00').setOrigin(ZA.idle_s.origin[0], ZA.idle_s.origin[1]).setScale(zeroAnim.scale);
       this.shade = scene.add.image(0, 0, 'zero_idle_s_00').setDepth(1.5).setTintFill(0x000000).setFlipY(true);
     }
   }
