@@ -73,7 +73,7 @@ export class Turret extends WeaponBase {
       this.ctx.sfx('select');
     }
     const range = RANGE * this.area;
-    let nearPost = false;
+    let nearPost = 0;
     for (const t of this.posts) {
       t.life -= dt;
       t.fire -= dt;
@@ -85,7 +85,7 @@ export class Turret extends WeaponBase {
       }
       gfx.lineStyle(1, COLORS.yellow, rs(0.15)).strokeCircle(t.x, t.y, range);
       const inside = (t.x - p.x) ** 2 + (t.y - p.y) ** 2 < REPAIR_R * REPAIR_R;
-      if (inside) nearPost = true;
+      if (inside) nearPost++;
       // 수리 포탑: 회복 장판 그림 (가는 초록 고리가 늘 깔리고 작은 + 표시가 옅게 오름) + 빛. 플레이어가 안에 있으면 더 진하게
       t.age += dt;
       if (this.has('repairPost')) {
@@ -145,8 +145,8 @@ export class Turret extends WeaponBase {
       }
       if (t.life < 1) alphaTurretArt(t.img, Math.floor(t.life * 10) % 2 ? 0.4 : 1);
     }
-    // 전설: 수리 포탑
-    if (nearPost && this.has('repairPost')) this.ctx.heal(dt, true);
+    // 전설: 수리 포탑 (초당 1, 장판이 겹치면 하나 더할 때마다 +0.5)
+    if (nearPost > 0 && this.has('repairPost')) this.ctx.heal((1 + 0.5 * (nearPost - 1)) * dt, true);
     // 신화: 포탑 요새 (포탑끼리 레이저로 연결)
     if (fortress && this.posts.length > 1) {
       const live = this.posts.filter((o) => o.life > 0);
