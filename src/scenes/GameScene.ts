@@ -63,6 +63,10 @@ import { ra, rs } from '../weapons/rangeFx';
 const PLAYER_FOOT = 12;
 /** 블랙 실드 해커가 살아 있을 때 요원들의 해킹 저항 % (20% 확률로 해킹 성공) */
 const HACKER_HACK_RESIST = 80;
+/** 택티컬 표적 지시 범위(플레이어 둘레 px) */
+const TACTICAL_R = 260;
+/** 표적 지시 순위의 탱커 (단단하고 느린 적) */
+const TANKS = new Set(['sec_bot', 'c_mirror', 'c_insulator', 'c_dampener', 'c_thorn']);
 const BULLET_FOOT = 10;
 
 /** 아군이 된 적 빛깔 (사이코시스 광폭화는 빨간빛) */
@@ -4542,12 +4546,24 @@ export class GameScene extends Phaser.Scene implements GameContext {
     return `${I18n.lang === 'ko' ? this.os.def.name : this.os.def.label} Lv${this.os.level}`;
   }
 
-  /** 조준점에서 가까운 적 n명 (r 안, 보스 포함 여부) */
-  private nearAim(n: number, r: number, bosses = true): Enemy[] {
-    const ax = this.aim.x;
-    const ay = this.aim.y;
-    const list = this.grid.query(ax, ay, r, this.chainBuf).filter((e) => e.active && (bosses || !e.isBoss) && (e.x - ax) ** 2 + (e.y - ay) ** 2 < r * r);
-    list.sort((a, b) => (a.x - ax) ** 2 + (a.y - ay) ** 2 - ((b.x - ax) ** 2 + (b.y - ay) ** 2));
+  /**
+   * 택티컬 표적 지시: 플레이어 근처(r 안) 적 n명을 우선순위로 고른다 (11/30 사용자 결정).
+   * 보스 > 엘리트(체력 1000 이상, 블랙 실드 요원 등) > 원거리 > 근접 > 탱커, 같은 순위면 가까운 순
+   */
+  private markTargets(n: number, r: number): Enemy[] {
+    const p = this.player;
+    const rank = (e: Enemy) => (e.isBoss ? 0 : e.maxHp >= 1000 ? 1 : RANGED.has(e.id) ? 2 : TANKS.has(e.id) ? 4 : 3);
+    const d2 = (e: Enemy) => (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+    const list = this.grid.query(p.x, p.y, r, this.chainBuf).filter((e) => e.active && d2(e) < r * r);
+    list.sort((a, b) => rank(a) - rank(b) || d2(a) - d2(b));
+    return list.slice(0, n);
+  }
+
+  /** 플레이어 근처 적 n명 (r 안, 보스 포함 여부, 가까운 순) */
+  private nearPlayer(n: number, r: number, bosses = true): Enemy[] {
+    const p = this.player;
+    const list = this.grid.query(p.x, p.y, r, this.chainBuf).filter((e) => e.active && (bosses || !e.isBoss) && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < r * r);
+    list.sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2));
     return list.slice(0, n);
   }
 
@@ -4602,14 +4618,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.synRing(p.x, p.y, 40, 0x4fa8ff);
     } else if (this.specialId === 'tactical') {
       const n = os.has('tactical.multi') ? os.v('count', 5) : 1;
-      for (const e of this.nearAim(n, 140)) {
+      for (const e of this.markTargets(n, TACTICAL_R)) {
         this.marks.set(e, os.v('dur', 8));
         this.burst(e.x, e.y, 0x00e5f2, 6);
       }
       if (os.has('tactical.drop')) {
+        // 플레이어 곁 양옆에 설치 (예전엔 커서 자리)
         for (let i = 0; i < os.v('turrets', 2); i++) {
-          const x = this.aim.x + (i - 0.5) * 30;
-          const y = this.aim.y + 6;
+          const x = p.x + (i - 0.5) * 30;
+          const y = p.y + 6;
           {
             const art = makeTurretArt(this, x, y);
             tintTurretArt(art, 0x7ff6ff);
@@ -4619,7 +4636,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       }
     } else if (this.specialId === 'hacker') {
       const r = os.v('radius', 120);
-      for (const e of this.nearAim(60, r)) {
+      // 플레이어 근처 r 안 (예전엔 커서 근처)
+      for (const e of this.nearPlayer(60, r)) {
         this.addDot(e, 'hack', os.v('dur', 4));
         if (os.has('hacker.slow')) this.slow(e, os.v('dur', 4));
         if (os.has('hacker.stun') && (e.isBoss || e.maxHp >= 1000)) {
@@ -4629,8 +4647,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       }
       // 주변 적마다 OS 레벨에 따른 확률로 아군화 (보스 제외, 대원은 해커가 죽은 뒤에만: charm 안에서 막힘)
       const convP = os.v('convP');
-      if (convP > 0) for (const e of this.nearAim(60, r, false)) if (Math.random() * 100 < convP) this.charm(e, os.v('convT', 5));
-      this.synRing(this.aim.x, this.aim.y, r, 0x9d6bff);
+      if (convP > 0) for (const e of this.nearPlayer(60, r, false)) if (Math.random() * 100 < convP) this.charm(e, os.v('convT', 5));
+      this.synRing(p.x, p.y, r, 0x9d6bff);
       Sound.play('glitch');
     }
     const t = this.add

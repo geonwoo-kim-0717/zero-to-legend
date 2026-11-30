@@ -13,8 +13,8 @@
   "en": "A beam that pierces the whole screen"
  },
  "mantisBlade": {
-  "ko": "커서 방향을 넓게 베기",
-  "en": "Wide slash toward the cursor"
+  "ko": "가까운 적 쪽을 넓게 벤다.",
+  "en": "Slashes wide toward the nearest enemy."
  },
  "monowire": {
   "ko": "긴 채찍으로 줄 위의 적을 모두 벰, 1초 아군화",

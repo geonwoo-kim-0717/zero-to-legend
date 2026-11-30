@@ -2,7 +2,7 @@
   "weapons": {
     "smartPistol": {
       "name": "Smart Pistol",
-      "desc": "Rapid fire toward the cursor; shots curve slightly toward enemies near your aim",
+      "desc": "Rapid-fires at the nearest enemy. Shots curve slightly toward enemies near the aim line.",
       "levels": {
         "0": {
           "desc": "Acquired"
@@ -32,7 +32,7 @@
     },
     "mantisBlade": {
       "name": "Mantis Blade",
-      "desc": "Wide slash toward the cursor",
+      "desc": "Slashes wide toward the nearest enemy.",
       "levels": {
         "0": {
           "desc": "Acquired"
@@ -122,7 +122,7 @@
     },
     "monowire": {
       "name": "Monowire",
-      "desc": "Lash a long wire toward the cursor, cutting every enemy on it; anything hit fights for you for 1s",
+      "desc": "Lashes a long wire toward the nearest enemy and cuts every enemy on it. Anything hit fights for you for 1s.",
       "levels": {
         "0": {
           "desc": "Acquired"
@@ -182,7 +182,7 @@
     },
     "railgun": {
       "name": "Railgun",
-      "desc": "Fire a screen-piercing beam toward the cursor",
+      "desc": "Fires a screen-piercing beam toward the nearest enemy.",
       "levels": {
         "0": {
           "desc": "Acquired"
@@ -212,7 +212,7 @@
     },
     "shotgun": {
       "name": "Scatter Shotgun",
-      "desc": "Fire 7 piercing pellets in a fan toward the cursor, knocking enemies back",
+      "desc": "Fires 7 piercing pellets in a fan toward the nearest enemy and knocks enemies back.",
       "levels": {
         "0": {
           "desc": "Acquired"
@@ -302,7 +302,7 @@
     },
     "arcCoil": {
       "name": "Arc Coil",
-      "desc": "Lightning at the enemy toward the cursor, chaining to nearby enemies",
+      "desc": "Strikes the nearest enemy with lightning that chains to nearby enemies.",
       "levels": {
         "0": {
           "desc": "Acquired"

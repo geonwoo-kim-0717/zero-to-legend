@@ -338,7 +338,7 @@
       "dur": 8,
       "mark": 25
      },
-     "text": "[Q] 커서 근처 적에게 표식: {dur}초 동안 받는 피해 증가 {mark}%"
+     "text": "[Q] 근처 적에게 표적을 지시한다. 표적은 {dur}초 동안 받는 피해가 {mark}% 늘어난다. 보스, 엘리트, 원거리, 근접, 탱커 순으로 고른다."
     },
     {
      "hook": "tactical.focus",
@@ -364,7 +364,7 @@
      "params": {
       "turrets": 2
      },
-     "text": "발동하면 커서 자리에 포탑 {turrets}기 무료 설치"
+     "text": "발동하면 내 곁에 포탑 {turrets}기를 무료로 설치한다."
     }
    ],
    "memo": "새 OS (표식·포탑·드론). 보조무기 포탑·해킹 드론과 시너지.",
@@ -393,8 +393,8 @@
       "dur": 4,
       "radius": 120
      },
-     "text": "[Q] 커서 근처 {radius}px 안의 적을 {dur}초 동안 감전시켜 초당 {dot} 피해를 주고, 보스를 제외한 적은 {convP}% 확률로 {convT}초간 아군이 된다.",
-     "textEn": "[Q] Shocks foes within {radius}px of the cursor for {dur}s, dealing {dot} damage per second. Each non-boss foe has a {convP}% chance to become an ally for {convT}s."
+     "text": "[Q] 내 둘레 {radius}px 안의 적을 {dur}초 동안 감전시켜 초당 {dot} 피해를 주고, 보스를 제외한 적은 {convP}% 확률로 {convT}초간 아군이 된다.",
+     "textEn": "[Q] Shocks foes within {radius}px of you for {dur}s, dealing {dot} damage per second. Each non-boss foe has a {convP}% chance to become an ally for {convT}s."
     },
     {
      "hook": "hacker.slow",
