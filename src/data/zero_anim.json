@@ -47,7 +47,7 @@
    ],
    "frameRate": 15.19,
    "repeat": -1,
-   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
   },
   "run_ne": {
    "frames": [
@@ -74,7 +74,7 @@
    ],
    "frameRate": 15.19,
    "repeat": -1,
-   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
   },
   "run_e": {
    "frames": [
@@ -101,7 +101,7 @@
    ],
    "frameRate": 15.19,
    "repeat": -1,
-   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
   },
   "run_se": {
    "frames": [
@@ -128,7 +128,7 @@
    ],
    "frameRate": 15.19,
    "repeat": -1,
-   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
   },
   "run_s": {
    "frames": [
@@ -155,7 +155,7 @@
    ],
    "frameRate": 15.19,
    "repeat": -1,
-   "use": "Neural Overclock run only; one stride = 0.79s from the clip, speed up/slow down frameRate with the run speed"
+   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
   },
   "dash_e": {
    "frames": [
@@ -224,17 +224,14 @@
   }
  },
  "dashMissing": {
-  "ne": "use dash_e",
-  "se": "use dash_e",
-  "sw": "use dash_e flipX",
-  "nw": "use dash_e flipX",
-  "why": "no diagonal dash clips yet"
+  "ne": "dash_e",
+  "se": "dash_e",
+  "sw": "dash_e flipX",
+  "nw": "dash_e flipX",
+  "note": "final: dash uses only these 3 sets; diagonals reuse the side dash"
  },
  "knownIssues": [
-  "run_n: sprite-gen flagged the same foot stepping twice in the cycle (a recut from another part of the clip is pending)",
-  "run_s/se/n: starting foot not named by sprite-gen, so switching direction can pop one step",
-  "dash_s frames 00-02 still spread the arms wide; a reshoot prompt was given",
-  "walk not made yet (clips not received)"
+  "run_s/se/n: starting foot not fixed across directions, a direction change mid-stride can pop one step (switch at frame 0 or keep the frame index)"
  ],
  "_originNote": "origin = (body mass centre x over the animation, lowest foot row) as a fraction of the frame"
 }
