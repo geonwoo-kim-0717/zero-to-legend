@@ -72,6 +72,8 @@ export class Enemy {
   footOff = 0;
   /** 걷기 루프 재생 위치(프레임 단위). 바라보는 반대쪽으로 움직이면 거꾸로 감는다 */
   walkPh = 0;
+  /** 공격 루프 그림(<id>_swing_NN) 재생 위치 (공격 중이 아니면 0으로 되돌림) */
+  swingPh = 0;
   /** 블랙 실드 행동 선택 (SquadBrain): 지금 행동, 다시 생각할 때까지, 마지막 점수, 마지막으로 맞은 시각, 회피 가능 시각 */
   act: Act = 'approach';
   thinkT = 0;

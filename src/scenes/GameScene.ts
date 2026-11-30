@@ -572,6 +572,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private raidDropping = 0;
   /** 적 그림별 걷기 루프 프레임 수 (<id>_walk_NN, 0이면 없음) */
   private walkFrames = new Map<string, number>();
+  /** 적별 공격 루프 그림(<id>_swing_NN) 장 수 */
+  private swingFrames = new Map<string, number>();
   /** 최근 DPS: 1초 단위로 모은 피해를 window초만큼 평균 */
   private noteDps(a: number): void {
     const sec = Math.floor(this.elapsed);
@@ -5505,14 +5507,32 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.walkFrames.set(base, n);
     }
     if (n > 0) {
-      // 바라보는 쪽(플레이어 쪽)과 반대로 움직이면(뒷걸음·회피·도주) 걷기를 거꾸로 재생
-      const back = Math.abs(vx) > 5 && vx < 0 !== e.sprite.flipX;
-      e.walkPh = (((e.walkPh + dt * WALK_FPS * (back ? -1 : 1)) % n) + n) % n;
-      const wk = `${base}_walk_${String(Math.floor(e.walkPh)).padStart(2, '0')}`;
       if (e.sprite.originY !== 1) {
         e.footOff = this.textures.get(e.tex).getSourceImage().height / 2;
         e.sprite.setOrigin(0.5, 1);
       }
+      // 공격 루프 그림(<id>_swing_NN, 걷기와 같은 캔버스·발 기준)이 있으면 공격 중에는 그것을 12fps로 반복 재생
+      let ns = this.swingFrames.get(base);
+      if (ns === undefined) {
+        ns = 0;
+        while (this.textures.exists(`${base}_swing_${String(ns).padStart(2, '0')}`)) ns++;
+        this.swingFrames.set(base, ns);
+      }
+      if (ns > 0) {
+        e.atkT = Math.max(0, e.atkT - dt);
+        const swinging = e.atkT > 0 || e.state !== 'walk' || (CONTACT_POSE.has(e.id) && d < 26);
+        if (swinging) {
+          e.swingPh = (e.swingPh + dt * WALK_FPS) % ns;
+          const sk = `${base}_swing_${String(Math.floor(e.swingPh)).padStart(2, '0')}`;
+          if (e.sprite.texture.key !== sk) e.sprite.setTexture(sk);
+          return;
+        }
+        e.swingPh = 0;
+      }
+      // 바라보는 쪽(플레이어 쪽)과 반대로 움직이면(뒷걸음·회피·도주) 걷기를 거꾸로 재생
+      const back = Math.abs(vx) > 5 && vx < 0 !== e.sprite.flipX;
+      e.walkPh = (((e.walkPh + dt * WALK_FPS * (back ? -1 : 1)) % n) + n) % n;
+      const wk = `${base}_walk_${String(Math.floor(e.walkPh)).padStart(2, '0')}`;
       if (e.sprite.texture.key !== wk) e.sprite.setTexture(wk);
       return;
     }
