@@ -59,7 +59,7 @@ export class Player {
     if (this.zero) this.sprite.setScale(zeroAnim.scale);
   }
 
-  /** 그림 위치를 몸 위치에 맞춘다. 제로 리모델(서 있을 때 48px)은 발 기준 원점이라 예전 32px 그림의 발 높이(중심에서 16px 아래)에 둔다 */
+  /** 그림 위치를 몸 위치에 맞춘다. 제로 리모델(서 있을 때 40px)은 발 기준 원점이라 예전 32px 그림의 발 높이(중심에서 16px 아래)에 둔다 */
   syncSprite(): void {
     this.sprite.setPosition(this.x, this.y + (this.zero ? 16 : 0));
   }

@@ -1,5 +1,5 @@
 {
- "_note": "Zero remodel (suit + neon goggles). 96px-tall art (standing pose 96 px = 48 world px): display at setScale(0.5) with pixelArt/roundPixels so 1 art px = 1 screen px at ZOOM 2. Each frame has a normal map <key>_n (flat 127,127,254; R=+x right, G=+y up) for Light2D. Files live in src/assets/zero/ (not in the inline ../assets/*.png glob).",
+ "_note": "Zero remodel (suit + neon goggles). 80px-tall art (standing pose 80 px = 40 world px): display at setScale(0.5) with pixelArt/roundPixels so 1 art px = 1 screen px at ZOOM 2. Each frame has a normal map <key>_n (flat 127,127,254; R=+x right, G=+y up) for Light2D. Files live in src/assets/zero/ (not in the inline ../assets/*.png glob).",
  "scale": 0.5,
  "dirs": {
   "n": "n",
@@ -38,12 +38,12 @@
     "zero_run_n_11"
    ],
    "size": [
-    51,
-    111
+    43,
+    93
    ],
    "origin": [
-    0.488,
-    0.982
+    0.486,
+    0.989
    ],
    "frameRate": 15.19,
    "repeat": -1,
@@ -65,12 +65,12 @@
     "zero_run_ne_11"
    ],
    "size": [
-    71,
-    99
+    59,
+    83
    ],
    "origin": [
-    0.571,
-    0.98
+    0.569,
+    0.988
    ],
    "frameRate": 15.19,
    "repeat": -1,
@@ -92,12 +92,12 @@
     "zero_run_e_11"
    ],
    "size": [
-    81,
-    98
+    68,
+    82
    ],
    "origin": [
-    0.591,
-    0.98
+    0.589,
+    0.976
    ],
    "frameRate": 15.19,
    "repeat": -1,
@@ -119,12 +119,12 @@
     "zero_run_se_11"
    ],
    "size": [
-    77,
-    96
+    64,
+    80
    ],
    "origin": [
-    0.544,
-    0.979
+    0.542,
+    0.988
    ],
    "frameRate": 15.19,
    "repeat": -1,
@@ -146,12 +146,12 @@
     "zero_run_s_11"
    ],
    "size": [
-    46,
-    102
+    39,
+    85
    ],
    "origin": [
-    0.5,
-    0.98
+    0.497,
+    0.988
    ],
    "frameRate": 15.19,
    "repeat": -1,
@@ -169,12 +169,12 @@
     "zero_dash_e_07"
    ],
    "size": [
-    87,
-    97
+    73,
+    81
    ],
    "origin": [
-    0.562,
-    0.979
+    0.56,
+    0.988
    ],
    "frameRate": 53.33,
    "repeat": 0,
@@ -190,12 +190,12 @@
     "zero_dash_s_05"
    ],
    "size": [
-    86,
-    108
+    72,
+    90
    ],
    "origin": [
-    0.493,
-    0.981
+    0.492,
+    0.989
    ],
    "frameRate": 40.0,
    "repeat": 0,
@@ -211,12 +211,12 @@
     "zero_dash_n_05"
    ],
    "size": [
-    71,
-    109
+    59,
+    91
    ],
    "origin": [
-    0.522,
-    0.982
+    0.52,
+    0.989
    ],
    "frameRate": 40.0,
    "repeat": 0,
@@ -230,12 +230,12 @@
    "repeat": 0,
    "use": "standing: the start-image pose of the Flow clips",
    "size": [
-    48,
-    101
+    40,
+    85
    ],
    "origin": [
-    0.477,
-    0.98
+    0.475,
+    0.976
    ]
   },
   "idle_ne": {
@@ -246,12 +246,12 @@
    "repeat": 0,
    "use": "standing: the start-image pose of the Flow clips",
    "size": [
-    40,
-    101
+    34,
+    84
    ],
    "origin": [
-    0.477,
-    0.98
+    0.478,
+    0.988
    ]
   },
   "idle_e": {
@@ -262,12 +262,12 @@
    "repeat": 0,
    "use": "standing: the start-image pose of the Flow clips",
    "size": [
-    34,
-    101
+    29,
+    85
    ],
    "origin": [
-    0.479,
-    0.98
+    0.476,
+    0.976
    ]
   },
   "idle_se": {
@@ -278,12 +278,12 @@
    "repeat": 0,
    "use": "standing: the start-image pose of the Flow clips",
    "size": [
-    43,
-    101
+    36,
+    85
    ],
    "origin": [
-    0.461,
-    0.98
+    0.458,
+    0.988
    ]
   },
   "idle_s": {
@@ -294,12 +294,12 @@
    "repeat": 0,
    "use": "standing: the start-image pose of the Flow clips",
    "size": [
-    44,
-    100
+    37,
+    84
    ],
    "origin": [
-    0.497,
-    0.98
+    0.494,
+    0.988
    ]
   }
  },
