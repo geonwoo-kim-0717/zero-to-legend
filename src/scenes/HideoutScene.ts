@@ -12,6 +12,7 @@ import { Save, type RunnerId, type StatKey, type ClinicId } from '../systems/Sav
 import { OS_DEFS, OS_IDS, OS_GACHA, OsState } from '../systems/Os';
 import { t as tr, I18n } from '../i18n';
 import { Ads } from '../systems/Ads';
+import { runnerArtKey } from '../systems/runnerArt';
 import { drawOsTab, drawDock, PullReveal, type OsView } from '../ui/OsGachaUI';
 import { drawArmory, type ArmoryWeapon } from '../ui/ArmoryUI';
 import { shortText } from '../ui/cardInfo';
@@ -160,9 +161,12 @@ export class HideoutScene extends Phaser.Scene {
     const y = VIEW_H - 112;
     d.box.add(this.add.rectangle(24, y, VIEW_W - 48, 92, 0x0d0820, 0.96).setOrigin(0).setStrokeStyle(2, col));
     d.box.add(this.add.rectangle(34, y + 10, 72, 72, 0x140c2a).setOrigin(0).setStrokeStyle(1, col));
-    const tex = me ? Save.runner().texture : jin ? 'client' : this.textures.exists('ripperdoc') ? 'ripperdoc' : 'client';
+    const art = me ? runnerArtKey(this, Save.runner().texture) : null;
+    const tex = art ? art.key : jin ? 'client' : this.textures.exists('ripperdoc') ? 'ripperdoc' : 'client';
     const img = this.add.image(70, y + 46, tex);
-    img.setScale(Math.min(64 / img.width, 64 / img.height, 2));
+    // 제로 리모델: 1배로 머리부터 허리 아래까지만 보이게 자른 상반신
+    if (art?.remodel) img.setOrigin(0.5, 0).setPosition(70, y + 12).setCrop(0, 0, img.width, 68);
+    else img.setScale(Math.min(64 / img.width, 64 / img.height, 2));
     if (!jin && !me && tex === 'client') img.setTint(0x66ff99);
     d.box.add(img);
     d.box.add(this.add.text(118, y + 8, me ? Save.runner().name : jin ? tr('npc.jin') : tr('npc.doc'), T(13, me ? '#00f0ff' : jin ? '#ff2bd6' : '#39ff88')));
@@ -518,7 +522,8 @@ export class HideoutScene extends Phaser.Scene {
     const r = Save.runner('zero');
     const os = new OsState(Save.data.os, Save.osLevel(Save.data.os));
     const x = 250;
-    this.summary.add(this.add.image(x, 330, r.texture).setScale(1.2));
+    const art = runnerArtKey(this, r.texture);
+    this.summary.add(art.remodel ? this.add.image(x, 351, art.key).setOrigin(0.5, 1).setScale(0.5) : this.add.image(x, 330, r.texture).setScale(1.2));
     this.summary.add(this.add.text(x + 24, 316, r.name, T(13)));
     const wn = (id: string) => weapons[id as keyof typeof weapons]?.name ?? id;
     const line = this.add.text(x + 24, 333, `${wn(Save.data.startPrimary)} · ${wn(Save.data.startSecondary)} · ${os.name} Lv${os.level}`, T(11, os.def.color));

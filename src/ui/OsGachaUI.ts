@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { runnerArtKey } from '../systems/runnerArt';
 import { BASE_TEXT } from './text';
 import { VIEW_W, VIEW_H } from '../config';
 import { Sound } from '../systems/Sound';
@@ -199,7 +200,9 @@ export function drawDock(
   const rh = box.h - 42;
   g.fillStyle(0x2a1050, 1).fillRect(rx, ry, rw, rh);
   g.lineStyle(2, 0xff2bd6, 1).strokeRect(rx + 1, ry + 1, rw - 2, rh - 2);
-  add(s.add.image(rx + rw / 2, ry + 52, d.runner.texture).setScale(2));
+  const art = runnerArtKey(s, d.runner.texture);
+  // 제로 리모델(80px대)은 1배로, 발을 이름 위에 맞춘다
+  add(art.remodel ? s.add.image(rx + rw / 2, ry + 90, art.key).setOrigin(0.5, 1) : s.add.image(rx + rw / 2, ry + 52, d.runner.texture).setScale(2));
   add(s.add.text(rx + rw / 2, ry + 94, d.runner.name, T(14, '#ffffff', { strokeThickness: 2 })).setOrigin(0.5, 0));
   // 고른 시작 무기 (주무기·보조무기) — 바꾸기는 무기고 탭
   d.runner.weapons.forEach((w, i) => {
