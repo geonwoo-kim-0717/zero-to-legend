@@ -10,13 +10,37 @@ const PIXEL_ART: [string, string][] = Object.entries(PNGS).map(([path, url]) => 
 // 1챕터 도시 시안: 도로·구조물 그림과 엔진 조명용 노멀맵(<이름>_n). 파일로 따로 내보낸다 (data URI로 넣으면 첫 화면이 무거워짐)
 const CITY = import.meta.glob('../assets/city/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const CITY_URL = new Map(Object.entries(CITY).map(([path, url]) => [path.split('/').pop()!.replace('.png', ''), url]));
-// 제로 리모델(64px 그림, 0.5배로 표시): 달리기·대시 프레임. 캐릭터는 조명을 쓰지 않으므로 노멀맵(_n)은 불러오지 않는다
-const ZERO = import.meta.glob(['../assets/zero/*.png', '!../assets/zero/*_n.png'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+// 제로 리모델(80px 그림, 0.5배로 표시): 서 있기·달리기·대시 프레임과 노멀맵(<이름>_n, 엔진 조명용).
+// 엔진 조명(Light2D)은 좌우 반전(flipX)을 노멀맵에 반영하지 않으므로, 동쪽 계열(e·ne·se) 그림은
+// 좌우를 뒤집고 노멀맵 R(좌우 기울기)도 뒤집은 서쪽용 텍스처(<이름>_m)를 불러올 때 따로 만든다
+const ZERO = import.meta.glob('../assets/zero/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const ZERO_URL = new Map(Object.entries(ZERO).map(([path, url]) => [path.split('/').pop()!.replace('.png', ''), url]));
+function mirrored(img: HTMLImageElement, normal: boolean): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = img.width;
+  cv.height = img.height;
+  const cx = cv.getContext('2d')!;
+  cx.translate(img.width, 0);
+  cx.scale(-1, 1);
+  cx.drawImage(img, 0, 0);
+  if (normal) {
+    const d = cx.getImageData(0, 0, cv.width, cv.height);
+    for (let i = 0; i < d.data.length; i += 4) d.data[i] = 255 - d.data[i];
+    cx.putImageData(d, 0, 0);
+  }
+  return cv;
+}
 async function loadZero(scene: Phaser.Scene): Promise<void> {
+  const keys = [...ZERO_URL.keys()].filter((k) => !k.endsWith('_n'));
   await Promise.all(
-    Object.entries(ZERO).map(async ([path, url]) => {
+    keys.map(async (k) => {
       try {
-        scene.textures.addImage(path.split('/').pop()!.replace('.png', ''), await loadImg(url));
+        const [img, nm] = await Promise.all([loadImg(ZERO_URL.get(k)!), ZERO_URL.has(`${k}_n`) ? loadImg(ZERO_URL.get(`${k}_n`)!) : Promise.resolve(undefined)]);
+        scene.textures.addImage(k, img, nm);
+        if (/_(e|ne|se)_\d+$/.test(k)) {
+          const t = scene.textures.addCanvas(`${k}_m`, mirrored(img, false));
+          if (t && nm) t.setDataSource(mirrored(nm, true));
+        }
       } catch {
         /* 한 장이 실패해도 예전 그림으로 돌아가도록 둔다 */
       }

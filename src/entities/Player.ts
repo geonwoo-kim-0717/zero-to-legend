@@ -79,6 +79,13 @@ export class Player {
     this.shade?.setPosition(this.sprite.x, this.sprite.y);
   }
 
+  /** 엔진 조명(Light2D) 켜기·끄기: 조명이 켜진 도시 구역에서만 제로 그림이 노멀맵으로 빛을 받는다 */
+  setLit(on: boolean): void {
+    if (!this.zero) return;
+    if (on) this.sprite.setPipeline('Light2D');
+    else this.sprite.resetPipeline();
+  }
+
   /** 쓰러질 때 등: 그림과 그림자를 함께 숨긴다 */
   hide(): void {
     this.sprite.setVisible(false);
@@ -136,9 +143,11 @@ export class Player {
       if (moving) this.runPhase += dt * a.frameRate * (this.runFast ? 1 : WALK_RATE) * Math.min(1.5, speedMul);
       f = moving ? Math.floor(this.runPhase) % a.frames.length : 0;
     }
-    const key = a.frames[f];
+    // 서쪽: 미리 좌우를 뒤집어 둔 텍스처(<이름>_m, 노멀맵도 뒤집힘)를 쓴다. flipX는 엔진 조명이 노멀맵에 반영하지 않는다
+    const base = a.frames[f];
+    const key = flip && this.sprite.scene.textures.exists(`${base}_m`) ? `${base}_m` : base;
     if (this.sprite.texture.key !== key) this.sprite.setTexture(key);
-    this.sprite.setOrigin(flip ? 1 - a.origin[0] : a.origin[0], a.origin[1]).setFlipX(flip);
+    this.sprite.setOrigin(flip ? 1 - a.origin[0] : a.origin[0], a.origin[1]).setFlipX(flip && key === base);
   }
 
   /** 무기가 공격한 순간: 공격 그림을 seconds 동안 보여주고 targetX 쪽을 바라본다 */

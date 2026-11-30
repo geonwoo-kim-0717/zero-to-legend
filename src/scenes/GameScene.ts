@@ -4893,6 +4893,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.lights.enable().setAmbientColor(hex(T.ambient));
       this.installLightCull();
       this.bg.setPipeline('Light2D');
+      this.player?.setLit(true);
       // 노멀맵 깊이: 이 구역 바닥과 구조물 그림 (city_<종류>, _e·_n 제외)
       setNormalDepth(this, this.zone.ground, T.depthGround);
       for (const k of this.textures.getTextureKeys()) if (/^city_[A-Za-z]+$/.test(k)) setNormalDepth(this, k, T.depthObject);
@@ -4912,6 +4913,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     } else {
       this.city.setEnabled(false);
       this.bg.resetPipeline();
+      this.player?.setLit(false);
       if (this.cityLights) {
         const L = this.cityLights;
         for (const l of [L.gun, ...L.missiles, ...L.booms.map((b) => b.l), ...L.glows, ...L.chests]) this.lights.removeLight(l);
