@@ -10,6 +10,19 @@ const PIXEL_ART: [string, string][] = Object.entries(PNGS).map(([path, url]) => 
 // 1챕터 도시 시안: 도로·구조물 그림과 엔진 조명용 노멀맵(<이름>_n). 파일로 따로 내보낸다 (data URI로 넣으면 첫 화면이 무거워짐)
 const CITY = import.meta.glob('../assets/city/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const CITY_URL = new Map(Object.entries(CITY).map(([path, url]) => [path.split('/').pop()!.replace('.png', ''), url]));
+// 제로 리모델(64px 그림, 0.5배로 표시): 달리기·대시 프레임. 캐릭터는 조명을 쓰지 않으므로 노멀맵(_n)은 불러오지 않는다
+const ZERO = import.meta.glob(['../assets/zero/*.png', '!../assets/zero/*_n.png'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+async function loadZero(scene: Phaser.Scene): Promise<void> {
+  await Promise.all(
+    Object.entries(ZERO).map(async ([path, url]) => {
+      try {
+        scene.textures.addImage(path.split('/').pop()!.replace('.png', ''), await loadImg(url));
+      } catch {
+        /* 한 장이 실패해도 예전 그림으로 돌아가도록 둔다 */
+      }
+    }),
+  );
+}
 
 function loadImg(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -218,7 +231,7 @@ export class BootScene extends Phaser.Scene {
           new Promise((r) => setTimeout(r, 2000)),
         ])
       : Promise.resolve();
-    Promise.all([ready.catch(() => undefined), loadCity(this), ...PIXEL_ART.map(([k, u]) => loadTexture(this, k, u))])
+    Promise.all([ready.catch(() => undefined), loadCity(this), loadZero(this), ...PIXEL_ART.map(([k, u]) => loadTexture(this, k, u))])
       .then(() => {
         // 효과 시트: 한 장 그림을 같은 크기 칸으로 잘라 프레임 '0'..'n-1' 로 등록 (왼쪽 위부터 가로 순서)
         for (const [key, [fw, fh, n, cols]] of Object.entries(SHEETS)) {

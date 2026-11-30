@@ -3221,6 +3221,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     const hackMul = p.hackT > 0 ? gameData.squadAi.hacker.slow : 1;
     const guard = this.specialOn && this.specialId === 'guardian' && this.os.has('guardian.stand') && p.shield > 0 ? 1 + this.os.v('move') / 100 : 1;
+    p.runFast = this.overdrive;
     p.update(dt, this.controls.moveX, this.controls.moveY, this.stats.moveMul * hackMul * guard);
     this.dashPath = null;
     if (this.wasDashing && !p.dashing) {
@@ -3234,7 +3235,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.wasDashing = p.dashing;
     if (this.zone.rule === 'conveyor' && !p.dashing) {
       p.x += this.conveyorAt(p.y) * dt;
-      p.sprite.setPosition(p.x, p.y);
+      p.syncSprite();
       p.glow.setPosition(p.x, p.y);
     }
     if (this.regen > 0 && p.hp < p.maxHp) this.heal(this.regen * dt, true);
@@ -3249,7 +3250,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const a = this.arena;
       p.x = Phaser.Math.Clamp(p.x, a.x + 10, a.x + a.w - 10);
       p.y = Phaser.Math.Clamp(p.y, a.y + 14, a.y + a.h - 14);
-      p.sprite.setPosition(p.x, p.y);
+      p.syncSprite();
       p.glow.setPosition(p.x, p.y);
     }
     if (this.city.enabled) {
@@ -3258,7 +3259,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (r.hit) {
         p.x = r.x;
         p.y = r.y - PLAYER_FOOT;
-        p.sprite.setPosition(p.x, p.y);
+        p.syncSprite();
         p.glow.setPosition(p.x, p.y);
       }
       p.sprite.setDepth(r.behind ? 9.4 : 20);
@@ -7433,11 +7434,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   private spawnGhost(color: number): void {
     const p = this.player;
-    this.spawnGhostAt(p.sprite.texture.key, p.x, p.y, p.sprite.flipX, color);
+    const sp = p.sprite;
+    this.spawnGhostAt(sp.texture.key, sp.x, sp.y, sp.flipX, color, sp.originX, sp.originY, sp.scaleX);
   }
 
   /** 잔상 한 장 (플레이어·회피하는 진압대 공용) */
-  private spawnGhostAt(tex: string, x: number, y: number, flip: boolean, color: number): void {
+  private spawnGhostAt(tex: string, x: number, y: number, flip: boolean, color: number, ox = 0.5, oy = 0.5, scale = 1): void {
     let g = this.ghosts.find((o) => o.life <= 0);
     if (!g) {
       if (this.ghosts.length >= 80) return;
@@ -7445,7 +7447,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.ghosts.push(g);
     }
     g.life = 0.25;
-    g.img.setTexture(tex).setPosition(x, y).setFlipX(flip).setTint(color).setVisible(true);
+    g.img.setTexture(tex).setPosition(x, y).setOrigin(ox, oy).setScale(scale).setFlipX(flip).setTint(color).setVisible(true);
   }
 
   /** 진압대 회피 기동: 뉴럴 오버클럭의 축소판. 플레이어 기준 옆으로 빠르게 미끄러지며 잔상, 그동안 피해 무시 */

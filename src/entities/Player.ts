@@ -1,5 +1,15 @@
 import Phaser from 'phaser';
 import { PLAYER } from '../config';
+import zeroAnim from '../data/zero_anim.json';
+
+type ZeroAnim = { frames: string[]; origin: [number, number]; frameRate: number };
+const ZA = zeroAnim.anims as unknown as Record<string, ZeroAnim>;
+/** 8방향: 화면 각도 45도 단위 (0 = 동쪽, 시계 방향). 서쪽 셋은 동쪽 그림을 좌우 반전 */
+const DIR8: [string, boolean][] = [['e', false], ['se', false], ['s', false], ['se', true], ['e', true], ['ne', true], ['n', false], ['ne', false]];
+/** 서 있을 때 보여 줄 달리기 프레임 (방향마다 다리가 가장 모인 장) */
+const STAND: Record<string, number> = { e: 5, se: 10, s: 4, ne: 9, n: 6 };
+/** 평소 걸을 때 달리기 그림 재생 속도 비율 (뉴럴 오버클럭 중에는 1) */
+const WALK_RATE = 0.7;
 
 export class Player {
   x = 0;
@@ -34,6 +44,12 @@ export class Player {
   private atkT = 0;
   private atkX = 0;
   readonly glow: Phaser.GameObjects.Image;
+  /** 제로 리모델 그림(달리기·대시 8방향)이 있으면 그것으로 그린다 */
+  private readonly zero: boolean;
+  private dir8 = 2;
+  private runPhase = 0;
+  /** 뉴럴 오버클럭 중: 달리기 그림을 제 속도로 재생 (GameScene이 매 프레임 넣음) */
+  runFast = false;
 
   constructor(scene: Phaser.Scene, texture = 'player') {
     this.glow = scene.add.image(0, 0, 'glow').setDepth(19).setTint(0x00f0ff).setAlpha(0.45).setScale(1.5).setBlendMode(Phaser.BlendModes.ADD);
@@ -41,6 +57,36 @@ export class Player {
     this.baseTex = texture;
     this.walkTex = scene.textures.exists(`${texture}_w1`) ? [`${texture}_w1`, `${texture}_w2`] : null;
     this.atkTex = scene.textures.exists(`${texture}_atk`) ? `${texture}_atk` : null;
+    this.zero = texture === 'player' && scene.textures.exists('zero_run_e_00') && scene.textures.exists('zero_dash_e_00');
+    if (this.zero) this.sprite.setScale(zeroAnim.scale);
+  }
+
+  /** 그림 위치를 몸 위치에 맞춘다. 제로 리모델은 발 기준 원점이라 예전 32px 그림의 발 높이(중심에서 16px 아래)에 둔다 */
+  syncSprite(): void {
+    this.sprite.setPosition(this.x, this.y + (this.zero ? 16 : 0));
+  }
+
+  /** 제로 리모델: 움직이는 방향 8방향으로 달리기(걷기와 같이 씀)·대시 프레임을 고른다 */
+  private drawZero(dt: number, moving: boolean, speedMul: number): void {
+    if (moving || this.dashing) this.dir8 = (Math.round(Math.atan2(this.dirY, this.dirX) / (Math.PI / 4)) + 8) % 8;
+    let [d, flip] = DIR8[this.dir8];
+    let a: ZeroAnim;
+    let f: number;
+    if (this.dashing) {
+      // 대시: 대시 시간 안에 한 번 재생. 대각선은 옆 대시를 씀
+      const dd = d === 'n' || d === 's' ? d : 'e';
+      a = ZA[`dash_${dd}`];
+      f = Math.min(a.frames.length - 1, Math.floor((1 - this.dashTime / PLAYER.dashTime) * a.frames.length));
+      d = dd;
+    } else {
+      a = ZA[`run_${d}`];
+      // 방향을 바꿔도 프레임 번호를 이어 가서 걸음이 튀지 않게 한다
+      if (moving) this.runPhase += dt * a.frameRate * (this.runFast ? 1 : WALK_RATE) * Math.min(1.5, speedMul);
+      f = moving ? Math.floor(this.runPhase) % a.frames.length : STAND[d];
+    }
+    const key = a.frames[f];
+    if (this.sprite.texture.key !== key) this.sprite.setTexture(key);
+    this.sprite.setOrigin(flip ? 1 - a.origin[0] : a.origin[0], a.origin[1]).setFlipX(flip);
   }
 
   /** 무기가 공격한 순간: 공격 그림을 seconds 동안 보여주고 targetX 쪽을 바라본다 */
@@ -89,7 +135,7 @@ export class Player {
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.invuln = Math.max(0, this.invuln - dt);
 
-    this.sprite.setPosition(this.x, this.y);
+    this.syncSprite();
     this.glow.setPosition(this.x, this.y);
     // 피격 무적 중 깜빡임
     this.sprite.setAlpha(this.invuln > 0 && !this.dashing ? (Math.floor(this.invuln * 20) % 2 ? 0.3 : 1) : 1);
@@ -98,7 +144,8 @@ export class Player {
     else if (Math.abs(mx) > 0.01) this.sprite.setFlipX(mx < 0);
     // 걷기 애니메이션 (초당 약 8프레임)
     this.atkT = Math.max(0, this.atkT - dt);
-    if (this.walkTex) {
+    if (this.zero) this.drawZero(dt, len > 0.1, moveMul * Math.min(1, len));
+    else if (this.walkTex) {
       const moving = len > 0.1 && !this.dashing;
       this.walkT = moving ? this.walkT + dt : 0;
       let key = moving ? this.walkTex[Math.floor(this.walkT * 8) % 2] : this.baseTex;
