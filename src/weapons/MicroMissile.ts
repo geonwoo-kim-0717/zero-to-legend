@@ -126,6 +126,36 @@ export class MicroMissile extends WeaponBase {
     const p = from ?? this.ctx.player;
     const a = Math.atan2(e.y - p.y, e.x - p.x) + (from ? 0 : (Math.random() - 0.5) * 2.2);
     // 사용자 결정: 미사일 속도 1.2배(기본 200→240), 대형 탄두 1.5배(예전 200×0.7=140 → 240×0.875=210)
+    const boom = (x: number, y: number, hit?: Enemy) => {
+      // 폭발 5단계 대폭발: n번째 폭발은 범위·피해 배율
+      const bs = this.ctx.boomScale();
+      r *= bs;
+      dmg *= bs;
+      this.hitCircle(x, y, r, dmg, undefined, (_k, killed) => {
+        // 신화: 무한 장전 (처치하면 1발 더)
+        if (killed && this.has('infiniteReload') && this.reloadBudget >= 1) {
+          this.reloadBudget--;
+          this.launch(RELOAD_N);
+        }
+      });
+      if (this.blasts.length < 40) this.blasts.push({ x, y, r, life: big ? 0.45 : 0.25 });
+      // 미사일 폭발음 (큰 탄두는 아래 explode)
+      if (!big) this.ctx.sfx('missileboom');
+      else this.bigMark = null;
+      this.ctx.playFx('microMissile_boom', x, y, { scale: (r * 1.5) / 40, frameTime: big ? 0.08 : 0.05, alpha: 0.9 });
+      if (big) {
+        this.ctx.screenFlash(0xff8a1f, 0.18, 220);
+        this.ctx.burst(x, y, COLORS.orange, 24);
+        this.ctx.sfx('explode');
+      }
+      // 전설: 소이 탄두 (2초 동안 불길)
+      if (this.has('incendiary')) this.addZone(x, y, x, y, r * 0.8, 2, dmg * 0.3, COLORS.orange, true);
+      // 전설: 재유도 (근처 다른 적에게 한 번 더)
+      if (retarget) {
+        const next = this.nearest(x, y, 120, new Set(hit ? [hit] : []));
+        if (next) this.missile(next, r, dmg, false, false, { x, y });
+      }
+    };
     this.ctx.fireBullet(p.x, p.y, a, big ? this.s.speed * 0.875 : this.s.speed, 0, {
       target: e,
       texture: 'fx_microMissile_missile_1',
@@ -135,36 +165,9 @@ export class MicroMissile extends WeaponBase {
       scale: big ? BIG_SCALE : 1,
       radius: big ? 8 : undefined,
       onlyTarget: big,
-      onHit: (hit) => {
-        // 폭발 5단계 대폭발: n번째 폭발은 범위·피해 배율
-        const bs = this.ctx.boomScale();
-        r *= bs;
-        dmg *= bs;
-        this.hitCircle(hit.x, hit.y, r, dmg, undefined, (_k, killed) => {
-          // 신화: 무한 장전 (처치하면 1발 더)
-          if (killed && this.has('infiniteReload') && this.reloadBudget >= 1) {
-            this.reloadBudget--;
-            this.launch(RELOAD_N);
-          }
-        });
-        if (this.blasts.length < 40) this.blasts.push({ x: hit.x, y: hit.y, r, life: big ? 0.45 : 0.25 });
-        // 미사일 폭발음 (큰 탄두는 아래 explode)
-        if (!big) this.ctx.sfx('missileboom');
-        else this.bigMark = null;
-        this.ctx.playFx('microMissile_boom', hit.x, hit.y, { scale: (r * 1.5) / 40, frameTime: big ? 0.08 : 0.05, alpha: 0.9 });
-        if (big) {
-          this.ctx.screenFlash(0xff8a1f, 0.18, 220);
-          this.ctx.burst(hit.x, hit.y, COLORS.orange, 24);
-          this.ctx.sfx('explode');
-        }
-        // 전설: 소이 탄두 (2초 동안 불길)
-        if (this.has('incendiary')) this.addZone(hit.x, hit.y, hit.x, hit.y, r * 0.8, 2, dmg * 0.3, COLORS.orange, true);
-        // 전설: 재유도 (근처 다른 적에게 한 번 더)
-        if (retarget) {
-          const next = this.nearest(hit.x, hit.y, 120, new Set([hit]));
-          if (next) this.missile(next, r, dmg, false, false, { x: hit.x, y: hit.y });
-        }
-      },
+      onHit: (hit) => boom(hit.x, hit.y, hit),
+      // 대형 탄두: 목표가 사라지면 다른 적은 맞히지 않고 날아가다가 수명이 끝난 자리에서 터진다
+      onExpire: big ? (b) => (boom(b.x, b.y), false) : undefined,
     });
   }
 }

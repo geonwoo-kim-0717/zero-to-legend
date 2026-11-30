@@ -4,6 +4,8 @@ import { COLORS } from '../config';
 
 /** 기본 넉백 거리 */
 const KNOCK = 12;
+/** 처음 맞은 뒤 넉백까지 (같은 발사의 산탄이 몰려 맞을 시간) */
+const KNOCK_DELAY = 0.06;
 const SPREAD = 0.6;
 /** 근거리 사냥 거리 */
 const CLOSE = 60;
@@ -12,18 +14,23 @@ const CLOSE = 60;
 export class Shotgun extends WeaponBase {
   private again = -1;
   private lastAngle = 0;
-  /** 넉백은 한 번 발사의 산탄이 다 도착한 뒤 적마다 한 번만 (먼저 맞은 산탄이 적을 밀어 나머지가 빗나가지 않게) */
-  private knocks: { t: number; dmg: number; hits: Map<Enemy, { a: number; d: number }> }[] = [];
+  /**
+   * 넉백은 적마다 발사당 한 번: 처음 맞은 뒤 KNOCK_DELAY 지나서 민다 (같은 발사의 다른 산탄이 마저 맞게).
+   * 예전엔 발사 0.15초 뒤 한꺼번에 처리해, 그보다 늦게(약 48px 밖) 맞은 적은 넉백이 빠졌다.
+   */
+  private knocks: { t: number; dmg: number; crashed: Set<Enemy>; hits: Map<Enemy, { a: number; d: number; t: number; done?: boolean }> }[] = [];
   private crashBuf: Enemy[] = [];
 
   update(dt: number): void {
     this.timer -= dt;
     this.tickEffects(dt, COLORS.orange);
+    const crash = this.wc('c');
     for (const k of this.knocks) {
-      if ((k.t -= dt) > 0) continue;
-      const crash = this.wc('c');
-      const hitBy = new Set<Enemy>();
+      k.t -= dt;
+      const hitBy = k.crashed;
       for (const [e, v] of k.hits) {
+        if (v.done || (v.t -= dt) > 0) continue;
+        v.done = true;
         if (!e.active) continue;
         const m = this.ctx.ccMul(e);
         e.x += Math.cos(v.a) * v.d * m;
@@ -62,7 +69,8 @@ export class Shotgun extends WeaponBase {
     const dmg = this.damage;
     this.ctx.sfx('shotgun');
     this.ctx.playFx('shotgun_blast', p.x + Math.cos(angle) * 6, p.y + Math.sin(angle) * 6, { angle, originX: 0 });
-    const vol = { t: 0.15, dmg, hits: new Map<Enemy, { a: number; d: number }>() };
+    // 산탄 수명(최대 0.7초)이 끝나고 넉백까지 처리할 때까지 유지
+    const vol = { t: 0.7 + KNOCK_DELAY + 0.05, dmg, crashed: new Set<Enemy>(), hits: new Map<Enemy, { a: number; d: number; t: number; done?: boolean }>() };
     this.knocks.push(vol);
     const onHit = (a: number, knock: number) => (e: Enemy, killed: boolean) => {
       // 전설: 근거리 사냥 (가까운 적에게 ×1.6)
@@ -73,7 +81,7 @@ export class Shotgun extends WeaponBase {
       // 전설: 드래곤 브레스
       if (fire) this.addDot(e, 2, dmg * 0.6);
       // 기본 넉백 (보스 제외): 발사가 끝난 뒤 한 번에
-      if (!e.isBoss && !vol.hits.has(e)) vol.hits.set(e, { a, d: knock });
+      if (!e.isBoss && !vol.hits.has(e)) vol.hits.set(e, { a, d: knock, t: KNOCK_DELAY });
     };
     // 전설: 슬러그 탄 — 산탄 대신 관통하는 큰 탄 1발 (피해 = 1발 피해 × 산탄 수)
     if (this.has('slug')) {

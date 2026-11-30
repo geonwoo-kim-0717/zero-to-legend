@@ -8,6 +8,8 @@ const ZA = zeroAnim.anims as unknown as Record<string, ZeroAnim>;
 const DIR8: [string, boolean][] = [['e', false], ['se', false], ['s', false], ['se', true], ['e', true], ['ne', true], ['n', false], ['ne', false]];
 /** 평소 걸을 때 달리기 그림 재생 속도 비율 (뉴럴 오버클럭 중에는 1) */
 const WALK_RATE = 0.7;
+/** 광원이 없을 때 그림자 방향: 오른쪽 아래 (아래에서 약 63도, 발밑 체력바를 피함) */
+const SHADE_DEFAULT_ROT = -1.1;
 
 export class Player {
   x = 0;
@@ -48,6 +50,15 @@ export class Player {
   private runPhase = 0;
   /** 뉴럴 오버클럭 중: 달리기 그림을 제 속도로 재생 (GameScene이 매 프레임 넣음) */
   runFast = false;
+  /**
+   * 제로 그림자: 지금 그림을 검게 칠해 발밑에서 바닥으로 눕힌 것 (같은 텍스처를 써서 그림 파일·메모리가 더 들지 않음).
+   * 가장 센 고정 광원의 반대쪽으로 눕고, 광원이 없으면 바로 아래로 짧게. 바닥 바로 위 층(1.5)에 그려 모든 것 아래에 깔린다
+   */
+  private shade: Phaser.GameObjects.Image | null = null;
+  /** 그림자를 비추는 광원 (GameScene이 0.1초마다 넣음). 없으면 null */
+  shadowLight: { x: number; y: number; k: number } | null = null;
+  private shadeRot = SHADE_DEFAULT_ROT;
+  private shadeK = 0;
 
   constructor(scene: Phaser.Scene, texture = 'player') {
     this.glow = scene.add.image(0, 0, 'glow').setDepth(19).setTint(0x00f0ff).setAlpha(0.45).setScale(1.5).setBlendMode(Phaser.BlendModes.ADD);
@@ -56,12 +67,54 @@ export class Player {
     this.walkTex = scene.textures.exists(`${texture}_w1`) ? [`${texture}_w1`, `${texture}_w2`] : null;
     this.atkTex = scene.textures.exists(`${texture}_atk`) ? `${texture}_atk` : null;
     this.zero = texture === 'player' && scene.textures.exists('zero_run_e_00') && scene.textures.exists('zero_dash_e_00');
-    if (this.zero) this.sprite.setScale(zeroAnim.scale);
+    if (this.zero) {
+      this.sprite.setScale(zeroAnim.scale);
+      this.shade = scene.add.image(0, 0, 'zero_idle_s_00').setDepth(1.5).setTintFill(0x000000).setFlipY(true);
+    }
   }
 
   /** 그림 위치를 몸 위치에 맞춘다. 제로 리모델(서 있을 때 40px)은 발 기준 원점이라 예전 32px 그림의 발 높이(중심에서 16px 아래)에 둔다 */
   syncSprite(): void {
     this.sprite.setPosition(this.x, this.y + (this.zero ? 16 : 0));
+    this.shade?.setPosition(this.sprite.x, this.sprite.y);
+  }
+
+  /** 쓰러질 때 등: 그림과 그림자를 함께 숨긴다 */
+  hide(): void {
+    this.sprite.setVisible(false);
+    this.shade?.setVisible(false);
+  }
+
+  /** 그림자: 지금 그림·방향을 따라 하고, 광원 반대쪽으로 눕힌다 */
+  private drawShade(dt: number): void {
+    const sh = this.shade;
+    if (!sh) return;
+    const sp = this.sprite;
+    const L = this.shadowLight;
+    // 광원 반대 방향(바닥 위 각도). 그림은 기본으로 아래(+y)를 향하므로 그만큼 뺀다.
+    // 광원이 없으면 오른쪽 아래로 비스듬히 (바로 아래면 발밑 체력바에 가려진다)
+    let want = SHADE_DEFAULT_ROT;
+    let k = 0;
+    if (L) {
+      const dx = sp.x - L.x;
+      const dy = sp.y - L.y;
+      if (dx * dx + dy * dy > 16) {
+        want = Math.atan2(dy, dx) - Math.PI / 2;
+        k = L.k;
+      }
+    }
+    const f = Math.min(1, dt * 6);
+    this.shadeRot = Phaser.Math.Angle.RotateTo(this.shadeRot, want, Math.PI * f);
+    this.shadeK += (k - this.shadeK) * f;
+    const sc = sp.scaleX;
+    sh.setTexture(sp.texture.key)
+      .setFlipX(sp.flipX)
+      .setOrigin(sp.originX, 1 - sp.originY)
+      .setScale(sc, sc * (0.6 + 0.25 * this.shadeK))
+      .setRotation(this.shadeRot)
+      .setPosition(sp.x, sp.y)
+      .setAlpha((0.6 + 0.1 * this.shadeK) * sp.alpha)
+      .setVisible(sp.visible);
   }
 
   /** 제로 리모델: 움직이는 방향 8방향으로 달리기(걷기와 같이 씀)·대시 프레임을 고른다 */
@@ -143,7 +196,10 @@ export class Player {
     else if (Math.abs(mx) > 0.01) this.sprite.setFlipX(mx < 0);
     // 걷기 애니메이션 (초당 약 8프레임)
     this.atkT = Math.max(0, this.atkT - dt);
-    if (this.zero) this.drawZero(dt, len > 0.1, moveMul * Math.min(1, len));
+    if (this.zero) {
+      this.drawZero(dt, len > 0.1, moveMul * Math.min(1, len));
+      this.drawShade(dt);
+    }
     else if (this.walkTex) {
       const moving = len > 0.1 && !this.dashing;
       this.walkT = moving ? this.walkT + dt : 0;

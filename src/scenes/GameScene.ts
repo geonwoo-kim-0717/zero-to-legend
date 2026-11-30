@@ -61,6 +61,8 @@ import { makeTurretArt, aimTurretArt, turretMuzzle, tintTurretArt, alphaTurretAr
 import { ra, rs } from '../weapons/rangeFx';
 /** 도시 시안 충돌: 플레이어 발 = 중심에서 아래로 12px, 탄은 발 높이로 10px 내려 본 점으로 판정 */
 const PLAYER_FOOT = 12;
+/** 블랙 실드 해커가 살아 있을 때 요원들의 해킹 저항 % (20% 확률로 해킹 성공) */
+const HACKER_HACK_RESIST = 80;
 const BULLET_FOOT = 10;
 
 /** 아군이 된 적 빛깔 (사이코시스 광폭화는 빨간빛) */
@@ -455,6 +457,30 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private floorG!: Phaser.GameObjects.Graphics;
   /** 1챕터 도시 시안: 도로망·구조물·엔진 조명 */
   private city!: CityMap;
+  private shadeLightT = 0;
+  /**
+   * 제로 그림자용: 발밑(x, y)을 가장 세게 비추는 고정 광원(간판·구조물 빛). 총·미사일·폭발 같은 움직이는 빛은 뺀다.
+   * 세기 k = 밝기 × (1 - 거리/반지름), 0~1로 자름. 조명이 꺼진 구역이면 null
+   */
+  private strongestFixedLight(x: number, y: number): { x: number; y: number; k: number } | null {
+    if (!this.cityLights || !this.lights.active) return null;
+    const L = this.cityLights;
+    this.dynLightSet ??= new Set([L.gun, ...L.missiles, ...L.booms.map((b) => b.l), ...L.glows, ...L.chests]);
+    let best: Phaser.GameObjects.Light | null = null;
+    let bk = 0;
+    for (const l of this.lights.lights) {
+      if (!l.visible || l.intensity <= 0.01 || this.dynLightSet.has(l)) continue;
+      const d = Math.hypot(l.x - x, l.y - y);
+      if (d >= l.radius) continue;
+      const k = l.intensity * (1 - d / l.radius);
+      if (k > bk) {
+        bk = k;
+        best = l;
+      }
+    }
+    return best ? { x: best.x, y: best.y, k: Math.min(1, bk) } : null;
+  }
+  private dynLightSet: Set<Phaser.GameObjects.Light> | null = null;
   private cityLights: { gun: Phaser.GameObjects.Light; missiles: Phaser.GameObjects.Light[]; booms: { l: Phaser.GameObjects.Light; t: number; life: number; i: number }[]; glows: Phaser.GameObjects.Light[]; chests: Phaser.GameObjects.Light[] } | null = null;
   private gunFlashT = 0;
   private laser: { phase: 'idle' | 'warn' | 'fire'; t: number; lines: number[][]; hit: boolean } = { phase: 'idle', t: 5, lines: [], hit: false };
@@ -1365,7 +1391,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
     return this.cameras.main.worldView;
   }
 
-  /** 해커가 살아 있으면 블랙 실드 요원 전원(해커 포함)이 CC 완전 면역 (기절·둔화·끌어당김·넉백·조종) */
+  /**
+   * 해킹(조종) 저항 %: 블랙 실드 해커가 살아 있으면 요원 전원(해커 포함) 80% (11/30 사용자 결정: 예전엔 해킹 불가),
+   * 그 밖에는 적 데이터의 hackResist(상위 유닛 20~40%). 새로 해킹할 때 한 번 굴린다
+   */
+  private hackResist(e: Enemy): number {
+    const own = (enemiesData[e.id as EnemyId] as { hackResist?: number }).hackResist ?? 0;
+    return Math.max(own, this.hackerShield(e) ? HACKER_HACK_RESIST : 0);
+  }
+
+  /** 해커가 살아 있으면 블랙 실드 요원 전원(해커 포함)이 CC 완전 면역 (기절·둔화·끌어당김·넉백). 조종(해킹)만은 80% 저항 (hackResist) */
   private hackerShield(e: Enemy): boolean {
     if (!e.id.startsWith('trooper_')) return false;
     const on = this.enemyPool.items.some((o) => o.active && o.id === 'trooper_hacker');
@@ -1387,8 +1422,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 실 인형: 적을 잠깐 조종해 다른 적과 싸우게 한다 (보스 제외) */
   charm(e: Enemy, seconds: number): void {
     if (!e.active || e.isBoss) return;
-    if (this.hackerShield(e)) return;
     const fresh = e.charmT <= 0;
+    if (fresh && Math.random() * 100 < this.hackResist(e)) return;
     e.charmT = Math.max(e.charmT, seconds * (1 + this.kit.v('syn.hack2') / 100));
     e.sprite.setTint(e.psycho ? PSYCHO_TINT : CHARM_TINT);
     if (fresh) {
@@ -3130,7 +3165,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (!victory) {
       Sound.play('gameover');
       Sound.music(null, 1000);
-      this.player.sprite.setVisible(false);
+      this.player.hide();
       this.player.glow.setVisible(false);
       this.burst(this.player.x, this.player.y, COLORS.cyan, 30);
       this.shake(300, 0.015);
@@ -3225,6 +3260,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const hackMul = p.hackT > 0 ? gameData.squadAi.hacker.slow : 1;
     const guard = this.specialOn && this.specialId === 'guardian' && this.os.has('guardian.stand') && p.shield > 0 ? 1 + this.os.v('move') / 100 : 1;
     p.runFast = this.overdrive;
+    if ((this.shadeLightT -= dt) <= 0) {
+      this.shadeLightT = 0.1;
+      p.shadowLight = this.strongestFixedLight(p.x, p.y + 16);
+    }
     p.update(dt, this.controls.moveX, this.controls.moveY, this.stats.moveMul * hackMul * guard);
     this.dashPath = null;
     if (this.wasDashing && !p.dashing) {
@@ -3825,8 +3864,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.dmgSrc = b.src;
       for (const e of this.grid.query(b.x, b.y, b.radius + MAX_ENEMY_RADIUS, this.near)) {
         if (!e.active || b.hits.includes(e) || e.dodgeT > 0) continue;
-        // 목표만 맞는 탄(대형 탄두): 목표가 살아 있으면 다른 적은 지나침
-        if (b.onlyTarget && b.target?.active && e !== b.target) continue;
+        // 목표만 맞는 탄(대형 탄두): 다른 적은 지나침. 목표가 사라지면 아무도 맞히지 않고 수명 끝에 터짐(onExpire)
+        if (b.onlyTarget && e !== b.target) continue;
         const rr = e.radius + b.radius;
         if ((e.x - b.x) ** 2 + (e.y - b.y) ** 2 < rr * rr) {
           // 관통: 꿰뚫을 때마다 피해 ×0.8 누적 (첫 적 100%). 슬러그 탄·검기는 제외
@@ -4861,6 +4900,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.city.setEnabled(true, this.player.x, this.player.y, zone);
       if (!this.cityLights) {
         const pool = (n: number, r: number, color: string) => Array.from({ length: n }, () => this.lights.addLight(0, 0, r, hex(color), 0).setVisible(false));
+        this.dynLightSet = null;
         this.cityLights = {
           gun: this.lights.addLight(0, 0, C.gun.r, hex(C.gun.color), C.gun.base),
           missiles: pool(C.missile.max, C.missile.r, C.missile.color),
@@ -4876,6 +4916,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         const L = this.cityLights;
         for (const l of [L.gun, ...L.missiles, ...L.booms.map((b) => b.l), ...L.glows, ...L.chests]) this.lights.removeLight(l);
         this.cityLights = null;
+        this.dynLightSet = null;
       }
       this.lights.disable();
     }

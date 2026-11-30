@@ -91,6 +91,8 @@ export class Projectile {
   }
 
   update(dt: number): void {
+    // 목표가 한 번 죽으면 놓는다 (적 객체는 다시 쓰이므로, 그대로 두면 새로 나온 다른 적을 쫓게 된다)
+    if (this.target && !this.target.active) this.target = null;
     // 유도탄: 목표가 살아 있고 아직 맞히지 않았으면 목표 방향으로 회전
     if (this.target && this.target.active && !this.hits.includes(this.target) && this.turnRate > 0) {
       const cur = Math.atan2(this.vy, this.vx);
