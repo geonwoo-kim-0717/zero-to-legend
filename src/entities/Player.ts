@@ -6,8 +6,6 @@ type ZeroAnim = { frames: string[]; origin: [number, number]; frameRate: number 
 const ZA = zeroAnim.anims as unknown as Record<string, ZeroAnim>;
 /** 8방향: 화면 각도 45도 단위 (0 = 동쪽, 시계 방향). 서쪽 셋은 동쪽 그림을 좌우 반전 */
 const DIR8: [string, boolean][] = [['e', false], ['se', false], ['s', false], ['se', true], ['e', true], ['ne', true], ['n', false], ['ne', false]];
-/** 서 있을 때 보여 줄 달리기 프레임 (방향마다 다리가 가장 모인 장) */
-const STAND: Record<string, number> = { e: 5, se: 10, s: 4, ne: 9, n: 6 };
 /** 평소 걸을 때 달리기 그림 재생 속도 비율 (뉴럴 오버클럭 중에는 1) */
 const WALK_RATE = 0.7;
 
@@ -61,7 +59,7 @@ export class Player {
     if (this.zero) this.sprite.setScale(zeroAnim.scale);
   }
 
-  /** 그림 위치를 몸 위치에 맞춘다. 제로 리모델은 발 기준 원점이라 예전 32px 그림의 발 높이(중심에서 16px 아래)에 둔다 */
+  /** 그림 위치를 몸 위치에 맞춘다. 제로 리모델(서 있을 때 48px)은 발 기준 원점이라 예전 32px 그림의 발 높이(중심에서 16px 아래)에 둔다 */
   syncSprite(): void {
     this.sprite.setPosition(this.x, this.y + (this.zero ? 16 : 0));
   }
@@ -79,10 +77,11 @@ export class Player {
       f = Math.min(a.frames.length - 1, Math.floor((1 - this.dashTime / PLAYER.dashTime) * a.frames.length));
       d = dd;
     } else {
-      a = ZA[`run_${d}`];
+      // 서 있을 때는 영상 시작 자세(idle), 움직이면 달리기(걷기와 같이 씀)
+      a = ZA[moving ? `run_${d}` : `idle_${d}`];
       // 방향을 바꿔도 프레임 번호를 이어 가서 걸음이 튀지 않게 한다
       if (moving) this.runPhase += dt * a.frameRate * (this.runFast ? 1 : WALK_RATE) * Math.min(1.5, speedMul);
-      f = moving ? Math.floor(this.runPhase) % a.frames.length : STAND[d];
+      f = moving ? Math.floor(this.runPhase) % a.frames.length : 0;
     }
     const key = a.frames[f];
     if (this.sprite.texture.key !== key) this.sprite.setTexture(key);
