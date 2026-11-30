@@ -43,6 +43,7 @@ import { CRATE_COLOR, crateKey } from '../ui/CrateArt';
 import { chipShort } from '../ui/synergyText';
 import { drawStall, drawMarker } from '../ui/StationMarks';
 import { buildEquipPanel } from '../ui/EquipPanel';
+import { runnerPortrait } from '../systems/runnerArt';
 import { Hud } from '../ui/Hud';
 import { Sound, type SfxKey, type MusicKey } from '../systems/Sound';
 import { addMuteToggle, addFxToggle, addDmgToggle, addIntroToggle, addFullscreenToggle } from '../ui/MuteToggle';
@@ -5314,7 +5315,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const name = isRunner ? this.runner.name : zonesData.client.name;
     const tex = isRunner ? this.runner.texture : zonesData.client.texture;
     d.box.add(this.add.rectangle(36, VIEW_H - 102, 72, 72, 0x140c2a).setOrigin(0).setStrokeStyle(1, isRunner ? COLORS.cyan : COLORS.magenta));
-    d.box.add(this.add.image(72, VIEW_H - 66, tex).setScale(2));
+    const bust = isRunner ? runnerPortrait(this, tex) : null;
+    d.box.add(bust?.bust ? this.add.image(72, VIEW_H - 31, bust.key).setOrigin(0.5, 1).setScale(2) : this.add.image(72, VIEW_H - 66, tex).setScale(2));
     d.box.add(this.add.text(118, VIEW_H - 104, name, { ...TEXT, fontSize: '13px', color: isRunner ? '#00f0ff' : '#ff2bd6' }));
     d.box.add(this.add.text(VIEW_W - 36, VIEW_H - 30, `${d.i + 1}/${d.lines.length}  ▶ ${isTouch() ? tr('dialog.next.touch') : 'ENTER'}`, { ...TEXT, fontSize: '10px', color: '#8a7aa8' }).setOrigin(1, 0));
     d.full = line.text.replace('{runner}', this.runner.name);

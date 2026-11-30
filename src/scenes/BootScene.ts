@@ -53,6 +53,8 @@ async function loadCity(scene: Phaser.Scene): Promise<void> {
 const ENEMY_IDS = Object.keys(enemies);
 const ENEMY_SKINS = ['guard_baton', 'guard_rifle', 'guard_shotgun', 'guard_charger', 'spider_bot'];
 const RIM: [number, number, number] = [0x8a, 0x7a, 0xa8];
+/** 적 테두리 빛: 11/30 사용자 결정으로 끔 (새 적 그림에서 흰 선처럼 보임). 다시 켜려면 true */
+const ENEMY_RIM = false;
 function isEnemyKey(key: string): boolean {
   const base = key.replace(/_(w1|w2|aim|charge|drop|land|walk_\d+|swing_\d+|atk_\d+|leap_\d+|charge_\d+|slam_\d+|hook_\d+|gatling_\d+|call_\d+|stomp_\d+|phase_\d+)$/, '');
   return ENEMY_IDS.includes(base) || ENEMY_SKINS.includes(base);
@@ -127,7 +129,7 @@ function loadTexture(scene: Phaser.Scene, key: string, url: string): Promise<voi
     const img = new Image();
     img.onload = () => {
       // 블랙 실드(trooper_)와 보스(boss·midboss)는 밝은 테두리 빛 없이 원래 검정 외곽선 (사용자 결정: 실루엣이 흐려짐)
-      if (isEnemyKey(key) && !/^(trooper_|boss|midboss)/.test(key)) scene.textures.addCanvas(key, rimLight(img));
+      if (ENEMY_RIM && isEnemyKey(key) && !/^(trooper_|boss|midboss)/.test(key)) scene.textures.addCanvas(key, rimLight(img));
       else scene.textures.addImage(key, img);
       resolve();
     };
