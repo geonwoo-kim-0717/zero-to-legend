@@ -86,13 +86,13 @@ export class Turret extends WeaponBase {
       gfx.lineStyle(1, COLORS.yellow, rs(0.15)).strokeCircle(t.x, t.y, range);
       const inside = (t.x - p.x) ** 2 + (t.y - p.y) ** 2 < REPAIR_R * REPAIR_R;
       if (inside) nearPost = true;
-      // 수리 포탑: 회복 장판 그림 (3초마다 초록 고리가 퍼지고 + 표시가 오름) + 빛. 플레이어가 안에 있으면 더 진하게
+      // 수리 포탑: 회복 장판 그림 (가는 초록 고리가 늘 깔리고 작은 + 표시가 옅게 오름) + 빛. 플레이어가 안에 있으면 더 진하게
       t.age += dt;
       if (this.has('repairPost')) {
-        if (!t.heal) t.heal = this.ctx.phaser.add.image(t.x, t.y, 'fx_repair_pulse', '0').setOrigin(0.49, 0.65).setDepth(4.6);
+        if (!t.heal) t.heal = this.ctx.phaser.add.image(t.x, t.y, 'fx_repair_field', '0').setOrigin(0.5, 0.537).setDepth(4.6);
         const f = Math.floor((t.age * 15) % 45);
-        t.heal.setPosition(t.x, t.y + 2).setFrame(String(f)).setAlpha(inside ? 1 : 0.7);
-        this.ctx.glow(t.x, t.y, REPAIR_R * 2.4, 0x6dff8a, (inside ? 0.9 : 0.5) * (0.75 + 0.25 * Math.sin(t.age * 4)));
+        t.heal.setPosition(t.x, t.y + 2).setFrame(String(f)).setAlpha(inside ? 0.9 : 0.6);
+        this.ctx.glow(t.x, t.y, REPAIR_R * 2.4, 0x6dff8a, (inside ? 0.6 : 0.35) * (0.75 + 0.25 * Math.sin(t.age * 4)));
       }
       // 방벽 포탑 조합: 포탑 몸에 닿은 적 탄을 막음
       if (this.ctx.mod('combo.turretWall')) this.ctx.blockEnemyBullets(t.x, t.y, WALL_R);
