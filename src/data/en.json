@@ -995,6 +995,11 @@
         "trait": "Credits +15%"
       },
       "1": {
+        "name": "Zero",
+        "concept": "Balanced street merc",
+        "trait": "Credits +15%"
+      },
+      "2": {
         "name": "Viper",
         "concept": "Melee body-mod brawler",
         "trait": "HP +30%\nMelee damage +20%",
@@ -1002,7 +1007,7 @@
           "desc": "2,000 melee kills (total)"
         }
       },
-      "2": {
+      "3": {
         "name": "Ghost",
         "concept": "Stealth netrunner",
         "trait": "Invisible for 1s\nafter dashing",
@@ -1010,7 +1015,7 @@
           "desc": "Defeat Basili, the Zone 1 boss"
         }
       },
-      "3": {
+      "4": {
         "name": "Nova",
         "concept": "Demolitions expert",
         "trait": "Area +20%\nExplosive damage +20%",
