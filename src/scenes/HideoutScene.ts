@@ -39,6 +39,10 @@ const progress = (stat: string, cur: number, goal: number) =>
 /** 아지트(로비): 런 사이에 크레딧으로 영구 강화·러너 선택·의뢰 보상 받기 */
 /** 첫 판 뒤 이만큼 이상 벌어 왔으면 '넉넉한' 대사 (모노와이어 600 + 시뮬레이션 칩 600 + 광전사 칩 1,000) */
 const TUT_RICH = 2200;
+/** 도크9에서 고를 수 있는 러너 (사용자 결정: 제로·여자 제로 두 명만) */
+const PICKABLE: RunnerId[] = ['zero', 'zero_f'];
+/** 지금 고른 러너 (예전 저장에 다른 러너가 있으면 제로) */
+const curRunner = (): RunnerId => (PICKABLE.includes(Save.data.runner as RunnerId) ? (Save.data.runner as RunnerId) : 'zero');
 
 export class HideoutScene extends Phaser.Scene {
   private tab: Tab = 'bar';
@@ -519,7 +523,7 @@ export class HideoutScene extends Phaser.Scene {
 
   private drawSummary(): void {
     this.summary.removeAll(true);
-    const r = Save.runner('zero');
+    const r = Save.runner(curRunner());
     const os = new OsState(Save.data.os, Save.osLevel(Save.data.os));
     const x = 250;
     const art = runnerArtKey(this, r.texture);
@@ -614,7 +618,7 @@ export class HideoutScene extends Phaser.Scene {
       this.drawHeat();
       topRight = PX + PW - 130;
     }
-    const r = Save.runner('zero');
+    const r = Save.runner(curRunner());
     drawDock(
       this,
       this.panel,
@@ -624,7 +628,7 @@ export class HideoutScene extends Phaser.Scene {
         list: this.osViews(OS_IDS),
         topRight,
       },
-      { equip: (id) => this.equipOs(id) },
+      { equip: (id) => this.equipOs(id), runner: { prev: () => this.cycleRunner(-1), next: () => this.cycleRunner(1) } },
     );
   }
 
@@ -691,10 +695,12 @@ export class HideoutScene extends Phaser.Scene {
     this.refresh();
   }
 
+  /** 도크9 < > 버튼: 고를 수 있는 러너(PICKABLE)만 돈다 */
   private cycleRunner(dir: number): void {
-    const open = meta.runners.filter((r) => Save.isUnlocked(r));
-    const i = open.findIndex((r) => r.id === Save.data.runner);
-    this.pickRunner(open[(i + dir + open.length) % open.length].id as RunnerId);
+    const open = PICKABLE.filter((id) => Save.isUnlocked(Save.runner(id)));
+    if (open.length < 2) return;
+    const i = Math.max(0, open.indexOf(curRunner()));
+    this.pickRunner(open[(i + dir + open.length) % open.length]);
   }
 
   // ───────────────────────────── 의뢰 보드 ─────────────────────────────
@@ -851,8 +857,8 @@ export class HideoutScene extends Phaser.Scene {
 
   /** 출격. startZone: 임시 'N챕터부터' 버튼 (0 = 처음부터). 장면 데이터는 다음 시작에도 남으므로 늘 넘긴다 */
   private deploy(startZone = 0): void {
-    // 개편판: 러너는 제로 한 명
-    Save.data.runner = 'zero';
+    // 개편판: 도크9에서 고른 러너로 출격 (고를 수 없는 러너가 저장돼 있으면 제로)
+    Save.data.runner = curRunner();
     Sound.play('start');
     this.scene.start('Game', { startZone });
   }
