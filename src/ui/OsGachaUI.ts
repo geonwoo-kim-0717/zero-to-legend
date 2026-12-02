@@ -182,7 +182,7 @@ export function drawDock(
   panel: Phaser.GameObjects.Container,
   box: PanelBox,
   d: { runner: { name: string; texture: string; weapons: { id: string; name: string }[] }; list: OsView[]; topRight: number },
-  act: { equip: (id: string) => void },
+  act: { equip: (id: string) => void; runner?: { prev: () => void; next: () => void } },
 ): void {
   const add = <G extends Phaser.GameObjects.GameObject>(o: G): G => {
     panel.add(o);
@@ -204,6 +204,21 @@ export function drawDock(
   // 제로 리모델(80px대)은 1배로, 발을 이름 위에 맞춘다
   add(art.remodel ? s.add.image(rx + rw / 2, ry + 90, art.key).setOrigin(0.5, 1) : s.add.image(rx + rw / 2, ry + 52, d.runner.texture).setScale(2));
   add(s.add.text(rx + rw / 2, ry + 94, d.runner.name, T(14, '#ffffff', { strokeThickness: 2 })).setOrigin(0.5, 0));
+  // 러너 바꾸기 < > (그림 양옆, 카드와 같은 분홍 테두리)
+  if (act.runner) {
+    const arrow = (cx: number, dir: -1 | 1, go: () => void) => {
+      const bw = 16;
+      const bh = 26;
+      const by = ry + 44;
+      g.fillStyle(0x150d2a, 0.9).fillRect(cx - bw / 2, by, bw, bh);
+      g.lineStyle(1, 0xff2bd6, 0.9).strokeRect(cx - bw / 2 + 0.5, by + 0.5, bw - 1, bh - 1);
+      g.fillStyle(0xffffff, 1).fillTriangle(cx - 3 * dir, by + 8, cx - 3 * dir, by + bh - 8, cx + 3 * dir, by + bh / 2);
+      const hit = add(s.add.rectangle(cx - bw / 2 - 4, by - 4, bw + 8, bh + 8, 0xffffff, 0).setOrigin(0));
+      tap(hit, go);
+    };
+    arrow(rx + 14, -1, act.runner.prev);
+    arrow(rx + rw - 14, 1, act.runner.next);
+  }
   // 고른 시작 무기 (주무기·보조무기) — 바꾸기는 무기고 탭
   d.runner.weapons.forEach((w, i) => {
     const wy = ry + 116 + i * 22;
