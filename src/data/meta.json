@@ -21,6 +21,19 @@
       "unlock": null
     },
     {
+      "id": "zero_f",
+      "name": "제로",
+      "concept": "균형형 거리의 용병",
+      "texture": "runner_girl",
+      "startWeapon": "smartPistol",
+      "special": "neural",
+      "trait": "크레딧 획득 +15%",
+      "mods": {
+        "creditMul": 1.15
+      },
+      "unlock": null
+    },
+    {
       "id": "viper",
       "name": "바이퍼",
       "concept": "근접 강화형 신체 개조인",
@@ -296,7 +309,10 @@
   "armory": {
     "note": "도크9 무기고: 크레딧으로 무기를 사면 영구히 시작 무기로 고를 수 있음. free는 처음부터 가진 무기",
     "price": 1000,
-    "free": ["smartPistol", "plasmaGrenade"]
+    "free": [
+      "smartPistol",
+      "plasmaGrenade"
+    ]
   },
   "market": {
     "starter": [

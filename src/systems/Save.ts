@@ -3,7 +3,7 @@ import osData from '../data/os.json';
 import weaponsData from '../data/weapons.json';
 import { clearDevOsPick } from './Os';
 
-export type RunnerId = 'zero' | 'viper' | 'ghost' | 'nova';
+export type RunnerId = 'zero' | 'zero_f' | 'viper' | 'ghost' | 'nova';
 export type SpecialId = keyof typeof meta.specials;
 export type ClinicId = (typeof meta.clinic)[number]['id'];
 export type Runner = (typeof meta.runners)[number];
