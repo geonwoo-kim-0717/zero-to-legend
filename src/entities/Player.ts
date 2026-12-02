@@ -1,11 +1,18 @@
 import Phaser from 'phaser';
 import { PLAYER } from '../config';
 import zeroAnim from '../data/zero_anim.json';
+import girlAnim from '../data/girl_anim.json';
 
 type ZeroAnim = { frames: string[]; origin: [number, number]; frameRate: number };
-const ZA = zeroAnim.anims as unknown as Record<string, ZeroAnim>;
-/** 8방향: 화면 각도 45도 단위 (0 = 동쪽, 시계 방향). 서쪽 셋은 동쪽 그림을 좌우 반전 */
-const DIR8: [string, boolean][] = [['e', false], ['se', false], ['s', false], ['se', true], ['e', true], ['ne', true], ['n', false], ['ne', false]];
+/** 8방향 동작 그림 묶음 (src/data/<캐릭터>_anim.json): 방향표 dirs(그림이 없는 방향은 다른 방향을 좌우 반전), 걷기 문턱 walkBelow */
+type AnimSet = { scale: number; dirs: Record<string, string | { from: string; flipX: boolean }>; walkBelow?: number; anims: Record<string, ZeroAnim> };
+/** 러너 텍스처 → 8방향 그림 묶음. 첫 프레임 텍스처가 불러와져 있을 때만 쓴다 */
+const ANIM_SETS: Record<string, AnimSet> = {
+  player: zeroAnim as unknown as AnimSet,
+  runner_girl: girlAnim as unknown as AnimSet,
+};
+/** 8방향 이름: 화면 각도 45도 단위 (0 = 동쪽, 시계 방향) */
+const DIR8_NAMES = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
 /** 평소 걸을 때 달리기 그림 재생 속도 비율 (뉴럴 오버클럭 중에는 1) */
 const WALK_RATE = 0.7;
 /** 광원이 없을 때 그림자 방향: 오른쪽 아래 (아래에서 약 63도, 발밑 체력바를 피함) */
@@ -44,8 +51,10 @@ export class Player {
   private atkT = 0;
   private atkX = 0;
   readonly glow: Phaser.GameObjects.Image;
-  /** 제로 리모델 그림(달리기·대시 8방향)이 있으면 그것으로 그린다 */
-  private readonly zero: boolean;
+  /** 8방향 동작 그림 묶음(제로 리모델 등)이 있으면 그것으로 그린다 */
+  private readonly anim: AnimSet | null;
+  /** 지금 조작 세기 (조이스틱 0~1, 키보드는 1). 걷기·달리기 고르기에 쓴다 */
+  private moveMag = 0;
   private dir8 = 2;
   private runPhase = 0;
   /** 뉴럴 오버클럭 중: 달리기 그림을 제 속도로 재생 (GameScene이 매 프레임 넣음) */
@@ -66,23 +75,25 @@ export class Player {
     this.baseTex = texture;
     this.walkTex = scene.textures.exists(`${texture}_w1`) ? [`${texture}_w1`, `${texture}_w2`] : null;
     this.atkTex = scene.textures.exists(`${texture}_atk`) ? `${texture}_atk` : null;
-    this.zero = texture === 'player' && scene.textures.exists('zero_run_e_00') && scene.textures.exists('zero_dash_e_00');
-    if (this.zero) {
-      // 첫 프레임부터 새 제로 그림 (예전 32px 그림이 한 번 비치지 않게)
-      this.sprite.setTexture('zero_idle_s_00').setOrigin(ZA.idle_s.origin[0], ZA.idle_s.origin[1]).setScale(zeroAnim.scale);
-      this.shade = scene.add.image(0, 0, 'zero_idle_s_00').setDepth(1.5).setTintFill(0x000000).setFlipY(true);
+    const set = ANIM_SETS[texture];
+    const idle = set?.anims.idle_s;
+    this.anim = set && idle && scene.textures.exists(idle.frames[0]) ? set : null;
+    if (this.anim && idle) {
+      // 첫 프레임부터 새 그림 (예전 32px 그림이 한 번 비치지 않게)
+      this.sprite.setTexture(idle.frames[0]).setOrigin(idle.origin[0], idle.origin[1]).setScale(this.anim.scale);
+      this.shade = scene.add.image(0, 0, idle.frames[0]).setDepth(1.5).setTintFill(0x000000).setFlipY(true);
     }
   }
 
   /** 그림 위치를 몸 위치에 맞춘다. 제로 리모델(서 있을 때 40px)은 발 기준 원점이라 예전 32px 그림의 발 높이(중심에서 16px 아래)에 둔다 */
   syncSprite(): void {
-    this.sprite.setPosition(this.x, this.y + (this.zero ? 16 : 0));
+    this.sprite.setPosition(this.x, this.y + (this.anim ? 16 : 0));
     this.shade?.setPosition(this.sprite.x, this.sprite.y);
   }
 
   /** 엔진 조명(Light2D) 켜기·끄기: 조명이 켜진 도시 구역에서만 제로 그림이 노멀맵으로 빛을 받는다 */
   setLit(on: boolean): void {
-    if (!this.zero) return;
+    if (!this.anim) return;
     if (on) this.sprite.setPipeline('Light2D');
     else this.sprite.resetPipeline();
   }
@@ -125,26 +136,44 @@ export class Player {
       .setVisible(sp.visible);
   }
 
-  /** 제로 리모델: 움직이는 방향 8방향으로 달리기(걷기와 같이 씀)·대시 프레임을 고른다 */
-  private drawZero(dt: number, moving: boolean, speedMul: number): void {
+  /** 방향 이름 → [그림 방향, 좌우 반전] (그림 묶음의 dirs 표) */
+  private dirOf(name: string): [string, boolean] {
+    const e = this.anim!.dirs[name] ?? name;
+    return typeof e === 'string' ? [e, false] : [e.from, e.flipX];
+  }
+
+  /**
+   * 8방향 그림 묶음: 움직이는 방향으로 서 있기·걷기·달리기·대시 프레임을 고른다.
+   * 걷기 그림(walk_<방향>)이 있으면 조작이 약할 때(조이스틱 walkBelow 이하) 걷기, 그보다 세거나 뉴럴 오버클럭·대시면 달리기.
+   * 걷기 그림이 없으면(제로) 달리기 그림을 걸을 때 느리게(WALK_RATE) 재생한다. 대시 그림이 없으면 달리기를 빠르게
+   */
+  private drawAnim(dt: number, moving: boolean, speedMul: number): void {
+    const A = this.anim!.anims;
     if (moving || this.dashing) this.dir8 = (Math.round(Math.atan2(this.dirY, this.dirX) / (Math.PI / 4)) + 8) % 8;
-    let [d, flip] = DIR8[this.dir8];
+    let [d, flip] = this.dirOf(DIR8_NAMES[this.dir8]);
     let a: ZeroAnim;
     let f: number;
-    if (this.dashing) {
+    if (this.dashing && A.dash_e) {
       // 대시: 대시 시간 안에 한 번 재생. 대각선은 옆 대시를 씀
       const dd = d === 'n' || d === 's' ? d : 'e';
-      a = ZA[`dash_${dd}`];
+      a = A[`dash_${dd}`];
       f = Math.min(a.frames.length - 1, Math.floor((1 - this.dashTime / PLAYER.dashTime) * a.frames.length));
       d = dd;
+    } else if (this.dashing) {
+      a = A[`run_${d}`];
+      this.runPhase += dt * a.frameRate * 2;
+      f = Math.floor(this.runPhase) % a.frames.length;
     } else {
-      // 서 있을 때는 영상 시작 자세(idle), 움직이면 달리기(걷기와 같이 씀)
-      a = ZA[moving ? `run_${d}` : `idle_${d}`];
+      // 서 있을 때는 영상 시작 자세(idle)
+      const walk = A[`walk_${d}`];
+      const slow = !this.runFast && this.moveMag <= (this.anim!.walkBelow ?? 0.5);
+      a = !moving ? A[`idle_${d}`] : walk && slow ? walk : A[`run_${d}`];
+      const rate = walk ? 1 : this.runFast ? 1 : WALK_RATE;
       // 방향을 바꿔도 프레임 번호를 이어 가서 걸음이 튀지 않게 한다
-      if (moving) this.runPhase += dt * a.frameRate * (this.runFast ? 1 : WALK_RATE) * Math.min(1.5, speedMul);
+      if (moving) this.runPhase += dt * a.frameRate * rate * Math.min(1.5, walk ? 1 : speedMul);
       f = moving ? Math.floor(this.runPhase) % a.frames.length : 0;
     }
-    // 서쪽: 미리 좌우를 뒤집어 둔 텍스처(<이름>_m, 노멀맵도 뒤집힘)를 쓴다. flipX는 엔진 조명이 노멀맵에 반영하지 않는다
+    // 서쪽: 미리 좌우를 뒤집어 둔 텍스처(<이름>_m, 노멀맵도 뒤집힘)가 있으면 쓴다. flipX는 엔진 조명이 노멀맵에 반영하지 않는다
     const base = a.frames[f];
     const key = flip && this.sprite.scene.textures.exists(`${base}_m`) ? `${base}_m` : base;
     if (this.sprite.texture.key !== key) this.sprite.setTexture(key);
@@ -206,8 +235,9 @@ export class Player {
     else if (Math.abs(mx) > 0.01) this.sprite.setFlipX(mx < 0);
     // 걷기 애니메이션 (초당 약 8프레임)
     this.atkT = Math.max(0, this.atkT - dt);
-    if (this.zero) {
-      this.drawZero(dt, len > 0.1, moveMul * Math.min(1, len));
+    if (this.anim) {
+      this.moveMag = Math.min(1, len);
+      this.drawAnim(dt, len > 0.1, moveMul * Math.min(1, len));
       this.drawShade(dt);
     }
     else if (this.walkTex) {

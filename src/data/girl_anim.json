@@ -1,0 +1,430 @@
+{
+ "_note": "Female main character (silver ponytail, black techwear, neon green). 80px-tall art, display at setScale(0.5) = 40 world px like Zero. Flow 8-direction sheet videos -> sprite-gen (video-frames, video-loop, video-cycle-align) -> PixelOE. The sheet drew both upper diagonals facing up-left and both lower diagonals facing down-left, so ne/se are nw/sw mirrored.",
+ "scale": 0.5,
+ "dirs": {
+  "n": "n",
+  "ne": {
+   "from": "nw",
+   "flipX": true
+  },
+  "e": "e",
+  "se": {
+   "from": "sw",
+   "flipX": true
+  },
+  "s": "s",
+  "sw": "sw",
+  "w": "w",
+  "nw": "nw"
+ },
+ "walkBelow": 0.5,
+ "anims": {
+  "idle_n": {
+   "frames": [
+    "girl_idle_n_00"
+   ],
+   "size": [
+    39,
+    78
+   ],
+   "origin": [
+    0.482,
+    0.987
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  },
+  "walk_n": {
+   "frames": [
+    "girl_walk_n_00",
+    "girl_walk_n_01",
+    "girl_walk_n_02",
+    "girl_walk_n_03",
+    "girl_walk_n_04",
+    "girl_walk_n_05",
+    "girl_walk_n_06",
+    "girl_walk_n_07",
+    "girl_walk_n_08",
+    "girl_walk_n_09",
+    "girl_walk_n_10",
+    "girl_walk_n_11"
+   ],
+   "size": [
+    40,
+    80
+   ],
+   "origin": [
+    0.5,
+    1.0
+   ],
+   "frameRate": 8.73,
+   "repeat": -1
+  },
+  "run_n": {
+   "frames": [
+    "girl_run_n_00",
+    "girl_run_n_01",
+    "girl_run_n_02",
+    "girl_run_n_03",
+    "girl_run_n_04",
+    "girl_run_n_05",
+    "girl_run_n_06",
+    "girl_run_n_07",
+    "girl_run_n_08",
+    "girl_run_n_09",
+    "girl_run_n_10",
+    "girl_run_n_11"
+   ],
+   "size": [
+    37,
+    81
+   ],
+   "origin": [
+    0.476,
+    1.0
+   ],
+   "frameRate": 14.41,
+   "repeat": -1
+  },
+  "idle_nw": {
+   "frames": [
+    "girl_idle_nw_00"
+   ],
+   "size": [
+    36,
+    78
+   ],
+   "origin": [
+    0.529,
+    0.987
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  },
+  "walk_nw": {
+   "frames": [
+    "girl_walk_nw_00",
+    "girl_walk_nw_01",
+    "girl_walk_nw_02",
+    "girl_walk_nw_03",
+    "girl_walk_nw_04",
+    "girl_walk_nw_05",
+    "girl_walk_nw_06",
+    "girl_walk_nw_07",
+    "girl_walk_nw_08",
+    "girl_walk_nw_09",
+    "girl_walk_nw_10",
+    "girl_walk_nw_11"
+   ],
+   "size": [
+    43,
+    82
+   ],
+   "origin": [
+    0.527,
+    0.963
+   ],
+   "frameRate": 8.73,
+   "repeat": -1
+  },
+  "run_nw": {
+   "frames": [
+    "girl_run_nw_00",
+    "girl_run_nw_01",
+    "girl_run_nw_02",
+    "girl_run_nw_03",
+    "girl_run_nw_04",
+    "girl_run_nw_05",
+    "girl_run_nw_06",
+    "girl_run_nw_07",
+    "girl_run_nw_08",
+    "girl_run_nw_09",
+    "girl_run_nw_10",
+    "girl_run_nw_11"
+   ],
+   "size": [
+    52,
+    81
+   ],
+   "origin": [
+    0.492,
+    0.988
+   ],
+   "frameRate": 14.41,
+   "repeat": -1
+  },
+  "idle_w": {
+   "frames": [
+    "girl_idle_w_00"
+   ],
+   "size": [
+    30,
+    80
+   ],
+   "origin": [
+    0.442,
+    0.988
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  },
+  "walk_w": {
+   "frames": [
+    "girl_walk_w_00",
+    "girl_walk_w_01",
+    "girl_walk_w_02",
+    "girl_walk_w_03",
+    "girl_walk_w_04",
+    "girl_walk_w_05",
+    "girl_walk_w_06",
+    "girl_walk_w_07",
+    "girl_walk_w_08",
+    "girl_walk_w_09",
+    "girl_walk_w_10",
+    "girl_walk_w_11"
+   ],
+   "size": [
+    44,
+    81
+   ],
+   "origin": [
+    0.528,
+    0.988
+   ],
+   "frameRate": 8.73,
+   "repeat": -1
+  },
+  "run_w": {
+   "frames": [
+    "girl_run_w_00",
+    "girl_run_w_01",
+    "girl_run_w_02",
+    "girl_run_w_03",
+    "girl_run_w_04",
+    "girl_run_w_05",
+    "girl_run_w_06",
+    "girl_run_w_07",
+    "girl_run_w_08",
+    "girl_run_w_09",
+    "girl_run_w_10",
+    "girl_run_w_11"
+   ],
+   "size": [
+    54,
+    81
+   ],
+   "origin": [
+    0.486,
+    1.0
+   ],
+   "frameRate": 14.41,
+   "repeat": -1
+  },
+  "idle_sw": {
+   "frames": [
+    "girl_idle_sw_00"
+   ],
+   "size": [
+    36,
+    80
+   ],
+   "origin": [
+    0.509,
+    1.0
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  },
+  "walk_sw": {
+   "frames": [
+    "girl_walk_sw_00",
+    "girl_walk_sw_01",
+    "girl_walk_sw_02",
+    "girl_walk_sw_03",
+    "girl_walk_sw_04",
+    "girl_walk_sw_05",
+    "girl_walk_sw_06",
+    "girl_walk_sw_07",
+    "girl_walk_sw_08",
+    "girl_walk_sw_09",
+    "girl_walk_sw_10",
+    "girl_walk_sw_11"
+   ],
+   "size": [
+    44,
+    80
+   ],
+   "origin": [
+    0.533,
+    1.0
+   ],
+   "frameRate": 8.73,
+   "repeat": -1
+  },
+  "run_sw": {
+   "frames": [
+    "girl_run_sw_00",
+    "girl_run_sw_01",
+    "girl_run_sw_02",
+    "girl_run_sw_03",
+    "girl_run_sw_04",
+    "girl_run_sw_05",
+    "girl_run_sw_06",
+    "girl_run_sw_07",
+    "girl_run_sw_08",
+    "girl_run_sw_09",
+    "girl_run_sw_10",
+    "girl_run_sw_11"
+   ],
+   "size": [
+    52,
+    81
+   ],
+   "origin": [
+    0.484,
+    1.0
+   ],
+   "frameRate": 14.41,
+   "repeat": -1
+  },
+  "idle_s": {
+   "frames": [
+    "girl_idle_s_00"
+   ],
+   "size": [
+    38,
+    80
+   ],
+   "origin": [
+    0.492,
+    1.0
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  },
+  "walk_s": {
+   "frames": [
+    "girl_walk_s_00",
+    "girl_walk_s_01",
+    "girl_walk_s_02",
+    "girl_walk_s_03",
+    "girl_walk_s_04",
+    "girl_walk_s_05",
+    "girl_walk_s_06",
+    "girl_walk_s_07",
+    "girl_walk_s_08",
+    "girl_walk_s_09",
+    "girl_walk_s_10",
+    "girl_walk_s_11"
+   ],
+   "size": [
+    38,
+    80
+   ],
+   "origin": [
+    0.479,
+    1.0
+   ],
+   "frameRate": 8.73,
+   "repeat": -1
+  },
+  "run_s": {
+   "frames": [
+    "girl_run_s_00",
+    "girl_run_s_01",
+    "girl_run_s_02",
+    "girl_run_s_03",
+    "girl_run_s_04",
+    "girl_run_s_05",
+    "girl_run_s_06",
+    "girl_run_s_07",
+    "girl_run_s_08",
+    "girl_run_s_09",
+    "girl_run_s_10",
+    "girl_run_s_11"
+   ],
+   "size": [
+    38,
+    81
+   ],
+   "origin": [
+    0.5,
+    1.0
+   ],
+   "frameRate": 14.41,
+   "repeat": -1
+  },
+  "idle_e": {
+   "frames": [
+    "girl_idle_e_00"
+   ],
+   "size": [
+    30,
+    80
+   ],
+   "origin": [
+    0.532,
+    0.988
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  },
+  "walk_e": {
+   "frames": [
+    "girl_walk_e_00",
+    "girl_walk_e_01",
+    "girl_walk_e_02",
+    "girl_walk_e_03",
+    "girl_walk_e_04",
+    "girl_walk_e_05",
+    "girl_walk_e_06",
+    "girl_walk_e_07",
+    "girl_walk_e_08",
+    "girl_walk_e_09",
+    "girl_walk_e_10",
+    "girl_walk_e_11"
+   ],
+   "size": [
+    46,
+    80
+   ],
+   "origin": [
+    0.436,
+    0.988
+   ],
+   "frameRate": 8.73,
+   "repeat": -1
+  },
+  "run_e": {
+   "frames": [
+    "girl_run_e_00",
+    "girl_run_e_01",
+    "girl_run_e_02",
+    "girl_run_e_03",
+    "girl_run_e_04",
+    "girl_run_e_05",
+    "girl_run_e_06",
+    "girl_run_e_07",
+    "girl_run_e_08",
+    "girl_run_e_09",
+    "girl_run_e_10",
+    "girl_run_e_11"
+   ],
+   "size": [
+    56,
+    80
+   ],
+   "origin": [
+    0.499,
+    1.0
+   ],
+   "frameRate": 14.41,
+   "repeat": -1
+  }
+ },
+ "use": {
+  "idle": "standing",
+  "walk": "moving with stick magnitude <= walkBelow (half speed or less)",
+  "run": "faster movement, Neural Overclock and dash (no separate dash art)"
+ }
+}
