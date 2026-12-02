@@ -5560,28 +5560,32 @@ export class GameScene extends Phaser.Scene implements GameContext {
       while (this.textures.exists(`${base}_walk_${String(n).padStart(2, '0')}`)) n++;
       this.walkFrames.set(base, n);
     }
+    // 공격 루프 그림(<id>_swing_NN, 발 기준 origin 0.5,1)이 있으면 공격 중에는 그것을 12fps로 반복 재생 (걷기 루프 유무와 무관)
+    let ns = this.swingFrames.get(base);
+    if (ns === undefined) {
+      ns = 0;
+      while (this.textures.exists(`${base}_swing_${String(ns).padStart(2, '0')}`)) ns++;
+      this.swingFrames.set(base, ns);
+    }
+    if (ns > 0) {
+      e.atkT = Math.max(0, e.atkT - dt);
+      const swinging = !hasAtk && (e.atkT > 0 || (e.state !== 'walk' && e.id !== 'sniper_turret') || (CONTACT_POSE.has(e.id) && d < 26));
+      if (swinging) {
+        if (e.sprite.originY !== 1) {
+          e.footOff = this.textures.get(e.tex).getSourceImage().height / 2;
+          e.sprite.setOrigin(0.5, 1);
+        }
+        e.swingPh = (e.swingPh + dt * WALK_FPS) % ns;
+        const sk = `${base}_swing_${String(Math.floor(e.swingPh)).padStart(2, '0')}`;
+        if (e.sprite.texture.key !== sk) e.sprite.setTexture(sk);
+        return;
+      }
+      e.swingPh = 0;
+    }
     if (n > 0) {
       if (e.sprite.originY !== 1) {
         e.footOff = this.textures.get(e.tex).getSourceImage().height / 2;
         e.sprite.setOrigin(0.5, 1);
-      }
-      // 공격 루프 그림(<id>_swing_NN, 걷기와 같은 캔버스·발 기준)이 있으면 공격 중에는 그것을 12fps로 반복 재생
-      let ns = this.swingFrames.get(base);
-      if (ns === undefined) {
-        ns = 0;
-        while (this.textures.exists(`${base}_swing_${String(ns).padStart(2, '0')}`)) ns++;
-        this.swingFrames.set(base, ns);
-      }
-      if (ns > 0) {
-        e.atkT = Math.max(0, e.atkT - dt);
-        const swinging = e.atkT > 0 || e.state !== 'walk' || (CONTACT_POSE.has(e.id) && d < 26);
-        if (swinging) {
-          e.swingPh = (e.swingPh + dt * WALK_FPS) % ns;
-          const sk = `${base}_swing_${String(Math.floor(e.swingPh)).padStart(2, '0')}`;
-          if (e.sprite.texture.key !== sk) e.sprite.setTexture(sk);
-          return;
-        }
-        e.swingPh = 0;
       }
       // 바라보는 쪽(플레이어 쪽)과 반대로 움직이면(뒷걸음·회피·도주) 걷기를 거꾸로 재생
       const back = Math.abs(vx) > 5 && vx < 0 !== e.sprite.flipX;
@@ -5592,7 +5596,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     if (e.sprite.originY === 1) e.sprite.setOrigin(0.5);
     if (!this.textures.exists(`${base}_w2`)) return;
-    e.atkT = Math.max(0, e.atkT - dt);
+    if (ns === 0) e.atkT = Math.max(0, e.atkT - dt);
     // 공격 동작 그림이 있는 요원은 한 장짜리 _aim 대신 걷기 프레임으로 (공격은 animateTrooper가 맡음)
     const attacking =
       !hasAtk &&
