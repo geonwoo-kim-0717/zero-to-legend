@@ -28,6 +28,20 @@ export interface FxOpts {
   originY?: number;
   alpha?: number;
   depth?: number;
+  /** 늦게 시작 (초). 그동안은 보이지 않음 */
+  delay?: number;
+  /** true면 엔진 조명 빛을 따로 켜지 않음 (playBoom이 한 번만 켬) */
+  noLight?: boolean;
+}
+
+/** 폭발 이펙트 한 방: 범위가 커져도 불길 한 덩이 크기는 그대로 두고 여러 덩이로 범위를 채운다 */
+export interface BoomOpts {
+  /** 반지름 1px당 그림 배율 (예전 scale = r × perR) */
+  perR: number;
+  /** 불길 한 덩이의 기준 반지름 (무기 기본 폭발 반지름) */
+  unit: number;
+  frameTime?: number;
+  alpha?: number;
 }
 
 export type DamageTag = 'melee' | 'explosive' | 'electric' | 'beam' | 'bullet';
@@ -87,6 +101,8 @@ export interface GameContext {
   readonly dashPath: { x1: number; y1: number; x2: number; y2: number } | null;
   /** 이펙트 그림(fx_<name>_1..N)을 한 번 재생 */
   playFx(name: string, x: number, y: number, o?: FxOpts): void;
+  /** 폭발 이펙트: r이 unit보다 크면 같은 크기 불길 여러 덩이로 r을 채움 (빛은 r 크기로 한 번) */
+  playBoom(name: string, x: number, y: number, r: number, o: BoomOpts): void;
   /** 지금 화면에 보이는 월드 영역 */
   view(): { x: number; y: number; width: number; height: number };
   /** 자동 공격 조준: 조준점(월드, 가까운 적), 주무기 방아쇠(사거리 안에 적), 보조무기 신호(쓸 때가 됨, 아직 안 씀)와 쓸 자리 */

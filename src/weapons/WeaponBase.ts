@@ -21,19 +21,68 @@ export function weaponSlot(id: WeaponId): WeaponSlot {
   return (weapons[id] as { slot?: WeaponSlot }).slot ?? 'primary';
 }
 
-/** 남는 장판 불길 그림 (fx_groundfire_*: 15fps 30장 고리). 크기는 그림 기준 반지름(불 24·플라즈마 40)에 맞춰 늘림, 투명도 50% */
+/** 남는 장판 불길 그림 (fx_groundfire_*: 15fps 30장 고리). 그림 기준 반지름(불 24·플라즈마 40), 투명도 50% */
 const GROUND_FIRE = { fire: { key: 'fx_groundfire_fire', r: 24, oy: 0.6 }, plasma: { key: 'fx_groundfire_plasma', r: 40, oy: 0.645 } };
 export const GROUND_FIRE_ALPHA = 0.5;
 export const GROUND_FIRE_FADE = 0.4;
-export function makeGroundFire(scene: Phaser.Scene, kind: 'fire' | 'plasma', x: number, y: number, r: number): Phaser.GameObjects.Image | undefined {
+/** 장판 한 판에 까는 불길 덩이 최대 수 */
+const GROUND_FIRE_MAX = 9;
+/** 바닥을 위에서 본 납작한 비율 (불길 그림의 바닥 타원과 같음) */
+const GROUND_FIRE_SY = 0.55;
+
+/** 장판 불길: 여러 덩이 그림 (덩이마다 프레임을 조금씩 어긋나게) */
+export class GroundFire {
+  constructor(
+    readonly parts: Phaser.GameObjects.Image[],
+    private readonly offs: number[],
+  ) {}
+  /** age: 생긴 뒤 시간, left: 남은 시간. 처음·끝 0.4초는 흐리게 */
+  tick(age: number, left: number): void {
+    const a = GROUND_FIRE_ALPHA * Math.min(1, age / GROUND_FIRE_FADE, left / GROUND_FIRE_FADE);
+    this.parts.forEach((p, i) => p.setFrame(String(Math.floor(age * 15 + this.offs[i]) % 30)).setAlpha(a));
+  }
+  destroy(): void {
+    for (const p of this.parts) p.destroy();
+  }
+}
+
+/**
+ * 장판 불길 (12/6 사용자 결정: 범위가 커져도 불길 크기는 그대로, 범위만 커지게).
+ * r이 그림 기준 반지름 × 1.25 이하면 한 덩이(r에 맞춘 크기), 넘으면 기준 크기 덩이를 가운데 + 납작한 고리로 깔아 r을 채운다.
+ */
+export function makeGroundFire(scene: Phaser.Scene, kind: 'fire' | 'plasma', x: number, y: number, r: number): GroundFire | undefined {
   const G = GROUND_FIRE[kind];
   if (!scene.textures.exists(G.key)) return undefined;
-  return scene.add.image(x, y, G.key, '0').setOrigin(0.5, G.oy).setScale(r / G.r).setDepth(4.6).setAlpha(0);
+  const pts: { x: number; y: number; s: number }[] = [];
+  if (r <= G.r * 1.25) pts.push({ x, y, s: r / G.r });
+  else {
+    let gap = G.r * 1.15;
+    const build = () => {
+      pts.length = 0;
+      pts.push({ x, y, s: 1 });
+      for (let rr = gap; rr <= r - G.r * 0.5 + 0.01; rr += gap) {
+        const n = Math.max(3, Math.round((Math.PI * 2 * rr) / gap));
+        const a0 = Math.random() * Math.PI * 2;
+        for (let i = 0; i < n; i++) {
+          const a = a0 + (i / n) * Math.PI * 2;
+          pts.push({ x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr * GROUND_FIRE_SY, s: 1 });
+        }
+      }
+    };
+    build();
+    while (pts.length > GROUND_FIRE_MAX && gap < r) {
+      gap *= 1.2;
+      build();
+    }
+  }
+  // 아래쪽(앞) 덩이가 위로 오게
+  pts.sort((a, b) => a.y - b.y);
+  const parts = pts.map((p, i) => scene.add.image(p.x, p.y, G.key, '0').setOrigin(0.5, G.oy).setScale(p.s).setDepth(4.6 + i * 0.0001).setAlpha(0));
+  return new GroundFire(parts, parts.map(() => Math.random() * 30));
 }
 /** age: 생긴 뒤 시간, left: 남은 시간. 처음·끝 0.4초는 흐리게 */
-export function tickGroundFire(img: Phaser.GameObjects.Image, age: number, left: number): void {
-  img.setFrame(String(Math.floor(age * 15) % 30));
-  img.setAlpha(GROUND_FIRE_ALPHA * Math.min(1, age / GROUND_FIRE_FADE, left / GROUND_FIRE_FADE));
+export function tickGroundFire(gf: GroundFire, age: number, left: number): void {
+  gf.tick(age, left);
 }
 
 export abstract class WeaponBase {
@@ -329,7 +378,7 @@ export abstract class WeaponBase {
 
   // ── 지속 피해(출혈·화상)와 남는 장판(불길·타는 선): 특수 능력이 함께 쓴다 ──
   private dots: { e: Enemy; t: number; dps: number; acc: number }[] = [];
-  private zones: { x1: number; y1: number; x2: number; y2: number; r: number; t: number; dmg: number; acc: number; color: number; img?: Phaser.GameObjects.Image; age: number }[] = [];
+  private zones: { x1: number; y1: number; x2: number; y2: number; r: number; t: number; dmg: number; acc: number; color: number; img?: GroundFire; age: number }[] = [];
 
   /** 적에게 seconds 동안 초당 dps 피해 (이미 걸려 있으면 시간·세기 갱신) */
   protected addDot(e: Enemy, seconds: number, dps: number): void {

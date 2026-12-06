@@ -74,6 +74,8 @@ export class Enemy {
   walkPh = 0;
   /** 공격 루프 그림(<id>_swing_NN) 재생 위치 (공격 중이 아니면 0으로 되돌림) */
   swingPh = 0;
+  /** 돌진형(사이코): 돌진이 끝난 뒤 휘두른 자세를 잠깐 유지하는 남은 시간 */
+  lungeHold = 0;
   /** 블랙 실드 행동 선택 (SquadBrain): 지금 행동, 다시 생각할 때까지, 마지막 점수, 마지막으로 맞은 시각, 회피 가능 시각 */
   act: Act = 'approach';
   thinkT = 0;
@@ -141,6 +143,7 @@ export class Enemy {
     this.lastHitAt = -99;
     this.dodgeReadyAt = 0;
     this.state = 'walk';
+    this.lungeHold = 0;
     this.t = 2 + Math.random() * 2;
     this.cd = 1 + Math.random() * 1.5;
     this.side = Math.random() < 0.5 ? -1 : 1;

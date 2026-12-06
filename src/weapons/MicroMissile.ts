@@ -142,7 +142,7 @@ export class MicroMissile extends WeaponBase {
       // 미사일 폭발음 (큰 탄두는 아래 explode)
       if (!big) this.ctx.sfx('missileboom');
       else this.bigMark = null;
-      this.ctx.playFx('microMissile_boom', x, y, { scale: (r * 1.5) / 40, frameTime: big ? 0.08 : 0.05, alpha: 0.9 });
+      this.ctx.playBoom('microMissile_boom', x, y, r, { perR: 1.5 / 40, unit: BASE_R, frameTime: big ? 0.08 : 0.05, alpha: 0.9 });
       if (big) {
         this.ctx.screenFlash(0xff8a1f, 0.18, 220);
         this.ctx.burst(x, y, COLORS.orange, 24);
