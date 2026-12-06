@@ -169,7 +169,7 @@ export class PlasmaGrenade extends WeaponBase {
       }
     });
     this.blasts.push({ x, y, r, life: 0.25 });
-    this.ctx.playBoom('plasmaGrenade_boom', x, y, r, { perR: 1.8 / 64, unit: BASE_R, frameTime: 0.05, alpha: 1 });
+    this.ctx.playFx('plasmaGrenade_boom', x, y, { scale: (r * 1.8) / 64, frameTime: 0.05 });
     this.ctx.sfx('explode');
     this.ctx.burst(x, y, COLORS.yellow, primary ? 10 : 5);
     if (!primary) return;

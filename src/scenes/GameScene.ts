@@ -23,7 +23,7 @@ import { Loadout, weaponTags, itemTags, combosWith, type Sock } from '../systems
 import { OsState, OS_IDS, OS_DEFS, devOsPick, saveDevOsPick } from '../systems/Os';
 import { tagName, tierShort, comboName, comboShort } from '../ui/synergyText';
 import { CHIPSETS, chipName, chipText, rollChipsets } from '../systems/Chipsets';
-import type { GameContext, Stats, DamageTag, FxOpts, BoomOpts } from '../weapons/types';
+import type { GameContext, Stats, DamageTag, FxOpts } from '../weapons/types';
 import meta from '../data/meta.json';
 import zonesData from '../data/zones.json';
 import midbossAnim from '../data/midboss_anim.json';
@@ -61,8 +61,6 @@ import { makeTurretArt, aimTurretArt, turretMuzzle, tintTurretArt, alphaTurretAr
 import { ra, rs } from '../weapons/rangeFx';
 /** 도시 시안 충돌: 플레이어 발 = 중심에서 아래로 12px, 탄은 발 높이로 10px 내려 본 점으로 판정 */
 const PLAYER_FOOT = 12;
-/** 폭발 이펙트 한 방에 까는 불길 덩이 최대 수 (playBoom) */
-const BOOM_MAX = 12;
 /** 돌진형 적: 돌진 몇 % 지점부터 팔을 휘두르는지, 끝난 뒤 휘두른 자세를 유지하는 시간(초) */
 const LUNGE_SWING_AT = 0.45;
 const LUNGE_HOLD = 0.18;
@@ -1234,48 +1232,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   // ───────────── 무기 이펙트 그림 (fx_<이름>_1..N, 아트 세션 제작) ─────────────
-  private fxLive: { img: Phaser.GameObjects.Image; name: string; n: number; t: number; ft: number; a: number }[] = [];
+  private fxLive: { img: Phaser.GameObjects.Image; name: string; n: number; t: number; ft: number }[] = [];
   private fxFree: Phaser.GameObjects.Image[] = [];
   private fxFrames = new Map<string, number>();
 
-  /**
-   * 폭발 이펙트 (12/6 사용자 결정: 범위가 커져도 불길 크기는 그대로, 범위만 커지게).
-   * r이 unit×1.25 이하면 예전처럼 한 덩이(r에 맞춘 크기). 넘으면 unit 크기 덩이를 가운데 + 고리 모양으로 깔아 r을 채운다.
-   * 덩이는 최대 BOOM_MAX개, 넘치면 간격을 넓힌다. 덩이마다 조금씩 늦게 터지게(최대 0.12초) 해서 연쇄 폭발처럼 보이게 한다
-   */
-  playBoom(name: string, x: number, y: number, r: number, o: BoomOpts): void {
-    const ft = o.frameTime ?? 0.05;
-    const alpha = o.alpha ?? 0.9;
-    if (r <= o.unit * 1.25) {
-      this.playFx(name, x, y, { scale: r * o.perR, frameTime: ft, alpha });
-      return;
-    }
-    if (this.cityLights) this.cityFxLight(name, x, y, r * o.perR);
-    const unitScale = o.unit * o.perR;
-    const pts: { x: number; y: number }[] = [{ x, y }];
-    // 고리 간격: 덩이 반지름의 약 1.1배. 바깥 고리가 r - unit×0.6 까지 오게
-    let gap = o.unit * 1.1;
-    const build = () => {
-      pts.length = 1;
-      for (let rr = gap; rr <= r - o.unit * 0.6 + 0.01; rr += gap) {
-        const n = Math.max(3, Math.round((Math.PI * 2 * rr) / gap));
-        const a0 = Math.random() * Math.PI * 2;
-        for (let i = 0; i < n; i++) {
-          const a = a0 + (i / n) * Math.PI * 2;
-          pts.push({ x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr });
-        }
-      }
-    };
-    build();
-    while (pts.length > BOOM_MAX && gap < r) {
-      gap *= 1.2;
-      build();
-    }
-    pts.forEach((pt, i) => this.playFx(name, pt.x, pt.y, { scale: unitScale, frameTime: ft, alpha, noLight: true, delay: i === 0 ? 0 : Math.random() * 0.12 }));
-  }
-
   playFx(name: string, x: number, y: number, o: FxOpts = {}): void {
-    if (this.cityLights && !o.noLight) this.cityFxLight(name, x, y, o.scale ?? 1);
+    if (this.cityLights) this.cityFxLight(name, x, y, o.scale ?? 1);
     let n = this.fxFrames.get(name);
     if (n === undefined) {
       n = 0;
@@ -1290,19 +1252,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
       .setRotation(o.angle ?? 0)
       .setScale(o.scale ?? 1)
       .setOrigin(o.originX ?? 0.5, o.originY ?? 0.5)
-      .setAlpha(o.delay ? 0 : (o.alpha ?? 1))
+      .setAlpha(o.alpha ?? 1)
       .setDepth(o.depth ?? 19)
       .setVisible(true);
-    this.fxLive.push({ img, name, n, t: -(o.delay ?? 0), ft: o.frameTime ?? 0.05, a: o.alpha ?? 1 });
+    this.fxLive.push({ img, name, n, t: 0, ft: o.frameTime ?? 0.05 });
   }
 
   private updateFx(dt: number): void {
     for (const f of this.fxLive) {
-      const waiting = f.t < 0;
       f.t += dt;
-      // 늦게 시작하는 덩이: 시작 전엔 투명, 시작하면 원래 투명도
-      if (f.t < 0) continue;
-      if (waiting) f.img.setAlpha(f.a);
       const k = Math.floor(f.t / f.ft);
       if (k >= f.n) {
         f.img.setVisible(false);
