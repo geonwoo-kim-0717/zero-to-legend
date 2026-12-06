@@ -8,8 +8,8 @@ import { Ads } from '../systems/Ads';
 import { t } from '../i18n';
 
 /**
- * 일시정지 → '설정' 창 (사용자 선택: 시안 A 칸 막대 + −/+ 버튼, '모두 끄기' 줄 없음, UI 세션)
- * 소리: 배경음·효과음 음량 10칸 (칸을 직접 눌러도 그 값). 화면: 화면 효과 V · 피해 숫자 H · 진의 적 소개 U · 전체화면 F
+ * 일시정지 → '설정' 창 (사용자 선택: 시안 B 끌어서 맞추는 슬라이더, '모두 끄기' 줄 없음, UI 세션)
+ * 소리: 배경음·효과음 음량 슬라이더 0~100% (트랙을 눌러도 그 값). 화면: 화면 효과 V · 피해 숫자 H · 진의 적 소개 U · 전체화면 F
  * 전체화면 줄은 앱 속 화면·iframe·포털(CrazyGames)·지원 안 하는 브라우저에서는 숨긴다.
  * 키(M·V·H·U·F)는 GameScene에 숨겨 둔 토글이 그대로 받고, 창이 열려 있으면 다시 그려 값을 맞춘다.
  */
@@ -28,6 +28,9 @@ export function openSettings(s: Phaser.Scene, onClose: () => void): Phaser.GameO
   const y0 = Math.max(6, Math.round((VIEW_H - 40 - H) / 2));
   const cx0 = x0 + 130;
   let alive = true;
+  /** 슬라이더를 끄는 중 (손을 떼면 효과음으로 크기를 들려주고 창을 다시 그림) */
+  let dragEnd = -1e9;
+  let drag: { update: (p: Phaser.Input.Pointer) => void; sfx: boolean } | null = null;
 
   const add = <G extends Phaser.GameObjects.GameObject>(o: G): G => {
     (o as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor?.(0);
@@ -64,7 +67,8 @@ export function openSettings(s: Phaser.Scene, onClose: () => void): Phaser.GameO
     root.removeAll(true);
     // 뒤를 막는 판 (빈 곳을 눌러도 게임이 계속되지 않고 창만 닫힘)
     const back = add(s.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x04020a, 0.55).setOrigin(0).setInteractive());
-    back.on('pointerup', close);
+    // 슬라이더를 끌다가 창 밖에서 손을 뗀 것은 닫기로 치지 않는다
+    back.on('pointerup', () => performance.now() - dragEnd > 300 && close());
     const g = add(s.add.graphics());
     g.fillStyle(0x0c0720, 0.97).fillRect(x0, y0, W, H);
     g.lineStyle(4, CYAN, 0.18).strokeRect(x0 - 2, y0 - 2, W + 4, H + 4);
@@ -91,35 +95,40 @@ export function openSettings(s: Phaser.Scene, onClose: () => void): Phaser.GameO
     };
     const muted = Sound.userMuted;
 
-    // 음량 줄: [−] 10칸 [+] n%
-    const volume = (label: string, level: number, set: (n: number) => void) => {
+    // 음량 줄: 끌어서 맞추는 슬라이더 + n% (트랙 아무 곳이나 눌러도 그 값, 1% 단위)
+    const volume = (label: string, get: () => number, set: (n: number) => void, sfx: boolean) => {
       rowLabel(label, null);
-      const cy = y + 2;
-      const change = (n: number) => {
-        n = Math.max(0, Math.min(10, n));
+      const tx = cx0 + 8;
+      const tw = 150;
+      const cy = y + ROW / 2;
+      const sg = add(s.add.graphics());
+      const pct = add(s.add.text(tx + tw + 16, cy, '', T(10, '#e8f7ff')).setOrigin(0, 0.5));
+      const paint = () => {
+        const v = get();
+        const off = Sound.userMuted;
+        const k = v / 100;
+        sg.clear();
+        sg.fillStyle(0x241a40, 1).fillRect(tx, cy - 2, tw, 4);
+        if (k > 0) sg.fillGradientStyle(CYAN, off ? 0x6a5a88 : 0xff2bd6, CYAN, off ? 0x6a5a88 : 0xff2bd6, off ? 0.4 : 1).fillRect(tx, cy - 2, tw * k, 4);
+        const kx = tx + tw * k;
+        sg.fillStyle(0xffffff, 1).fillCircle(kx, cy, 7);
+        sg.fillStyle(off ? 0x6a5a88 : 0xff2bd6, 1).fillCircle(kx, cy, 5);
+        pct.setText(`${v}%`).setColor(v === 0 || off ? '#6a5a88' : '#e8f7ff');
+      };
+      paint();
+      const area = add(s.add.rectangle(tx - 10, y - 1, tw + 20, ROW + 2, 0xffffff, 0).setOrigin(0).setInteractive({ useHandCursor: true }));
+      const update = (p: Phaser.Input.Pointer) => {
+        const lx = (p.x * VIEW_W) / s.scale.width;
+        const n = Math.round(Phaser.Math.Clamp((lx - tx) / tw, 0, 1) * 100);
         if (Sound.userMuted && n > 0) Sound.toggleMute();
-        set(n);
-        Sound.play('hover');
-        redraw();
+        if (n !== get()) set(n);
+        paint();
       };
-      const sq = (x: number, plus: boolean, on: boolean) => {
-        g.fillStyle(0x120a24, 1).fillRect(x, cy, 18, 18);
-        g.lineStyle(1, on ? CYAN : 0x3a2a5a, 1).strokeRect(x + 0.5, cy + 0.5, 17, 17);
-        g.lineStyle(2, on ? CYAN : 0x5a4a78, 1).lineBetween(x + 5, cy + 9, x + 13, cy + 9);
-        if (plus) g.lineBetween(x + 9, cy + 5, x + 9, cy + 13);
-      };
-      sq(cx0, false, level > 0);
-      hit(cx0 - 6, y - 1, 26, ROW + 2, () => change(level - 1));
-      const lit = muted ? 0x2a6a78 : CYAN;
-      for (let i = 0; i < 10; i++) {
-        const x = cx0 + 22 + i * 11;
-        g.fillStyle(i < level ? lit : 0x241a40, 1).fillRect(x, cy + 3, 9, 12);
-        hit(x - 1, y - 1, 11, ROW + 2, () => change(i + 1 === level ? i : i + 1));
-      }
-      const px = cx0 + 22 + 110 + 2;
-      sq(px, true, level < 10);
-      hit(px - 2, y - 1, 26, ROW + 2, () => change(level + 1));
-      add(s.add.text(px + 24, y + ROW / 2, `${level * 10}%`, T(10, level === 0 || muted ? '#6a5a88' : '#e8f7ff')).setOrigin(0, 0.5));
+      area.on('pointerdown', (p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+        e.stopPropagation();
+        drag = { update, sfx };
+        update(p);
+      });
       y += ROW;
     };
 
@@ -147,8 +156,8 @@ export function openSettings(s: Phaser.Scene, onClose: () => void): Phaser.GameO
     };
 
     header(t('set.sound'));
-    volume(t('set.music'), Sound.musicLevel, (n) => Sound.setMusicLevel(n));
-    volume(t('set.sfx'), Sound.sfxLevel, (n) => Sound.setSfxLevel(n));
+    volume(t('set.music'), () => Sound.musicLevel, (n) => Sound.setMusicLevel(n), false);
+    volume(t('set.sfx'), () => Sound.sfxLevel, (n) => Sound.setSfxLevel(n), true);
     if (muted) add(s.add.text(x0 + 12, y + 2, t('set.muted'), T(8.5, '#ff8a2a')));
     y += 14 + 6;
     header(t('set.screen'));
@@ -162,11 +171,29 @@ export function openSettings(s: Phaser.Scene, onClose: () => void): Phaser.GameO
   // 키로 바꾼 값(M·V·H·U)도 창에 바로 보이게 (키 처리가 끝난 뒤 다시 그림)
   const onKey = () => redraw();
   const onFs = () => redraw();
+  const onMove = (p: Phaser.Input.Pointer) => {
+    if (drag && p.isDown) drag.update(p);
+  };
+  // 창 밖·캔버스 밖에서 손을 떼도 끝나게 브라우저 이벤트로 받는다
+  const onUp = () => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    dragEnd = performance.now();
+    if (d.sfx) Sound.play('hover');
+    redraw();
+  };
+  s.input.on('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('touchend', onUp);
   s.input.keyboard?.on('keydown', onKey);
   s.scale.on(Phaser.Scale.Events.ENTER_FULLSCREEN, onFs);
   s.scale.on(Phaser.Scale.Events.LEAVE_FULLSCREEN, onFs);
   root.once(Phaser.GameObjects.Events.DESTROY, () => {
     alive = false;
+    s.input.off('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('touchend', onUp);
     s.input.keyboard?.off('keydown', onKey);
     s.scale.off(Phaser.Scale.Events.ENTER_FULLSCREEN, onFs);
     s.scale.off(Phaser.Scale.Events.LEAVE_FULLSCREEN, onFs);
