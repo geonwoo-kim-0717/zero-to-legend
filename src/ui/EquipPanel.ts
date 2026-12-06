@@ -136,7 +136,7 @@ function views(d: EquipInput): Record<SlotKey, SlotView> {
  * 컨테이너 하나로 돌려주므로 pauseUi에 넣으면 같이 지워진다.
  */
 /** cb.onAbandon이 없으면(카드 고르기 중 보기) 임무 포기 버튼 없이 '돌아가기'만 */
-export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResume: () => void; onAbandon?: () => void }): Phaser.GameObjects.Container {
+export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResume: () => void; onAbandon?: () => void; onSettings?: () => void }): Phaser.GameObjects.Container {
   const s = scene;
   const root = s.add.container(0, 0).setScrollFactor(0).setDepth(131);
   // 컨테이너 안 물체도 각자 스크롤을 0으로 (안 그러면 누르기 판정이 카메라 스크롤만큼 어긋남)
@@ -455,7 +455,9 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     return b;
   };
   const go = button(RX, cb.onAbandon ? (en ? 'Resume' : '계속하기') : en ? 'Back' : '돌아가기', '#00f0ff', cb.onResume);
-  if (cb.onAbandon) button(go.x + go.width + 8, t('pause.abandon'), '#ff5a6a', cb.onAbandon);
+  const ab = cb.onAbandon ? button(go.x + go.width + 8, t('pause.abandon'), '#ff5a6a', cb.onAbandon) : go;
+  // 설정 창 (소리·화면) — 사용자 선택 시안 A
+  if (cb.onSettings) button(ab.x + ab.width + 8, t('set.btn'), '#e8f7ff', cb.onSettings);
 
   drawSel();
   drawRight();

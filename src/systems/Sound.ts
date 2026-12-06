@@ -7,6 +7,24 @@ export type MusicKey = keyof typeof audio.music;
 type Vol = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound;
 
 const STORAGE_KEY = 'ztl-muted';
+/** 설정 창 음량 (0~10칸, 1칸 = 10%). 10이 audio.json에 맞춘 원래 크기 */
+const VOL_KEY = 'ztl-volume';
+let musicLevel = 10;
+let sfxLevel = 10;
+try {
+  const v = JSON.parse(localStorage.getItem(VOL_KEY) ?? 'null') as { m?: number; s?: number } | null;
+  if (v && typeof v.m === 'number') musicLevel = Math.max(0, Math.min(10, Math.round(v.m)));
+  if (v && typeof v.s === 'number') sfxLevel = Math.max(0, Math.min(10, Math.round(v.s)));
+} catch {
+  /* 저장소를 못 쓰는 환경 */
+}
+const saveVol = () => {
+  try {
+    localStorage.setItem(VOL_KEY, JSON.stringify({ m: musicLevel, s: sfxLevel }));
+  } catch {
+    /* 무시 */
+  }
+};
 let game: Phaser.Game | null = null;
 const lastPlayed = new Map<string, number>();
 let current: { key: MusicKey; sound: Vol } | null = null;
@@ -47,7 +65,7 @@ function fade(s: Vol, from: number, to: number, ms: number, done?: () => void): 
   requestAnimationFrame(step);
 }
 
-const target = (key: MusicKey) => audio.musicVolume * audio.music[key].volume * duckFactor * (raidFocusOn() ? audio.raidDuck.factor : 1);
+const target = (key: MusicKey) => (musicLevel / 10) * audio.musicVolume * audio.music[key].volume * duckFactor * (raidFocusOn() ? audio.raidDuck.factor : 1);
 
 /** 소리 파일 버전: 파일을 같은 이름으로 바꾸면 audio.json assetVersion을 올려 브라우저 캐시에 남은 옛 소리를 피한다 */
 const AV = `?v=${(audio as { assetVersion?: number }).assetVersion ?? 1}`;
@@ -112,9 +130,31 @@ export const Sound = {
     return game.sound.mute;
   },
 
+  /** 사용자가 M키(소리 끄기)로 끈 상태인지 (포털이 끈 것은 빼고) */
+  get userMuted(): boolean {
+    return userMuted;
+  },
+  /** 배경음 음량 칸 (0~10) */
+  get musicLevel(): number {
+    return musicLevel;
+  },
+  /** 효과음 음량 칸 (0~10) */
+  get sfxLevel(): number {
+    return sfxLevel;
+  },
+  setMusicLevel(n: number): void {
+    musicLevel = Math.max(0, Math.min(10, Math.round(n)));
+    saveVol();
+    if (current) current.sound.volume = target(current.key);
+  },
+  setSfxLevel(n: number): void {
+    sfxLevel = Math.max(0, Math.min(10, Math.round(n)));
+    saveVol();
+  },
+
   /** 효과음. 같은 소리가 minGap(ms) 안에 다시 오면 무시해서 겹쳐 시끄러워지지 않게 한다 */
   play(key: SfxKey, detune?: number): void {
-    if (!game || game.sound.mute) return;
+    if (!game || game.sound.mute || sfxLevel === 0) return;
     const def = audio.sfx[key];
     const now = performance.now();
     if (now - (lastPlayed.get(key) ?? -1e9) < def.minGap) return;
@@ -124,7 +164,7 @@ export const Sound = {
     const duck = (key !== 'slowmo' && now < sfxDuckUntil ? audio.slowmoDuck.factor : 1) * (raidFocusOn() && !RAID_KEYS.includes(key) ? audio.raidDuck.factor : 1);
     // 슬로우 모션 전용 소리는 원래 속도로, 나머지는 오버클럭 중이면 느리고 낮게
     const rate = key === 'slowmo' || key === 'slowmo_out' ? 1 : sfxRate;
-    game.sound.play(`sfx-${key}`, { volume: def.volume * audio.sfxVolume * duck, detune: detune ?? (Math.random() * 2 - 1) * def.detune, rate });
+    game.sound.play(`sfx-${key}`, { volume: def.volume * audio.sfxVolume * (sfxLevel / 10) * duck, detune: detune ?? (Math.random() * 2 - 1) * def.detune, rate });
   },
 
   /** 배경음악 교체 (교차 페이드). null이면 끈다 */
