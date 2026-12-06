@@ -26,7 +26,7 @@ const GROUND_FIRE = { fire: { key: 'fx_groundfire_fire', r: 24, oy: 0.6 }, plasm
 export const GROUND_FIRE_ALPHA = 0.5;
 export const GROUND_FIRE_FADE = 0.4;
 /** 장판 한 판에 까는 불길 덩이 최대 수 */
-const GROUND_FIRE_MAX = 9;
+const GROUND_FIRE_MAX = 12;
 /** 바닥을 위에서 본 납작한 비율 (불길 그림의 바닥 타원과 같음) */
 const GROUND_FIRE_SY = 0.55;
 
@@ -48,13 +48,14 @@ export class GroundFire {
 
 /**
  * 장판 불길 (12/6 사용자 결정: 범위가 커져도 불길 크기는 그대로, 범위만 커지게).
- * r이 그림 기준 반지름 × 1.25 이하면 한 덩이(r에 맞춘 크기), 넘으면 기준 크기 덩이를 가운데 + 납작한 고리로 깔아 r을 채운다.
+ * 불길 한 덩이는 늘 원본 크기. r이 그림 기준 반지름 × 1.25 이하면 한 덩이, 넘으면 덩이를 가운데 + 납작한 고리로 깔아 r을 채운다.
  */
 export function makeGroundFire(scene: Phaser.Scene, kind: 'fire' | 'plasma', x: number, y: number, r: number): GroundFire | undefined {
   const G = GROUND_FIRE[kind];
   if (!scene.textures.exists(G.key)) return undefined;
   const pts: { x: number; y: number; s: number }[] = [];
-  if (r <= G.r * 1.25) pts.push({ x, y, s: r / G.r });
+  // 불길 한 덩이는 늘 원본 크기 (사용자 결정: 범위가 커져도 불 자체는 커지지 않음)
+  if (r <= G.r * 1.25) pts.push({ x, y, s: 1 });
   else {
     let gap = G.r * 1.15;
     const build = () => {

@@ -62,7 +62,7 @@ import { ra, rs } from '../weapons/rangeFx';
 /** 도시 시안 충돌: 플레이어 발 = 중심에서 아래로 12px, 탄은 발 높이로 10px 내려 본 점으로 판정 */
 const PLAYER_FOOT = 12;
 /** 돌진형 적: 돌진 몇 % 지점부터 팔을 휘두르는지, 끝난 뒤 휘두른 자세를 유지하는 시간(초) */
-const LUNGE_SWING_AT = 0.45;
+const LUNGE_SWING_AT = 0.7;
 const LUNGE_HOLD = 0.18;
 /** 블랙 실드 해커가 살아 있을 때 요원들의 해킹 저항 % (20% 확률로 해킹 성공) */
 const HACKER_HACK_RESIST = 80;
@@ -5575,7 +5575,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       e.atkT = Math.max(0, e.atkT - dt);
       e.lungeHold = Math.max(0, e.lungeHold - dt);
       // 돌진형(사이코, 공격 그림 8장): 준비 동안 웅크림(0·1) → 돌진 앞부분은 팔을 뒤로 젖힘(2~4) →
-      // 돌진 끝자락에 팔을 휘두름(5~7) → 끝난 뒤 LUNGE_HOLD초 동안 마지막 자세 (12/6 사용자 요청)
+      // 돌진 마지막 30%에 팔을 휘두름(5~7) → 끝난 뒤 LUNGE_HOLD초 동안 마지막 자세 (12/6 사용자 요청)
       const M = (gameData.melee as Record<string, MeleeDef>)[e.id];
       if (M && !hasAtk && ns >= 8 && (e.state === 'wind' || e.state === 'lunge' || e.lungeHold > 0)) {
         let f = 7;
