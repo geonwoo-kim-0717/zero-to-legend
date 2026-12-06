@@ -1,5 +1,5 @@
 {
- "_note": "Zero remodel (suit + neon goggles). 80px-tall art (standing pose 80 px = 40 world px): display at setScale(0.5) with pixelArt/roundPixels so 1 art px = 1 screen px at ZOOM 2. Each frame has a normal map <key>_n (flat 127,127,254; R=+x right, G=+y up) for Light2D. Files live in src/assets/zero/ (not in the inline ../assets/*.png glob).",
+ "_note": "Zero remodel v3 (black leather techwear jacket, cargo pants, neon cyan goggles; proportions matched to the girl). 80px-tall art, setScale(0.5) = 40 world px. Flow 8-direction sheet run video (6 cells) + a single lower-right clip -> sprite-gen (video-frames, video-loop, video-cycle-align) -> PixelOE. The sheet's cells face the empty center (top-left = ne, mid-left = e, bottom-left = se). sw = se mirrored. Walk not made yet: running art plays slower while walking. No dash art: dash plays run at double speed.",
  "scale": 0.5,
  "dirs": {
   "n": "n",
@@ -11,17 +11,25 @@
    "from": "se",
    "flipX": true
   },
-  "w": {
-   "from": "e",
-   "flipX": true
-  },
-  "nw": {
-   "from": "ne",
-   "flipX": true
-  }
+  "w": "w",
+  "nw": "nw"
  },
- "flipNote": "Mirrored directions use flipX. With Light2D a flipped sprite must also flip its normal's red channel, otherwise west-facing frames are lit from the wrong side \u2014 check Phaser's Light2D handles flipX, else invert R in a canvas copy of the _n texture.",
  "anims": {
+  "idle_n": {
+   "frames": [
+    "zero_idle_n_00"
+   ],
+   "size": [
+    40,
+    83
+   ],
+   "origin": [
+    0.491,
+    0.976
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  },
   "run_n": {
    "frames": [
     "zero_run_n_00",
@@ -39,15 +47,29 @@
    ],
    "size": [
     43,
-    93
+    88
    ],
    "origin": [
-    0.486,
-    0.989
+    0.501,
+    0.977
    ],
-   "frameRate": 15.19,
-   "repeat": -1,
-   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
+   "frameRate": 14.4,
+   "repeat": -1
+  },
+  "idle_ne": {
+   "frames": [
+    "zero_idle_ne_00"
+   ],
+   "size": [
+    37,
+    82
+   ],
+   "origin": [
+    0.489,
+    0.988
+   ],
+   "frameRate": 1,
+   "repeat": 0
   },
   "run_ne": {
    "frames": [
@@ -65,16 +87,71 @@
     "zero_run_ne_11"
    ],
    "size": [
-    59,
+    56,
+    86
+   ],
+   "origin": [
+    0.515,
+    0.965
+   ],
+   "frameRate": 14.4,
+   "repeat": -1
+  },
+  "idle_nw": {
+   "frames": [
+    "zero_idle_nw_00"
+   ],
+   "size": [
+    36,
+    80
+   ],
+   "origin": [
+    0.5,
+    0.988
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  },
+  "run_nw": {
+   "frames": [
+    "zero_run_nw_00",
+    "zero_run_nw_01",
+    "zero_run_nw_02",
+    "zero_run_nw_03",
+    "zero_run_nw_04",
+    "zero_run_nw_05",
+    "zero_run_nw_06",
+    "zero_run_nw_07",
+    "zero_run_nw_08",
+    "zero_run_nw_09",
+    "zero_run_nw_10",
+    "zero_run_nw_11"
+   ],
+   "size": [
+    57,
+    88
+   ],
+   "origin": [
+    0.464,
+    0.955
+   ],
+   "frameRate": 14.4,
+   "repeat": -1
+  },
+  "idle_e": {
+   "frames": [
+    "zero_idle_e_00"
+   ],
+   "size": [
+    27,
     83
    ],
    "origin": [
-    0.569,
+    0.481,
     0.988
    ],
-   "frameRate": 15.19,
-   "repeat": -1,
-   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
+   "frameRate": 1,
+   "repeat": 0
   },
   "run_e": {
    "frames": [
@@ -92,16 +169,71 @@
     "zero_run_e_11"
    ],
    "size": [
-    68,
-    82
+    60,
+    84
    ],
    "origin": [
-    0.589,
+    0.526,
     0.976
    ],
-   "frameRate": 15.19,
-   "repeat": -1,
-   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
+   "frameRate": 14.4,
+   "repeat": -1
+  },
+  "idle_w": {
+   "frames": [
+    "zero_idle_w_00"
+   ],
+   "size": [
+    27,
+    83
+   ],
+   "origin": [
+    0.474,
+    0.988
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  },
+  "run_w": {
+   "frames": [
+    "zero_run_w_00",
+    "zero_run_w_01",
+    "zero_run_w_02",
+    "zero_run_w_03",
+    "zero_run_w_04",
+    "zero_run_w_05",
+    "zero_run_w_06",
+    "zero_run_w_07",
+    "zero_run_w_08",
+    "zero_run_w_09",
+    "zero_run_w_10",
+    "zero_run_w_11"
+   ],
+   "size": [
+    54,
+    83
+   ],
+   "origin": [
+    0.446,
+    0.988
+   ],
+   "frameRate": 14.4,
+   "repeat": -1
+  },
+  "idle_se": {
+   "frames": [
+    "zero_idle_se_00"
+   ],
+   "size": [
+    33,
+    83
+   ],
+   "origin": [
+    0.485,
+    0.988
+   ],
+   "frameRate": 1,
+   "repeat": 0
   },
   "run_se": {
    "frames": [
@@ -119,16 +251,30 @@
     "zero_run_se_11"
    ],
    "size": [
-    64,
-    80
+    61,
+    83
    ],
    "origin": [
-    0.542,
+    0.55,
     0.988
    ],
-   "frameRate": 15.19,
-   "repeat": -1,
-   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
+   "frameRate": 14.4,
+   "repeat": -1
+  },
+  "idle_s": {
+   "frames": [
+    "zero_idle_s_00"
+   ],
+   "size": [
+    36,
+    82
+   ],
+   "origin": [
+    0.486,
+    0.976
+   ],
+   "frameRate": 1,
+   "repeat": 0
   },
   "run_s": {
    "frames": [
@@ -146,172 +292,17 @@
     "zero_run_s_11"
    ],
    "size": [
-    39,
-    85
+    38,
+    86
    ],
    "origin": [
-    0.497,
-    0.988
+    0.495,
+    0.977
    ],
-   "frameRate": 15.19,
-   "repeat": -1,
-   "use": "shared walk and run: walking plays it slower (frameRate scaled by move speed / run speed), Neural Overclock run at full frameRate; one stride = 0.79s at frameRate 15.19"
-  },
-  "dash_e": {
-   "frames": [
-    "zero_dash_e_00",
-    "zero_dash_e_01",
-    "zero_dash_e_02",
-    "zero_dash_e_03",
-    "zero_dash_e_04",
-    "zero_dash_e_05",
-    "zero_dash_e_06",
-    "zero_dash_e_07"
-   ],
-   "size": [
-    73,
-    81
-   ],
-   "origin": [
-    0.56,
-    0.988
-   ],
-   "frameRate": 53.33,
-   "repeat": 0,
-   "use": "plays once over PLAYER.dashTime (0.15s); if dashTime changes set frameRate = frames / dashTime"
-  },
-  "dash_s": {
-   "frames": [
-    "zero_dash_s_00",
-    "zero_dash_s_01",
-    "zero_dash_s_02",
-    "zero_dash_s_03",
-    "zero_dash_s_04",
-    "zero_dash_s_05"
-   ],
-   "size": [
-    72,
-    90
-   ],
-   "origin": [
-    0.492,
-    0.989
-   ],
-   "frameRate": 40.0,
-   "repeat": 0,
-   "use": "plays once over PLAYER.dashTime (0.15s); if dashTime changes set frameRate = frames / dashTime"
-  },
-  "dash_n": {
-   "frames": [
-    "zero_dash_n_00",
-    "zero_dash_n_01",
-    "zero_dash_n_02",
-    "zero_dash_n_03",
-    "zero_dash_n_04",
-    "zero_dash_n_05"
-   ],
-   "size": [
-    59,
-    91
-   ],
-   "origin": [
-    0.52,
-    0.989
-   ],
-   "frameRate": 40.0,
-   "repeat": 0,
-   "use": "plays once over PLAYER.dashTime (0.15s); if dashTime changes set frameRate = frames / dashTime"
-  },
-  "idle_n": {
-   "frames": [
-    "zero_idle_n_00"
-   ],
-   "frameRate": 1,
-   "repeat": 0,
-   "use": "standing: the start-image pose of the Flow clips",
-   "size": [
-    40,
-    85
-   ],
-   "origin": [
-    0.475,
-    0.976
-   ]
-  },
-  "idle_ne": {
-   "frames": [
-    "zero_idle_ne_00"
-   ],
-   "frameRate": 1,
-   "repeat": 0,
-   "use": "standing: the start-image pose of the Flow clips",
-   "size": [
-    34,
-    84
-   ],
-   "origin": [
-    0.478,
-    0.988
-   ]
-  },
-  "idle_e": {
-   "frames": [
-    "zero_idle_e_00"
-   ],
-   "frameRate": 1,
-   "repeat": 0,
-   "use": "standing: the start-image pose of the Flow clips",
-   "size": [
-    29,
-    85
-   ],
-   "origin": [
-    0.476,
-    0.976
-   ]
-  },
-  "idle_se": {
-   "frames": [
-    "zero_idle_se_00"
-   ],
-   "frameRate": 1,
-   "repeat": 0,
-   "use": "standing: the start-image pose of the Flow clips",
-   "size": [
-    36,
-    85
-   ],
-   "origin": [
-    0.458,
-    0.988
-   ]
-  },
-  "idle_s": {
-   "frames": [
-    "zero_idle_s_00"
-   ],
-   "frameRate": 1,
-   "repeat": 0,
-   "use": "standing: the start-image pose of the Flow clips",
-   "size": [
-    37,
-    84
-   ],
-   "origin": [
-    0.494,
-    0.988
-   ]
+   "frameRate": 14.4,
+   "repeat": -1
   }
  },
- "dashMissing": {
-  "ne": "dash_e",
-  "se": "dash_e",
-  "sw": "dash_e flipX",
-  "nw": "dash_e flipX",
-  "note": "final: dash uses only these 3 sets; diagonals reuse the side dash"
- },
- "knownIssues": [
-  "run_s/se/n: starting foot not fixed across directions, a direction change mid-stride can pop one step (switch at frame 0 or keep the frame index)"
- ],
- "_originNote": "origin = (body mass centre x over the animation, lowest foot row) as a fraction of the frame"
+ "_originNote": "origin = (body mass centre x over the animation, lowest foot row) as a fraction of the frame",
+ "walkBelow": 0.5
 }
