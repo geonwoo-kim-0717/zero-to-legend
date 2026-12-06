@@ -1,5 +1,5 @@
 {
- "_note": "Zero remodel v3 (black leather techwear jacket, cargo pants, neon cyan goggles; proportions matched to the girl). 80px-tall art, setScale(0.5) = 40 world px. Flow 8-direction sheet run video (6 cells) + a single lower-right clip -> sprite-gen (video-frames, video-loop, video-cycle-align) -> PixelOE. The sheet's cells face the empty center (top-left = ne, mid-left = e, bottom-left = se). sw = se mirrored. Walk not made yet: running art plays slower while walking. No dash art: dash plays run at double speed.",
+ "_note": "Zero remodel v3 (black leather techwear jacket, cargo pants, neon cyan goggles; proportions matched to the girl). 80px-tall art, setScale(0.5) = 40 world px. Flow 8-direction sheet run video (6 cells) + a single lower-right clip -> sprite-gen (video-frames, video-loop, video-cycle-align) -> PixelOE. The sheet's cells face the empty center (top-left = ne, mid-left = e, bottom-left = se). sw = se mirrored. Walk: Flow sheet walk video (6 cells) + the single lower-right walk clip, plays when the stick is at walkBelow or less. No dash art: dash plays run at double speed.",
  "scale": 0.5,
  "dirs": {
   "n": "n",
@@ -300,6 +300,188 @@
     0.977
    ],
    "frameRate": 14.4,
+   "repeat": -1
+  },
+  "walk_n": {
+   "frames": [
+    "zero_walk_n_00",
+    "zero_walk_n_01",
+    "zero_walk_n_02",
+    "zero_walk_n_03",
+    "zero_walk_n_04",
+    "zero_walk_n_05",
+    "zero_walk_n_06",
+    "zero_walk_n_07",
+    "zero_walk_n_08",
+    "zero_walk_n_09",
+    "zero_walk_n_10",
+    "zero_walk_n_11"
+   ],
+   "size": [
+    42,
+    87
+   ],
+   "origin": [
+    0.475,
+    0.989
+   ],
+   "frameRate": 10.67,
+   "repeat": -1
+  },
+  "walk_ne": {
+   "frames": [
+    "zero_walk_ne_00",
+    "zero_walk_ne_01",
+    "zero_walk_ne_02",
+    "zero_walk_ne_03",
+    "zero_walk_ne_04",
+    "zero_walk_ne_05",
+    "zero_walk_ne_06",
+    "zero_walk_ne_07",
+    "zero_walk_ne_08",
+    "zero_walk_ne_09",
+    "zero_walk_ne_10",
+    "zero_walk_ne_11"
+   ],
+   "size": [
+    51,
+    87
+   ],
+   "origin": [
+    0.456,
+    0.931
+   ],
+   "frameRate": 10.67,
+   "repeat": -1
+  },
+  "walk_nw": {
+   "frames": [
+    "zero_walk_nw_00",
+    "zero_walk_nw_01",
+    "zero_walk_nw_02",
+    "zero_walk_nw_03",
+    "zero_walk_nw_04",
+    "zero_walk_nw_05",
+    "zero_walk_nw_06",
+    "zero_walk_nw_07",
+    "zero_walk_nw_08",
+    "zero_walk_nw_09",
+    "zero_walk_nw_10",
+    "zero_walk_nw_11"
+   ],
+   "size": [
+    47,
+    84
+   ],
+   "origin": [
+    0.506,
+    0.952
+   ],
+   "frameRate": 10.67,
+   "repeat": -1
+  },
+  "walk_e": {
+   "frames": [
+    "zero_walk_e_00",
+    "zero_walk_e_01",
+    "zero_walk_e_02",
+    "zero_walk_e_03",
+    "zero_walk_e_04",
+    "zero_walk_e_05",
+    "zero_walk_e_06",
+    "zero_walk_e_07",
+    "zero_walk_e_08",
+    "zero_walk_e_09",
+    "zero_walk_e_10",
+    "zero_walk_e_11"
+   ],
+   "size": [
+    48,
+    81
+   ],
+   "origin": [
+    0.452,
+    0.988
+   ],
+   "frameRate": 10.67,
+   "repeat": -1
+  },
+  "walk_w": {
+   "frames": [
+    "zero_walk_w_00",
+    "zero_walk_w_01",
+    "zero_walk_w_02",
+    "zero_walk_w_03",
+    "zero_walk_w_04",
+    "zero_walk_w_05",
+    "zero_walk_w_06",
+    "zero_walk_w_07",
+    "zero_walk_w_08",
+    "zero_walk_w_09",
+    "zero_walk_w_10",
+    "zero_walk_w_11"
+   ],
+   "size": [
+    47,
+    81
+   ],
+   "origin": [
+    0.525,
+    0.988
+   ],
+   "frameRate": 10.67,
+   "repeat": -1
+  },
+  "walk_se": {
+   "frames": [
+    "zero_walk_se_00",
+    "zero_walk_se_01",
+    "zero_walk_se_02",
+    "zero_walk_se_03",
+    "zero_walk_se_04",
+    "zero_walk_se_05",
+    "zero_walk_se_06",
+    "zero_walk_se_07",
+    "zero_walk_se_08",
+    "zero_walk_se_09",
+    "zero_walk_se_10",
+    "zero_walk_se_11"
+   ],
+   "size": [
+    45,
+    85
+   ],
+   "origin": [
+    0.48,
+    0.988
+   ],
+   "frameRate": 10.67,
+   "repeat": -1
+  },
+  "walk_s": {
+   "frames": [
+    "zero_walk_s_00",
+    "zero_walk_s_01",
+    "zero_walk_s_02",
+    "zero_walk_s_03",
+    "zero_walk_s_04",
+    "zero_walk_s_05",
+    "zero_walk_s_06",
+    "zero_walk_s_07",
+    "zero_walk_s_08",
+    "zero_walk_s_09",
+    "zero_walk_s_10",
+    "zero_walk_s_11"
+   ],
+   "size": [
+    38,
+    83
+   ],
+   "origin": [
+    0.486,
+    1.0
+   ],
+   "frameRate": 10.67,
    "repeat": -1
   }
  },
