@@ -118,11 +118,18 @@ const SHEETS: Record<string, [number, number, number, number]> = {
   fx_land_dust: [112, 40, 18, 3],
   // 남는 장판 불길 (pixelfx 바탕 zerolegend/ground-fire, 15fps 고리). 원점 = 장판 가운데 (fire 0.5,0.6 / plasma 0.5,0.645)
   fx_groundfire_fire: [62, 60, 30, 6],
+  // 큰 장판용 불길 (장판 원은 그대로 크고 불길 한 줄기는 원본 크기): 반지름 32·44·60·80·104
+  fx_groundfire_fire_r32: [82, 79, 30, 6],
+  fx_groundfire_fire_r44: [98, 94, 30, 6],
+  fx_groundfire_fire_r60: [128, 97, 30, 6],
+  fx_groundfire_fire_r80: [172, 100, 30, 6],
+  fx_groundfire_fire_r104: [224, 122, 30, 6],
   // 수리 포탑 회복 장판 (pixelfx holy/heal-aoe 바탕 zerolegend/heal-pulse, 15fps 45장 한 번 → 3초마다 다시). 원점 0.49, 0.65
   fx_repair_field: [70, 41, 45, 9],
   // 해킹 드론 (사용자 시안 움짤: 10fps 30장, 붉은 눈이 깜빡임)
   hackdrone_anim: [16, 17, 30, 10],
   fx_groundfire_plasma: [104, 76, 30, 6],
+  fx_groundfire_plasma_r56: [120, 98, 30, 6],
   fx_shield_bash: [64, 40, 8, 3],
   fx_baton_slash: [136, 104, 10, 3],
   fx_hack_pulse: [64, 48, 10, 3],

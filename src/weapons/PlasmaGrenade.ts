@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { WeaponBase, makeGroundFire, tickGroundFire, GROUND_FIRE_FADE, type GroundFire } from './WeaponBase';
+import { WeaponBase, makeGroundFire, tickGroundFire, GROUND_FIRE_FADE } from './WeaponBase';
 import { COLORS } from '../config';
 import gameData from '../data/game.json';
 import { ra, rs } from './rangeFx';
@@ -36,7 +36,7 @@ interface Pool {
   life: number;
   tick: number;
   /** 잔잔한 플라즈마 불길 그림 (사용자 결정, 투명도 50%) */
-  img?: GroundFire;
+  img?: Phaser.GameObjects.Image;
   age: number;
 }
 interface Chain {
