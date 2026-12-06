@@ -47,6 +47,7 @@ import { runnerPortrait } from '../systems/runnerArt';
 import { Hud } from '../ui/Hud';
 import { Sound, type SfxKey, type MusicKey } from '../systems/Sound';
 import { addMuteToggle, addFxToggle, addDmgToggle, addIntroToggle, addFullscreenToggle } from '../ui/MuteToggle';
+import { openSettings } from '../ui/SettingsUI';
 import { isTouch } from '../systems/Fullscreen';
 import { Settings } from '../systems/Settings';
 import { Ads } from '../systems/Ads';
@@ -1009,15 +1010,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
     Sound.slowWorld(false);
     Sound.music(this.zoneMusic);
     Sound.lazyLoad(this);
-    // 아래쪽 설정 버튼: 글자 길이가 언어마다 달라서 앞 버튼 폭만큼 띄워 놓는다
+    // 설정 키 토글 (그림은 숨김)
     const muteBtn = addMuteToggle(this, 8, VIEW_H - 18, 0);
     const fxBtn = addFxToggle(this, muteBtn.x + muteBtn.width + 12, VIEW_H - 18, 0);
     const dmgBtn = addDmgToggle(this, fxBtn.x + fxBtn.width + 12, VIEW_H - 18, 0);
     const introBtn = addIntroToggle(this, dmgBtn.x + dmgBtn.width + 12, VIEW_H - 18, 0);
     const fsBtn = addFullscreenToggle(this, introBtn.x + introBtn.width + 12, VIEW_H - 18, 0);
-    // 전투 중에는 숨기고 일시정지 화면에서만 보여준다 (M·V·H·U·F 키는 언제나 동작)
-    this.settingUi = [muteBtn, fxBtn, dmgBtn, introBtn, ...(fsBtn.input?.enabled ? [fsBtn] : [])];
-    for (const b of this.settingUi) b.setVisible(false);
+    // 화면에는 안 보이고 M·V·H·U·F 키만 받는다 (누르는 설정은 일시정지 → 설정 창, SettingsUI)
+    for (const b of [muteBtn, fxBtn, dmgBtn, introBtn, fsBtn]) b.setVisible(false).disableInteractive();
     // 일시정지 버튼 (터치 기기에는 Esc가 없고, PC에서도 눌러서 멈출 수 있게)
     const pb = this.add
       .text(VIEW_W - 8, 42, 'Ⅱ', { ...TEXT, fontSize: '14px', color: '#e8f7ff', backgroundColor: '#1a1030', padding: { x: 8, y: 2 } })
@@ -1777,8 +1777,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private lastHit: HitSrc | null = null;
   private pickupStep = 0;
   private pickupAt = -1e9;
-  /** 화면 아래 설정 버튼 (소리·화면 효과·전체화면): 일시정지 때만 보인다 */
-  private settingUi: Phaser.GameObjects.Text[] = [];
   private pauseBtn!: Phaser.GameObjects.Text;
   /** 시공간 가속 모듈: 1배속 / 2배속 (2챕터 첫 도달 때 영구 해금) */
   private speedBtn: Phaser.GameObjects.Container | null = null;
@@ -2064,7 +2062,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private showPauseMenu(on: boolean): void {
     for (const o of this.pauseUi) o.destroy();
     this.pauseUi = [];
-    for (const b of this.settingUi) b.setVisible(on);
     this.syncDevUi(!on);
     if (!on) return;
     // 뒤를 어둡게 해서 글자가 잘 보이게
@@ -2102,8 +2099,19 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.showPauseMenu(true);
       });
     };
+    // 설정 창: 열면 pauseUi에 넣어 일시정지가 풀릴 때 같이 지운다
+    let win: Phaser.GameObjects.Container | null = null;
+    const openWin = () => {
+      if (win?.active) return;
+      Sound.play('hover');
+      win = openSettings(this, () => {
+        win?.destroy();
+        win = null;
+      });
+      this.pauseUi.push(win);
+    };
     // UI: 장비창 (소켓 8칸 인체도 + 자세히·시너지·조합)
-    this.pauseUi.push(buildEquipPanel(this, this.equipInput(), { onResume: () => this.togglePause(), onAbandon: abandon }));
+    this.pauseUi.push(buildEquipPanel(this, this.equipInput(), { onResume: () => this.togglePause(), onAbandon: abandon, onSettings: openWin }));
     this.hud.center.setVisible(false);
   }
 
