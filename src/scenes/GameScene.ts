@@ -43,7 +43,6 @@ import { CRATE_COLOR, crateKey } from '../ui/CrateArt';
 import { chipShort } from '../ui/synergyText';
 import { drawStall, drawMarker } from '../ui/StationMarks';
 import { buildEquipPanel } from '../ui/EquipPanel';
-import { lookFlags, splitHudCamera, LookBloom, LookPalette, paletteFromPixels, type LookFlags } from '../systems/LookLab';
 import { runnerPortrait } from '../systems/runnerArt';
 import { Hud } from '../ui/Hud';
 import { Sound, type SfxKey, type MusicKey } from '../systems/Sound';
@@ -974,7 +973,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.grid = new SpatialGrid<Enemy>(GRID_CELL);
     this.spawner = new Spawner((id, x, y, s) => this.spawnEnemy(id, x, y, s));
     this.controls = new InputController(this);
-    this.setupLookLab();
     this.levelUi = new LevelUpUI(this);
     makeChipArt(this);
     this.invPanel = null;
@@ -3183,7 +3181,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   // ───────────────────────────── 메인 루프 ─────────────────────────────
   update(_time: number, deltaMs: number): void {
-    if (this.look) this.tickLookLab();
     // 입력 버튼(보조무기·대시·OS)과 조준점은 전투 중에만
     this.controls?.setVisible(this.state === 'play');
     this.syncInvButton();
@@ -4525,70 +4522,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     // 뉴럴 5줄: 보조무기 재사용 대기 없음이 끝남
     if (os.has('neural.flush')) this.rebuildLoadout(false);
-  }
-
-  // ── 빛 기법 실험실 (?look=ao,bloom,pal, src/systems/LookLab.ts). 평소에는 꺼져 있음 ──
-  private look: LookFlags | null = null;
-  private lookAo: Phaser.GameObjects.Graphics | null = null;
-  private lookSplit: (() => void) | null = null;
-  private lookPalT = 1.2;
-  private lookFps: Phaser.GameObjects.Text | null = null;
-  private lookFpsT = 0;
-  private setupLookLab(): void {
-    this.look = lookFlags();
-    const L = this.look;
-    if (!L) return;
-    // 실기기 성능 비교용: 왼쪽 아래에 초당 프레임 수 (0.5초마다)
-    this.lookFps = this.add.text(4, VIEW_H - 14, '', { ...TEXT, fontSize: '9px', color: '#9dff9d' }).setScrollFactor(0).setDepth(400);
-    if (L.ao) this.lookAo = this.add.graphics().setDepth(1.6);
-    if (L.bloom || L.pal) {
-      const pm = (this.renderer as Phaser.Renderer.WebGL.WebGLRenderer).pipelines;
-      if (!pm) return;
-      if (L.bloom) pm.addPostPipeline('LookBloom', LookBloom);
-      if (L.pal) pm.addPostPipeline('LookPalette', LookPalette);
-      this.lookSplit = splitHudCamera(this);
-      const list = [L.bloom && 'LookBloom', L.pal && 'LookPalette'].filter(Boolean) as string[];
-      this.cameras.main.setPostPipeline(list);
-    }
-  }
-  private tickLookLab(): void {
-    this.lookSplit?.();
-    if (this.lookFps && (this.lookFpsT -= this.game.loop.delta / 1000) <= 0) {
-      this.lookFpsT = 0.5;
-      const L = this.look!;
-      this.lookFps.setText(`FPS ${this.game.loop.actualFps.toFixed(0)}  ${[L.ao && 'ao', L.bloom && 'bloom', L.pal && 'pal'].filter(Boolean).join('+') || 'off'}`);
-    }
-    const g = this.lookAo;
-    if (g) {
-      // 접촉 그림자: 땅에 선 적 발밑에 납작한 어두운 타원 두 겹 (가운데가 더 진하게)
-      g.clear();
-      for (const e of this.enemyPool.items) {
-        if (!e.active || e.flying || e.airT > 0 || !e.sprite.visible) continue;
-        const foot = e.sprite.originY === 1 ? e.footOff : e.sprite.displayHeight * 0.42;
-        const w = Math.max(10, e.radius * 2.6) * (e.isBoss ? 1.3 : 1);
-        g.fillStyle(0x000000, 0.22).fillEllipse(e.x, e.y + foot, w, w * 0.34);
-        g.fillStyle(0x000000, 0.25).fillEllipse(e.x, e.y + foot, w * 0.62, w * 0.2);
-      }
-    }
-    // 팔레트: 시작 1.2초 뒤 지금 화면에서 32색을 뽑아 고정 (구역이 바뀌면 다시)
-    if (this.look?.pal && (this.lookPalT -= this.game.loop.delta / 1000) <= 0 && this.lookPalT > -1) {
-      this.lookPalT = -9;
-      const r = this.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
-      r.snapshot((img) => {
-        const im = img as HTMLImageElement;
-        const cv = document.createElement('canvas');
-        cv.width = im.width;
-        cv.height = im.height;
-        const cx = cv.getContext('2d')!;
-        cx.drawImage(im, 0, 0);
-        const pal = paletteFromPixels(cx.getImageData(0, 0, cv.width, cv.height).data);
-        const p = this.cameras.main.getPostPipeline('LookPalette') as LookPalette | LookPalette[] | undefined;
-        for (const q of Array.isArray(p) ? p : p ? [p] : []) {
-          q.palette = pal;
-          q.mixAmt = 1;
-        }
-      });
-    }
   }
 
   /** OS 능력 지속 시간 */
