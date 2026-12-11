@@ -78,9 +78,9 @@
   },
   "facePatch": {
     "note": "얼굴 LED 표정 조각(midboss3_face_<표정> 시트, 칸 w×h는 몸 그림 px의 res배, 10칸씩). 프레임 칸 번호 = first[동작] + 프레임. at: 그 프레임에서 조각 왼쪽 위 (몸 그림 px). face_patch.py가 만듦",
-    "res": 2,
-    "w": 16,
-    "h": 24,
+    "res": 4,
+    "w": 32,
+    "h": 48,
     "cols": 10,
     "frames": 39,
     "first": {

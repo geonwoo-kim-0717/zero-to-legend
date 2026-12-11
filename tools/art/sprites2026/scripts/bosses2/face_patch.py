@@ -16,8 +16,8 @@ NAMES = ['normal', 'attack', 'hit', 'angry', 'warning', 'flash']
 FILE = {'normal': 'base'}
 MOTIONS = ['walk', 'summon', 'dash', 'overhead']
 ANIM = 'src/data/midboss3_anim.json'
-# 조각 해상도: 몸 그림 1px을 RES×RES로 (사용자 결정 12/11: 디스플레이는 2배)
-RES = 2
+# 조각 해상도: 몸 그림 1px을 RES×RES로 (사용자 결정 12/11: 디스플레이는 4배)
+RES = 4
 
 src = {n: np.array(Image.open(f"{SRC}android_face_{FILE.get(n, n)}.png").convert('RGB')).astype(float) for n in NAMES}
 # 원본 디스플레이: 기본 그림의 가장 큰 어두운 덩어리(오른쪽, 목 관절 제외), 구멍 메움
