@@ -197,15 +197,8 @@ type AndroidDef = {
 };
 /** 안드로이드 얼굴 LED 표정 (원본 그림 tools/art/sprites2026/sources/android_face/) */
 type FaceExpr = 'normal' | 'attack' | 'hit' | 'angry' | 'warning' | 'flash';
-/** 표정별 LED 점 (눈 자리 기준 [앞쪽+, 아래+] 그림 px)과 색 */
-const FACE_LED: Record<FaceExpr, { c: number; px: number[][] }> = {
-  normal: { c: 0xc8fbff, px: [[0, 0], [0, 1]] },
-  attack: { c: 0xffc21a, px: [[-1, -1], [0, 0], [1, 0]] },
-  hit: { c: 0xffffff, px: [[-1, -1], [0, 0], [-1, 1]] },
-  angry: { c: 0xff3030, px: [[0, 0], [1, 0], [-1, -2], [0, -2], [1, -1]] },
-  warning: { c: 0xffc21a, px: [[0, -2], [-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0]] },
-  flash: { c: 0xffffff, px: [-3, -2, -1, 0].flatMap((x) => [-3, -2, -1, 0, 1, 2, 3].map((y) => [x, y])) },
-};
+/** 표정별 LED 빛 색 (엔진 조명) */
+const FACE_GLOW: Record<FaceExpr, number> = { normal: 0xc8fbff, attack: 0xffc21a, hit: 0xffffff, angry: 0xff3030, warning: 0xffc21a, flash: 0xffffff };
 type MagnetDef = { angle: number; range: number; aim: number; lockBefore: number; pull: number; tick: number; step: number; stopDist: number };
 /** 보스 클로즈업 연출 (game.json bosses[].cine): 등장·2페이즈 대사(문구 키), 확대 배율, 대사 한 줄 시간, 말풍선 높이 */
 type CineDef = { intro?: string[]; p2?: string[]; zoom: number; lineTime: number; lift: number; standFrame?: number };
@@ -961,7 +954,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.darkRects = [];
     this.darkT = 0;
     this.holoClones = [];
-    this.andFace = null;
+    this.facePool = [];
+    this.faceUsed = 0;
     this.clearContainers();
     this.clearPlasma();
     this.basiliGlow = null;
@@ -6096,44 +6090,43 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   /**
-   * 얼굴 디스플레이 LED 표정: 프레임마다 기록한 눈 자리(midboss3_anim.json face)에 표정 점을 그림 px 크기로 찍고 빛을 더한다.
-   * 몸 그림에서 얼굴이 4~5px뿐이라 표정 그림을 덧씌우지 않고 색·모양만 옮겨 그린다. color를 주면(분신) 그 색으로, 조명 없이
+   * 얼굴 디스플레이 LED 표정: 표정 원본 그림의 디스플레이를 프레임마다 그 프레임 디스플레이 모양대로 줄여 둔 조각
+   * (midboss3_face_<표정>, face_patch.py, 몸 그림의 res배 해상도)을 얼굴 자리에 덮고 LED 빛을 더한다. color를 주면(분신) 그 색을 곱하고 조명 없이
    */
   private androidFace(sp: Phaser.GameObjects.Image, motion: string, idx: number, expr: FaceExpr, alpha: number, x = sp.x, y = sp.y, color?: number): void {
+    const F = (midboss3Anim as { facePatch?: { res: number; w: number; first: Record<string, number>; at: Record<string, number[][]> } }).facePatch;
     const M = (BOSS_ANIM.midboss3 as Record<string, { w: number; h: number; face?: number[][] }> | undefined)?.[motion];
-    const pt = M?.face?.[idx];
-    if (!M || !pt || alpha <= 0.05) return;
-    if (!this.andFace) this.andFace = this.add.graphics().setDepth(10.2);
-    const g = this.andFace;
-    // 본체 바로 위 (건물 뒤로 가면 같이 뒤로). 분신은 본체와 같은 판에 그림
-    if (color === undefined) g.setDepth(sp.depth + 0.2);
+    const at = F?.at[motion]?.[idx];
+    const key = `midboss3_face_${expr}`;
+    if (!F || !M || !at || alpha <= 0.05 || !this.textures.exists(key)) return;
     const s = sp.scaleX;
-    const L = FACE_LED[expr];
-    const c = color ?? L.c;
-    // 그림 px (ax, ay)의 가운데 → 월드 좌표 (좌우 반전이면 그림 안에서 거울)
-    const at = (ax: number, ay: number) => ({
-      x: x + ((sp.flipX ? M.w - ax - 0.5 : ax + 0.5) - sp.originX * M.w) * s,
-      y: y + (ay + 0.5 - sp.originY * M.h) * s,
-    });
-    g.fillStyle(c, alpha);
-    for (const [dx, dy] of L.px) {
-      const q = at(pt[0] + dx, pt[1] + dy);
-      g.fillRect(q.x - s / 2, q.y - s / 2, s, s);
+    // 그림 px 가로 위치 → 월드 (좌우 반전이면 그림 안에서 거울)
+    const wx = (ax: number) => x + ((sp.flipX ? M.w - ax : ax) - sp.originX * M.w) * s;
+    let im = this.facePool[this.faceUsed];
+    if (!im) {
+      im = this.add.image(0, 0, key, '0').setOrigin(0, 0);
+      this.facePool.push(im);
     }
-    // 피격: 화면을 가로지르는 짧은 지지직 줄
-    if (expr === 'hit' && Math.random() < 0.6) {
-      const q = at(pt[0] - 2, pt[1] + Math.floor(Math.random() * 5) - 2);
-      g.fillStyle(0x3cf6ff, alpha * 0.8).fillRect(q.x - s / 2, q.y - s / 2, s * 3, s * 0.6);
-    }
-    if (color === undefined) {
-      const q = at(pt[0], pt[1]);
-      this.glow(q.x, q.y, expr === 'flash' ? 46 : 12, c, expr === 'flash' ? 0.95 : 0.4);
+    this.faceUsed++;
+    im.setTexture(key, String(F.first[motion] + idx))
+      .setFlipX(sp.flipX)
+      .setScale(s / F.res)
+      .setPosition(sp.flipX ? wx(at[0] + F.w / F.res) : wx(at[0]), y + (at[1] - sp.originY * M.h) * s)
+      .setDepth(sp.depth + 0.2)
+      .setAlpha(alpha)
+      .setVisible(true);
+    if (color !== undefined) im.setTint(color);
+    else {
+      im.clearTint();
+      const pt = M.face?.[idx];
+      if (pt) this.glow(wx(pt[0] + 0.5), y + (pt[1] + 0.5 - sp.originY * M.h) * s, expr === 'flash' ? 46 : 12, FACE_GLOW[expr], expr === 'flash' ? 0.95 : 0.4);
     }
   }
 
   /** 매 프레임 처음: 지난 프레임에 쓴 지지직 조각을 감춘다 */
   private resetGlitch(): void {
-    this.andFace?.clear();
+    for (let i = 0; i < this.faceUsed; i++) this.facePool[i]?.setVisible(false);
+    this.faceUsed = 0;
     for (let i = 0; i < this.glitchUsed; i++) this.glitchPool[i]?.setVisible(false);
     this.glitchUsed = 0;
   }
@@ -7119,7 +7112,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private darkHole: Phaser.GameObjects.Image | null = null;
   private darkRects: Phaser.GameObjects.Rectangle[] = [];
   /** 안드로이드 얼굴 LED: 그리는 판(매 프레임 지움), 지금 표정, 피격 표정 남은 시간·다시 쓸 때까지, 지난 프레임 피격 틴트, 섬광 표정 남은 시간 */
-  private andFace: Phaser.GameObjects.Graphics | null = null;
+  private facePool: Phaser.GameObjects.Image[] = [];
+  private faceUsed = 0;
   private andExpr: FaceExpr = 'normal';
   private andHitT = 0;
   private andHitCd = 0;
