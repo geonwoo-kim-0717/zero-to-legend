@@ -205,8 +205,10 @@ function josa(name: string, a: string, b: string): string {
 
 /** AI 점수 표시 모드: 요원 행동 점수·스폰 디렉터 값을 화면에 띄운다 (주소에 ?ai, 또는 VITE_AI_SHOW=1 빌드) */
 const AI_SHOW = import.meta.env.VITE_AI_SHOW === '1' || new URLSearchParams(location.search).has('ai');
-/** 개발자 도구 버튼(배속·무적·보스 소환 등): AI 표시 모드 또는 주소에 ?debug */
-const DEV_TOOLS = new URLSearchParams(location.search).has('debug');
+/** 내 컴퓨터에서 연 판(로컬 미리보기·개발 서버)인지. 치트가 되는 개발 기능은 여기서만 켬 (12/11 사용자 결정: 배포 주소에서 ?debug·F1로 순위표를 조작할 수 있었음) */
+const LOCAL = import.meta.env.DEV || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+/** 개발자 도구 버튼(배속·무적·보스 소환 등): 로컬에서 주소에 ?debug (또는 로컬 AI 표시 모드) */
+const DEV_TOOLS = LOCAL && new URLSearchParams(location.search).has('debug');
 
 /** 개편 3단계: 판 안 상점·리퍼닥 노점 */
 interface Station {
@@ -859,9 +861,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.devRows = [];
     this.dpsBuckets = new Map();
     this.dpsStart = new Map();
+    this.dmgTotal = new Map();
     this.dmgNums = [];
     this.dpsSec = -1;
-    this.dpsShowT = 0;
     this.dmgSrc = null;
     this.overdrive = this.specialOn = this.berserk = this.wasUntracked = false;
     this.runner = Save.runner();
@@ -1041,7 +1043,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.speedBtn = null;
     this.gameSpeed = Save.data.speedUnlocked && Save.data.speed2 ? 2 : 1;
     if (Save.data.speedUnlocked) this.makeSpeedBtn();
-    if (AI_SHOW || DEV_TOOLS) this.makeAiTools();
+    if ((AI_SHOW && LOCAL) || DEV_TOOLS) this.makeAiTools();
     // 1챕터 의뢰 브리핑
     // 첫 판: 진과 처음 만나는 대사 (아직 빚이 없다). 두 번째 판부터: 리퍼닥 수리비를 갚으라는 대사
     // 첫 판: 진과 첫 만남 · 지난 판 클리어: 새 주인 밑의 하층가 · 지난 판 2챕터 이상에서 쓰러짐: 바실리 백업 의체 · 그 밖: 빚 갚기
@@ -1075,8 +1077,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
     kb.on('keydown-ENTER', () => this.state === 'dialog' && this.advanceDialog());
     // 대화: ENTER·탭 = 다음 줄, 스페이스 = 건너뛰기
     kb.on('keydown-SPACE', () => (this.state === 'dialog' ? this.skipDialog() : this.cine && this.skipCine()));
-    kb.on('keydown-F1', () => (this.debug = !this.debug));
-    kb.on('keydown-BACKTICK', () => (this.debug = !this.debug));
+    // 디버그 모드(F1·`)는 로컬에서만: 배포 주소에서는 키를 눌러도 안 켜짐
+    if (LOCAL) {
+      kb.on('keydown-F1', () => (this.debug = !this.debug));
+      kb.on('keydown-BACKTICK', () => (this.debug = !this.debug));
+    }
     // 디버그 전용 치트 (F1으로 디버그를 켰을 때만)
     kb.on('keydown-N', () => {
       if (!this.debug) return;
@@ -1118,7 +1123,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.hudUi = new Hud(this);
     this.hud = this.hudUi.t;
     // 무기별 DPS: 왼쪽, 소켓 줄 아래
-    this.dpsText = this.add.text(8, Hud.BELOW, '', { ...TEXT, fontSize: '8px', color: '#c8b8e8', lineSpacing: 3 }).setScrollFactor(0).setDepth(100);
   }
 
   // ───────────────────────────── GameContext ─────────────────────────────
@@ -1285,15 +1289,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
     b.src = this.dmgSrc;
   }
 
-  // ───────────── 무기별 DPM (분당 피해: 최근 60초 기준, 왼쪽 HUD) ─────────────
+  // ───────────── 무기별 DPM (분당 피해: 최근 60초 기준) · 누적 피해: 일시정지 창 '통계' 탭에서 봄 (12/11 사용자 결정: 화면 왼쪽 DPM 표는 없앰) ─────────────
   /** 지금 피해를 주고 있는 무기 id (무기 update 중이거나 그 무기가 쏜 탄을 처리하는 중) */
   private dmgSrc: string | null = null;
   private dpsBuckets = new Map<string, number[]>();
   private dpsSec = -1;
   /** 무기가 처음 피해를 준 초 (60초가 안 됐으면 지금까지 평균으로 1분치를 환산) */
   private dpsStart = new Map<string, number>();
-  private dpsText!: Phaser.GameObjects.Text;
-  private dpsShowT = 0;
+  /** 무기별 이번 판 누적 피해 */
+  private dmgTotal = new Map<string, number>();
 
   /**
    * 피해 숫자: 일반 흰색, 2배 치명타 노랑, 3배 치명타 빨강. 위로 떠오르며 사라짐 (최대 60개 재사용).
@@ -1356,24 +1360,27 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.dpsStart.set(this.dmgSrc, Math.floor(this.elapsed));
     }
     b[Math.floor(this.elapsed) % 61] += amount;
+    this.dmgTotal.set(this.dmgSrc, (this.dmgTotal.get(this.dmgSrc) ?? 0) + amount);
   }
 
-  private updateDps(dt: number): void {
+  /** 1초마다 지난 버킷을 비움 (DPM은 최근 60초) */
+  private updateDps(): void {
     const sec = Math.floor(this.elapsed);
-    if (sec !== this.dpsSec) {
-      this.dpsSec = sec;
-      for (const b of this.dpsBuckets.values()) b[sec % 61] = 0;
-    }
-    if ((this.dpsShowT -= dt) > 0) return;
-    this.dpsShowT = 0.5;
+    if (sec === this.dpsSec) return;
+    this.dpsSec = sec;
+    for (const b of this.dpsBuckets.values()) b[sec % 61] = 0;
+  }
+
+  /** 통계 탭용: 장착 무기별 DPM(최근 60초, 60초가 안 됐으면 지금까지 평균을 1분치로 환산)과 누적 피해 */
+  private weaponStats(): { id: string; name: string; dpm: number; total: number }[] {
+    const sec = Math.floor(this.elapsed);
     const cur = sec % 61;
-    const lines = this.weapons.map((w) => {
+    return this.weapons.map((w) => {
       const b = this.dpsBuckets.get(w.id);
-      const sum = b ? b.reduce((s, v, i) => (i === cur ? s : s + v), 0) : 0;
+      const sum = b ? b.reduce((acc, v, i) => (i === cur ? acc : acc + v), 0) : 0;
       const span = Math.max(1, Math.min(60, sec - (this.dpsStart.get(w.id) ?? sec)));
-      return `${w.name}  ${Math.round((sum / span) * 60).toLocaleString()}`;
+      return { id: w.id, name: w.name, dpm: Math.round((sum / span) * 60), total: Math.round(this.dmgTotal.get(w.id) ?? 0) };
     });
-    this.dpsText.setText(lines.length ? ['DPM', ...lines].join('\n') : '');
   }
 
   /** 선분 위의 적에게 한 번 피해 (칼날 대시 등) */
@@ -2023,7 +2030,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private equipInput(): Parameters<typeof buildEquipPanel>[1] {
     const os = this.os;
     const osDesc = os.lines().map((l, i) => `${l.on ? '●' : '○'} ${i + 1}. ${l.text}`).join('\n');
-    return { weapons: this.weapons, sockets: this.sockets, os: { id: os.id, name: `${os.name} Lv${os.level}`, color: os.def.color, desc: osDesc }, tagCount: this.kit.tagCount, tiers: this.kit.tiers, combos: this.kit.combos, chipsets: this.chipsets };
+    return { weapons: this.weapons, sockets: this.sockets, os: { id: os.id, name: `${os.name} Lv${os.level}`, color: os.def.color, desc: osDesc }, tagCount: this.kit.tagCount, tiers: this.kit.tiers, combos: this.kit.combos, chipsets: this.chipsets, stats: this.weaponStats() };
   }
 
   // ───── 카드 고르기 중 인벤토리 보기 (레벨업·보급 상자·능력 고르기) ─────
@@ -3397,7 +3404,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.dmgSrc = null;
     this.updateSynergy(dt);
     this.updateBullets(dt);
-    this.updateDps(dt);
+    this.updateDps();
     this.updateDmgNums(dt);
     this.updateEnemyBullets(dt);
     this.updateFx(dt);

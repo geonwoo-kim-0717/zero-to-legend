@@ -27,6 +27,8 @@ export interface EquipInput {
   combos: readonly ActiveCombo[];
   /** 칩셋 id → 중첩 (없으면 칩셋 탭 숨김) */
   chipsets?: ReadonlyMap<string, number>;
+  /** 통계 탭: 장착 무기별 분당 피해(최근 60초)·이번 판 누적 피해 (없으면 통계 탭 숨김) */
+  stats?: { id: string; name: string; dpm: number; total: number }[];
 }
 
 type SlotKey = 'primary' | 'secondary' | 'os' | 'neural' | 'optic' | 'skeletal' | 'defense' | 'tactical';
@@ -273,7 +275,42 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
   const right = add(s.add.container(0, 0));
   const RX = 356;
   const RW = 266;
-  let tab: 'syn' | 'chip' = 'syn';
+  let tab: 'syn' | 'chip' | 'stat' = 'syn';
+  /** 통계 탭: 무기마다 이름 · 분당 피해 막대와 수치 · 누적 피해, 맨 아래 합계 */
+  const drawStats = (list: NonNullable<EquipInput['stats']>, y0: number) => {
+    if (!list.some((r) => r.total > 0)) {
+      txt(RX, y0, t('stat.none'), 9.5, '#5a4a78', { strokeThickness: 0 }, right);
+      return;
+    }
+    const num = (n: number) => n.toLocaleString(en ? 'en-US' : 'ko-KR');
+    const C_NAME = RX, C_BAR = RX + 86, BAR_W = 64, C_DPM = RX + 196, C_TOT = RX + RW;
+    const head = (x: number, label: string, ox = 1) => txt(x, y0, label, 8.5, '#8a7aa8', { strokeThickness: 0 }, right).setOrigin(ox, 0);
+    head(C_NAME, t('stat.weapon'), 0);
+    head(C_DPM, t('stat.dpm'));
+    head(C_TOT, t('stat.total'));
+    let y = y0 + 15;
+    const max = Math.max(1, ...list.map((r) => r.dpm));
+    const g = add(s.add.graphics(), right);
+    const rows = [...list].sort((a, b) => b.dpm - a.dpm);
+    const room = Math.max(1, Math.floor((VIEW_H - 46 - 34 - y) / 16));
+    for (const r of rows.slice(0, room)) {
+      const w = d.weapons.find((o) => o.id === r.id);
+      const col = w?.slot === 'secondary' ? 0xff2bd6 : 0x00f0ff;
+      fit(txt(C_NAME, y, r.name, 9.5, '#e8f7ff', { strokeThickness: 0 }, right), C_BAR - C_NAME - 6);
+      g.fillStyle(0xffffff, 0.08).fillRect(C_BAR, y + 4, BAR_W, 5);
+      g.fillStyle(col, 0.9).fillRect(C_BAR, y + 4, Math.max(r.dpm > 0 ? 2 : 0, Math.round((BAR_W * r.dpm) / max)), 5);
+      txt(C_DPM, y, num(r.dpm), 9.5, hex(col), { strokeThickness: 0, fontStyle: 'bold' }, right).setOrigin(1, 0);
+      txt(C_TOT, y, num(r.total), 9.5, '#b8a8d8', { strokeThickness: 0 }, right).setOrigin(1, 0);
+      y += 16;
+    }
+    g.lineStyle(1, 0x8a7aa8, 0.35).lineBetween(RX, y + 1, RX + RW, y + 1);
+    y += 5;
+    txt(C_NAME, y, t('stat.sum'), 9.5, '#b8a8d8', { strokeThickness: 0, fontStyle: 'bold' }, right);
+    txt(C_DPM, y, num(list.reduce((a, r) => a + r.dpm, 0)), 9.5, '#e8f7ff', { strokeThickness: 0, fontStyle: 'bold' }, right).setOrigin(1, 0);
+    txt(C_TOT, y, num(list.reduce((a, r) => a + r.total, 0)), 9.5, '#e8f7ff', { strokeThickness: 0, fontStyle: 'bold' }, right).setOrigin(1, 0);
+    y += 17;
+    txt(RX, y, t('stat.note'), 8.5, '#5a4a78', { strokeThickness: 0, wordWrap: { width: RW, useAdvancedWrap: true } }, right);
+  };
   /** 칩셋 탭: 두 줄 칸 (그림·이름 ×중첩·짧은 효과), 종류별로 모음 */
   const drawChips = (list: [string, number][], y0: number) => {
     if (!list.length) {
@@ -364,8 +401,9 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     // 탭: 시너지·조합 | 칩셋 (n)
     y = bottom + 8;
     const chips = [...(d.chipsets ?? new Map<string, number>())].filter(([id, n]) => n > 0 && CHIPSETS[id]);
-    const tabs: ['syn' | 'chip', string][] = [['syn', en ? 'SYNERGY' : '시너지']];
+    const tabs: ['syn' | 'chip' | 'stat', string][] = [['syn', en ? 'SYNERGY' : '시너지']];
     if (d.chipsets) tabs.push(['chip', `${en ? 'CHIPSETS' : '칩셋'} ${chips.reduce((a, [, n]) => a + n, 0)}`]);
+    if (d.stats) tabs.push(['stat', t('stat.tab')]);
     let tx0 = RX;
     for (const [k, label] of tabs) {
       const on = tab === k;
@@ -391,6 +429,10 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     y += 19;
     if (tab === 'chip') {
       drawChips(chips, y);
+      return;
+    }
+    if (tab === 'stat') {
+      drawStats(d.stats ?? [], y);
       return;
     }
     const rows = [...d.tagCount].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
