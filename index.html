@@ -46,7 +46,8 @@
     #boot { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
       background: #07060f; color: #e8f7ff; font: 700 14px "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; transition: opacity .3s; }
     #boot.done { opacity: 0; pointer-events: none; }
-    #boot .logo { font: 900 28px "Noto Sans KR", sans-serif; letter-spacing: 2px; color: #ff2bd6; text-shadow: 0 0 12px #ff2bd6; }
+    /* 로고: 메인 화면과 같은 도트 글리치 로고 그림 (TitleArt makeGlitchLogo 기본 장을 뽑은 것, public/boot/logo_<언어>.png) */
+    #boot .logo { display: block; height: clamp(80px, 26vh, 183px); width: auto; image-rendering: pixelated; }
     #boot .bar { width: 160px; height: 4px; background: #1a1030; overflow: hidden; border-radius: 2px; }
     #boot .bar i { display: block; width: 40%; height: 100%; background: #00f0ff; animation: load 1.1s ease-in-out infinite; }
     #boot small { color: #8a7aa8; font-weight: 700; }
@@ -68,7 +69,7 @@
 </head>
 <body>
   <div id="game"></div>
-  <div id="boot" role="status" aria-live="polite"><div class="logo">ZERO TO LEGEND</div><div class="bar"><i></i></div><small>불러오는 중… Loading…</small></div>
+  <div id="boot" role="status" aria-live="polite"><img class="logo" id="boot-logo" src="boot/logo_en.png" alt="Zero to Legend" width="393" height="171"><script>(function(){var l;try{l=localStorage.getItem("ztl-lang")}catch(e){}if(l!=="ko"&&l!=="en")l=(navigator.language||"").toLowerCase().indexOf("ko")===0?"ko":"en";if(l==="ko"){var i=document.getElementById("boot-logo");i.src="boot/logo_ko.png";i.width=309;i.height=183;i.alt="제로 투 레전드"}})()</script><div class="bar"><i></i></div><small>불러오는 중… Loading…</small></div>
   <!-- 게임 소개와 링크 (캔버스만으로는 읽을 글이 없어서 둔다). 같은 내용을 '정보' 버튼으로 화면에 띄운다 -->
   <section class="sr" aria-label="게임 소개">
     <h1>Zero to Legend: 네온 사이버펑크 로그라이트</h1>
