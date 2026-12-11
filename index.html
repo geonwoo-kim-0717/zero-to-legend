@@ -44,12 +44,12 @@
     @media (prefers-reduced-motion: reduce) { #rotate .icon { animation: none; transform: rotate(-90deg); } }
     /* 첫 접속: 게임 파일을 받는 동안 검은 화면 대신 로딩 표시 (BootScene이 다 불러오면 지움) */
     #boot { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-      background: #07060f; color: #e8f7ff; font: 600 14px system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; transition: opacity .3s; }
+      background: #07060f; color: #e8f7ff; font: 700 14px "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; transition: opacity .3s; }
     #boot.done { opacity: 0; pointer-events: none; }
-    #boot .logo { font: 900 28px system-ui, sans-serif; letter-spacing: 2px; color: #ff2bd6; text-shadow: 0 0 12px #ff2bd6; }
+    #boot .logo { font: 900 28px "Noto Sans KR", sans-serif; letter-spacing: 2px; color: #ff2bd6; text-shadow: 0 0 12px #ff2bd6; }
     #boot .bar { width: 160px; height: 4px; background: #1a1030; overflow: hidden; border-radius: 2px; }
     #boot .bar i { display: block; width: 40%; height: 100%; background: #00f0ff; animation: load 1.1s ease-in-out infinite; }
-    #boot small { color: #8a7aa8; font-weight: 500; }
+    #boot small { color: #8a7aa8; font-weight: 700; }
     @keyframes load { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
     @media (prefers-reduced-motion: reduce) { #boot .bar i { animation: none; width: 100%; } }
     /* 게임 소개와 링크: 화면 읽기 프로그램·검색 로봇이 읽는 글 (화면에는 '정보' 버튼으로 같은 내용을 띄움) */

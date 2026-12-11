@@ -4,7 +4,8 @@ so every motion keeps the walk's game-pixel scale. Feet sit on the canvas bottom
 usage: boss_vid_norm.py <clip.mp4> <out_prefix> <scale_file> <head.png> --idx=a,b,c [--cw=W --ch=H --ax=0.5 --colors=32]
   scale_file: written by boss_vid.py for the walk ("game px per source px, canvas w, canvas h")
   head.png:   grey head crop from the walk clip at scale 1 (make with --mkhead=<walk_raw_frame.png>,<frac> [--box=x0,y0,x1,y1])
-  --ax:       where the head sits across the canvas (0 left .. 1 right), for attacks reaching forward"""
+  canvas:     sized automatically from every frame's content (+2 px), and the run stops if any frame touches an edge;
+              --fixed --cw=W --ch=H --ax=0.5 forces a size instead (the edge check still runs)"""
 import sys, os, glob, subprocess, numpy as np, cv2
 from PIL import Image
 args=[a for a in sys.argv[1:] if not a.startswith("--")]; flags={a.split("=")[0]:(a.split("=")+[""])[1] for a in sys.argv[1:] if a.startswith("--")}
@@ -42,7 +43,15 @@ sc=np.array([m[1] for m in M]); conf=[round(m[0],2) for m in M]
 sm=np.array([np.median(sc[max(0,i-1):i+2]) for i in range(len(sc))])
 if "--fixscale" in flags: sm[:]=float(flags["--fixscale"])
 print("scale",np.round(sm,3).tolist(),"conf",conf)
-F=max(W,Hc); outs=[]
+# canvas: by default sized from the union of every frame's content (game px, around head x and the ground),
+# with a 2 px margin, so no frame is ever cut at an edge (--cw/--ch/--ax only when --fixed is given)
+if "--fixed" not in flags:
+    L=R_=T_=0
+    for (a,m,_),mt,s in zip(fr,M,sm):
+        kk=k/s; ys,xs=np.where(m); ground=ys.max()+1
+        L=min(L,(xs.min()-mt[2])*kk); R_=max(R_,(xs.max()+1-mt[2])*kk); T_=min(T_,(ys.min()-ground)*kk)
+    W=int(np.ceil(R_-L))+4; W+=W%2; Hc=int(np.ceil(-T_))+3; ax=(-L+2)/W
+outs=[]
 for i,((a,m,_),mt,s) in enumerate(zip(fr,M,sm)):
     kk=k/s; cs=1/kk; ground=np.where(m.any(1))[0].max()+1; hx=mt[2]
     o=np.zeros((Hc,W,4),np.uint8); af=a.astype(float); x0=hx-ax*W*cs; y0=ground-Hc*cs
@@ -60,4 +69,8 @@ pal=sheet.quantize(colors=int(flags.get("--colors",32)),method=Image.Quantize.ME
 for p,im in zip(outs,ims):
     q=im.convert("RGB").quantize(palette=pal,dither=Image.Dither.NONE).convert("RGB"); a=np.asarray(im).copy(); a[...,:3]=np.asarray(q)
     a[np.asarray(im)[...,3]==0]=0; Image.fromarray(a).save(p)
+# guard: nothing may touch the left, right or top edge (the bottom row is the ground)
+for p in outs:
+    al=np.asarray(Image.open(p))[...,3]>0
+    if al[:,0].any() or al[:,-1].any() or al[0].any(): sys.exit(f"CUT at canvas edge: {p} (left {al[:,0].sum()} right {al[:,-1].sum()} top {al[0].sum()})")
 print("frames",idx,"canvas",W,Hc,"head x",round(ax*W))

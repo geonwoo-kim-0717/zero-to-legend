@@ -14,6 +14,7 @@ import { EnemyBullet } from '../entities/EnemyBullet';
 import { Pool } from '../systems/Pool';
 import { SpatialGrid } from '../systems/SpatialGrid';
 import { Spawner, hpScaleAt } from '../systems/Spawner';
+import { MagnetWarp } from '../systems/MagnetWarp';
 import { pickBoss, pickBasili, pickGregor, pickXm4, type BossAct, type BasiliAct, type GregorAct, type Xm4Act } from '../systems/BossBrain';
 import { InputController, type SubUse } from '../systems/InputController';
 import { createWeapon, WEAPON_IDS, type WeaponBase, type WeaponId } from '../weapons';
@@ -128,6 +129,8 @@ const HACK_FX_FLASH = 0.08;
 const ORBITAL_HIT = 0.3;
 /** 그레고르 컨테이너 호출 손짓 시간 (초): call 그림 10장을 이 시간에 한 번 */
 const GREGOR_CALL_TIME = 0.8;
+/** 그레고르 레이저 바닥 지짐 자국 간격 (초) */
+const SCORCH_GAP = 0.012;
 type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
@@ -3214,7 +3217,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 입력 버튼(보조무기·대시·OS)과 조준점은 전투 중에만
     this.controls?.setVisible(this.state === 'play');
     this.syncInvButton();
-    this.gregorBeam?.setVisible(false);
+    this.gregorLaser?.setVisible(false);
+    this.syncMagnetWarp();
     // 포털에 '지금 조작 중인지' 알림 (레벨업·대화·일시정지·이월 화면은 플레이 아님)
     Ads.setPlaying(this.state === 'play');
     this.syncOdFx();
@@ -5954,12 +5958,27 @@ export class GameScene extends Phaser.Scene implements GameContext {
     return true;
   }
 
-  /** 그레고르 집게 끝 (월드 좌표): 팔 훑기 그림의 claw 점. 다른 그림이면 마지막 장 기준 */
-  private gregorClaw(b: Enemy): { x: number; y: number } {
-    const M = BOSS_ANIM.midboss2?.sweep as { frames: number; w: number; h: number; originX: number; claw?: number[][] } | undefined;
+  /** 전자석 울렁임 후처리를 지난 프레임 요청에 맞춰 켜고 끈다 (update 첫머리, 요청은 updateGregor가 매 프레임 다시) */
+  private syncMagnetWarp(): void {
+    const want = this.magnetWarpWant && this.state === 'play';
+    this.magnetWarpWant = false;
+    if (want === this.magnetWarpOn) return;
+    const r = this.renderer;
+    if (!(r instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
+    this.magnetWarpOn = want;
+    const cam = this.cameras.main;
+    if (want) {
+      if (!r.pipelines.postPipelineClasses.has(MagnetWarp.KEY)) r.pipelines.addPostPipeline(MagnetWarp.KEY, MagnetWarp);
+      cam.setPostPipeline(MagnetWarp.KEY);
+    } else cam.removePostPipeline(MagnetWarp.KEY);
+  }
+
+  /** 그레고르 집게 손바닥 (월드 좌표): 팔 훑기 그림의 palm 점(레이저·전자석이 나가는 곳). 다른 그림이면 걸음 기준 어림 */
+  private gregorPalm(b: Enemy): { x: number; y: number } {
+    const M = BOSS_ANIM.midboss2?.sweep as { frames: number; w: number; h: number; originX: number; palm?: number[][] } | undefined;
     const sp = b.sprite;
     const f = Number(sp.texture.key.match(/^midboss2_sweep_(\d+)$/)?.[1] ?? (M ? M.frames - 1 : 0));
-    const ce = M?.claw?.[f];
+    const ce = M?.palm?.[f];
     if (!M || !ce || !sp.texture.key.startsWith('midboss2_sweep_')) return { x: b.x + this.bossDir.x * 30, y: b.y - 10 };
     const lx = (sp.flipX ? M.w - ce[0] : ce[0]) - sp.originX * M.w;
     const ly = ce[1] - sp.originY * M.h;
@@ -6622,8 +6641,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** 그레고르 컨테이너: 떨어질 자리, 남은 시간, 이미 떨어졌는지 */
   private containers: { x: number; y: number; t: number; hit: boolean; img?: Phaser.GameObjects.Image }[] = [];
-  /** 그레고르 전자석 원뿔 그림 (fx_magnet_pull). 매 프레임 감추고, 끌어당기는 동안만 updateGregor가 켠다 */
-  private gregorBeam: Phaser.GameObjects.Image | null = null;
+  /** 그레고르 손바닥 레이저 그림 (fx_palm_laser). 매 프레임 감추고, 쏘는 동안만 updateGregor가 켠다 */
+  private gregorLaser: Phaser.GameObjects.Image | null = null;
+  /** 레이저: 이번 훑기에 맞혔는지, 지난 프레임 빔 각도, 다음 지짐 자국까지 남은 시간 */
+  private sweepHit = false;
+  private sweepPrevA = 0;
+  private scorchT = 0;
+  /** 전자석 화면 울렁임: 이번 프레임에 켜 달라는 요청 / 지금 켜져 있는지 (다음 프레임 시작에 맞춤) */
+  private magnetWarpWant = false;
+  private magnetWarpOn = false;
   /** 전자석: 다음 끌어당김까지 남은 시간 (초) */
   private magnetTick = 0;
 
@@ -7254,7 +7280,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.bossDir = { x: tx / l, y: ty / l };
       }
       const a0 = Math.atan2(this.bossDir.y, this.bossDir.x);
-      const c = this.gregorClaw(b);
+      const c = this.gregorPalm(b);
       if (ph === 'magnetAim') {
         const k = Phaser.Math.Clamp(1 - this.bossTimer / (M.aim / rage), 0, 1);
         this.fx.fillStyle(0x58a6ff, MARK_A * (0.08 + 0.18 * k)).slice(c.x, c.y, M.range, a0 - half, a0 + half, false).fillPath();
@@ -7269,8 +7295,22 @@ export class GameScene extends Phaser.Scene implements GameContext {
         return true;
       }
       // 끌어당김: tick초마다 원뿔 안(대시 중 제외)이면 집게 쪽으로 step px. stopDist 안까지 끌려오면 바로 끝내고 팔 훑기로 이어짐
-      if (!this.gregorBeam) this.gregorBeam = this.add.image(0, 0, 'fx_magnet_pull', '0').setOrigin(4 / 308, 0.5).setBlendMode(Phaser.BlendModes.ADD);
-      this.gregorBeam.setVisible(this.textures.exists('fx_magnet_pull')).setPosition(c.x, c.y).setRotation(a0).setDepth(b.sprite.depth + 0.1).setFrame(String(Math.floor(this.elapsed * 15) % 15));
+      // 보이는 것: 원뿔 안 화면이 집게 쪽으로 울렁임(MagnetWarp 후처리) + 원뿔 가장자리 점선 + 집게 빛
+      const cam = this.cameras.main;
+      const warp = !Settings.reducedFx && this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer;
+      if (warp) {
+        MagnetWarp.params = { x: (c.x - cam.scrollX) * cam.zoom, y: this.renderer.height - (c.y - cam.scrollY) * cam.zoom, dir: -a0, half, range: M.range * cam.zoom, amp: 8, t: this.elapsed };
+        this.magnetWarpWant = true;
+      } else this.fx.fillStyle(0x58a6ff, MARK_A * 0.15).slice(c.x, c.y, M.range, a0 - half, a0 + half, false).fillPath();
+      const dash = (ang: number) => {
+        for (let r = (this.elapsed * 90) % 12; r < M.range; r += 12) {
+          const r1 = Math.min(M.range, r + 6);
+          this.fx.lineStyle(1, 0x9ed8ff, 0.55).lineBetween(c.x + Math.cos(ang) * r, c.y + Math.sin(ang) * r, c.x + Math.cos(ang) * r1, c.y + Math.sin(ang) * r1);
+        }
+      };
+      dash(a0 - half);
+      dash(a0 + half);
+      this.fx.fillStyle(0xe4f6ff, 0.9).fillCircle(c.x, c.y, 2 + (Math.floor(this.elapsed * 30) % 2));
       this.glow(c.x, c.y, 70, 0x58a6ff, 0.9);
       this.glow(c.x + Math.cos(a0) * M.range * 0.5, c.y + Math.sin(a0) * M.range * 0.5, 110, 0x58a6ff, 0.35);
       this.magnetTick -= dt;
@@ -7307,24 +7347,61 @@ export class GameScene extends Phaser.Scene implements GameContext {
         if (this.bossTimer <= 0) {
           this.bossPhase = 'sweep';
           this.bossTimer = S.swing;
+          this.sweepHit = false;
+          this.sweepPrevA = a0 - half;
+          this.scorchT = 0;
           Sound.play('slash');
-          // 판정: 부채꼴 안이면 피해 + 밀려남, 아니면 빗나감(콤보: 컨테이너 낙하로 이어짐)
+        }
+      } else {
+        // 손바닥 레이저: 부채꼴을 한쪽에서 반대쪽으로 쓸고, 끝이 닿는 바닥은 지져진다
+        const k = Phaser.Math.Clamp(1 - this.bossTimer / S.swing, 0, 1);
+        const a = a0 - half + k * half * 2;
+        const ex = b.x + Math.cos(a) * S.range;
+        const ey = b.y + Math.sin(a) * S.range;
+        const palm = this.gregorPalm(b);
+        const bl = Math.hypot(ex - palm.x, ey - palm.y);
+        if (!this.gregorLaser) this.gregorLaser = this.add.image(0, 0, 'fx_palm_laser', '0').setOrigin(4 / 168, 0.5).setBlendMode(Phaser.BlendModes.ADD);
+        this.gregorLaser
+          .setVisible(this.textures.exists('fx_palm_laser'))
+          .setPosition(palm.x, palm.y)
+          .setRotation(Math.atan2(ey - palm.y, ex - palm.x))
+          .setScale(bl / 160, 1)
+          .setDepth(b.sprite.depth + 0.1)
+          .setFrame(String(Math.floor(this.elapsed * 30) % 12));
+        this.glow(palm.x, palm.y, 50, 0xff6a2a, 0.9);
+        this.glow(ex, ey, 60, 0xff6a2a, 0.9);
+        this.glow((palm.x + ex) / 2, (palm.y + ey) / 2, bl * 0.6, 0xff4a1a, 0.35);
+        // 바닥 지짐: 레이저 끝이 지나간 자리마다 SCORCH_GAP초 간격으로 자국을 깐다 (지난 프레임 끝점과 이어지게)
+        const pa = this.sweepPrevA;
+        this.scorchT -= dt;
+        while (this.scorchT <= 0) {
+          this.scorchT += SCORCH_GAP;
+          const u = Phaser.Math.Clamp(1 + this.scorchT / Math.max(dt, 1e-4), 0, 1);
+          const sa = pa + (a - pa) * u;
+          this.playSheet('fx_laser_scorch', 25, b.x + Math.cos(sa) * S.range, b.y + Math.sin(sa) * S.range, 0.5, 26 / 34, 15, 4.6);
+        }
+        // 판정: 이번 프레임에 빔이 쓸고 지나간 각도 사이에 플레이어가 있으면 한 번 피해 + 밀려남
+        if (!this.sweepHit && p.invuln <= 0 && !p.dashing) {
           const px = p.x - b.x;
           const py = p.y - b.y;
           const pd = Math.hypot(px, py);
-          const diff = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(py, px) - a0));
-          if (pd <= S.range + p.radius && diff <= half && p.invuln <= 0 && !p.dashing) {
+          const pa2 = Math.atan2(py, px);
+          const lo = Math.min(pa, a) - 0.05;
+          const hi = Math.max(pa, a) + 0.05;
+          const rel = a0 + Phaser.Math.Angle.Wrap(pa2 - a0);
+          if (pd <= S.range + p.radius && rel >= lo && rel <= hi) {
+            this.sweepHit = true;
             this.hurtPlayer(S.damage, { kind: 'boss', id: b.id });
             p.x += (px / (pd || 1)) * S.knock;
             p.y += (py / (pd || 1)) * S.knock;
-          } else this.bossLastKind = 'sweepMiss';
+          }
         }
-      } else {
-        // 휘두르는 선: 부채꼴을 한쪽에서 반대쪽으로 쓸고 지나감
-        const k = Phaser.Math.Clamp(1 - this.bossTimer / S.swing, 0, 1);
-        const a = a0 - half + k * half * 2;
-        this.fx.lineStyle(5, 0xffd0a0, 0.9 * (1 - k * 0.5)).lineBetween(b.x, b.y, b.x + Math.cos(a) * S.range, b.y + Math.sin(a) * S.range);
-        if (this.bossTimer <= 0) toWalk();
+        this.sweepPrevA = a;
+        if (this.bossTimer <= 0) {
+          // 빗나가면 콤보: 컨테이너 낙하로 이어짐
+          if (!this.sweepHit) this.bossLastKind = 'sweepMiss';
+          toWalk();
+        }
       }
       return true;
     }

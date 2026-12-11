@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, VIEW_W, VIEW_H } from '../config';
 import { Sound } from '../systems/Sound';
-import { setupCamera } from '../ui/text';
+import { setupCamera, FONT } from '../ui/text';
 import { Ads } from '../systems/Ads';
 import enemies from '../data/enemies.json';
 // src/assets/*.png 를 모두 data URI로 포함하고, 파일 이름을 텍스처 키로 쓴다
@@ -133,8 +133,10 @@ const SHEETS: Record<string, [number, number, number, number]> = {
   fx_shield_bash: [64, 40, 8, 3],
   fx_baton_slash: [136, 104, 10, 3],
   fx_hack_pulse: [64, 48, 10, 3],
-  // 그레고르 전자석 원뿔 (pixelfx_zerolegend/magnet-pull, 15fps 고리). 원점 = 집게 끝 (4, 142), 오른쪽을 향함
-  fx_magnet_pull: [308, 284, 15, 4],
+  // 그레고르 손바닥 레이저 (pixelfx_zerolegend/palm-laser, 30fps 고리, 빔 길이 160px을 가로로 늘려 씀). 원점 = 손바닥 (4, 12)
+  fx_palm_laser: [168, 24, 12, 2],
+  // 레이저가 지나간 바닥 지짐 (pixelfx_zerolegend/laser-scorch, 15fps 한 번). 원점 = 자국 가운데 (14, 26)
+  fx_laser_scorch: [28, 34, 25, 6],
   fx_sniper_muzzle: [96, 72, 23, 5],
   fx_boss_muzzle: [24, 30, 5, 5],
   fx_boss_stomp: [208, 172, 37, 8],
@@ -181,7 +183,7 @@ export class BootScene extends Phaser.Scene {
     setupCamera(this);
     const bar = this.add.rectangle(VIEW_W / 2 - 100, VIEW_H / 2 + 14, 0, 4, COLORS.cyan).setOrigin(0, 0.5);
     this.add.rectangle(VIEW_W / 2, VIEW_H / 2 + 14, 200, 4).setStrokeStyle(1, COLORS.gridLine);
-    this.add.text(VIEW_W / 2, VIEW_H / 2 - 6, 'LOADING', { fontFamily: 'sans-serif', fontSize: '12px', color: '#8a7aa8', resolution: 2 }).setOrigin(0.5);
+    this.add.text(VIEW_W / 2, VIEW_H / 2 - 6, 'LOADING', { fontFamily: FONT, fontStyle: '700', fontSize: '12px', color: '#8a7aa8', resolution: 2 }).setOrigin(0.5);
     this.load.on('progress', (v: number) => (bar.width = 200 * v));
     Sound.preload(this);
     Ads.loadingStart();

@@ -77,4 +77,8 @@ pal=sheet.quantize(colors=int(flags.get("--colors",32)),method=Image.Quantize.ME
 for p,im in zip(outs,ims):
     q=im.convert("RGB").quantize(palette=pal,dither=Image.Dither.NONE).convert("RGB"); a=np.asarray(im).copy(); a[...,:3]=np.asarray(q)
     a[np.asarray(im)[...,3]==0]=0; Image.fromarray(a).save(p)
+# guard: nothing may touch the left, right or top edge (the bottom row is the ground); widen with --w/--h on the first run
+for p in outs:
+    al=np.asarray(Image.open(p))[...,3]>0
+    if al[:,0].any() or al[:,-1].any() or al[0].any(): sys.exit(f"CUT at canvas edge: {p}")
 print("frames",idx)
