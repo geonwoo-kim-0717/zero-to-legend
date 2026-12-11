@@ -18,6 +18,8 @@ export interface CardTag {
 export interface CardInfo {
   /** 소켓 칩: 주무기·보조무기·신경·안구… */
   slot: string;
+  /** 장착 부위 카드인지 (아이템·강화 카드). 참이면 slot을 그림 아래 흰 띠로 크게 보여 줌 (사용자 선택 시안 C) */
+  part?: boolean;
   /** 한두 줄 설명 */
   short: string;
   tags: CardTag[];
@@ -95,6 +97,7 @@ export function itemCard(o: {
   }
   return {
     slot: slotName(o.kind, o.id),
+    part: true,
     short: shortText(o.id, o.lv, r.id) ?? (o.kind === 'weapon' ? ((weaponsData as Record<string, { desc: string }>)[o.id]?.desc ?? '') : itemText(o.id, o.lv, r.id)),
     tags: out,
     foot: { left: o.cur ? `⇄ ${o.cur.name}` : t('card.empty'), right: `Lv ${o.lv}` },
@@ -136,6 +139,7 @@ export function recommend(o: { id: string; tags: CardTag[]; equipped?: ReadonlyS
 export function upgradeCard(o: { kind: ItemKind; id: string; rarity: Rarity; tags: string[]; lv: number; desc: string }): CardInfo {
   return {
     slot: slotName(o.kind, o.id),
+    part: true,
     short: o.desc,
     tags: o.tags.map((tag) => ({ tag })),
     foot: { left: t('card.upgrade'), right: `Lv ${o.lv} → ${o.lv + 1}` },

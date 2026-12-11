@@ -178,7 +178,8 @@ export class LevelUpUI {
       // 칩 줄: 소켓 + 태그
       const chipY = nameY + 24;
       const chips: { label: string; color: number; up: boolean; slot: boolean }[] = [];
-      if (info.slot) chips.push({ label: info.slot, color: 0xb8a8d8, up: false, slot: true });
+      // 장착 부위는 태그와 헷갈리지 않게 칩 줄에서 빼고 그림 아래 흰 띠로 (테스터 피드백 → 사용자 선택 시안 C)
+      if (info.slot && !info.part) chips.push({ label: info.slot, color: 0xb8a8d8, up: false, slot: true });
       for (const tg of info.tags) chips.push({ label: tg.up ? `${tagName(tg.tag)} ▲${tg.up}` : tagName(tg.tag), color: TAG_COLOR[tg.tag] ?? 0xb8a8d8, up: !!tg.up, slot: false });
       const chipTexts = chips.map((ch) => txt(0, chipY, ch.label, 9, hex(ch.color), { strokeThickness: 0, fontStyle: ch.up ? 'bold' : 'bold' }).setOrigin(0, 0));
       const pad = 4;
@@ -306,6 +307,13 @@ export class LevelUpUI {
         const pic = add(s.add.image(Math.round(cx), Math.round(hy), key), D + 3);
         // 늘리면 픽셀 테두리가 들쭉날쭉해지므로 정수 배율만 (48px 그림은 그대로)
         pic.setScale(Math.max(1, Math.floor(48 / Math.max(pic.width, pic.height))));
+      }
+
+      // 장착 부위: 그림 원판 아래에 걸친 흰 띠 (검은 굵은 글씨)
+      if (info.part && info.slot) {
+        const py = hy + (compact ? 27 : 31) - 2;
+        const pt = txt(cx, py, info.slot, 10, '#0a0614', { strokeThickness: 0, fontStyle: '900' }, D + 5).setOrigin(0.5);
+        add(s.add.rectangle(cx, py, pt.width + 14, 14, 0xffffff, 1).setStrokeStyle(1.5, 0x0a0614, 1), D + 4);
       }
 
       // 아래 줄: ⇄ 교체 대상 · Lv
