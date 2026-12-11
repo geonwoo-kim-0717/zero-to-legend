@@ -1,5 +1,5 @@
 """Boss clip (side view, flat magenta, in place) -> pixel frames at ONE fixed scale per boss.
-usage: boss_vid.py <clip.mp4> <out_prefix> <scale_file> <N> [start end] [--loop]
+usage: boss_vid.py <clip.mp4> <out_prefix> <scale_file> <N> [start end] [--loop] [--cw=W --ch=H]
 scale_file holds "src_px_per_game_px canvas_w canvas_h" for the boss; it is written on the first (walk) run from --height H.
 Every motion of a boss uses the same scale file, so sizes never drift between motions; feet sit on the canvas bottom row."""
 import sys, os, glob, subprocess, numpy as np, cv2
@@ -43,6 +43,7 @@ elif "--loop" in flags:
     s,e=best[1],best[1]+best[2]; print("loop",s,e)
 else: s,e=0,len(fs)
 idx=[s+round(i*(e-s)/N) for i in range(N)] if "--loop" in flags or len(args)>5 else [round(i*(len(fs)-1)/(N-1)) for i in range(N)]
+if "--idx" in flags: idx=[int(v) for v in flags["--idx"].split(",")]   # hand-picked source frames (skip bad ones)
 frames=[key(fs[i]) for i in idx]
 if not os.path.exists(scf):
     H=int(flags["--height"]); ys,_=np.where(frames[0][1]); hsrc=ys.max()-ys.min()+1
@@ -50,8 +51,12 @@ if not os.path.exists(scf):
     W=int(flags.get("--w",H+16)); Hc=int(flags.get("--h",H+8))
     open(scf,"w").write(f"{k} {W} {Hc}"); print("scale",k,W,Hc)
 k,W,Hc=open(scf).read().split(); k=float(k); W=int(W); Hc=int(Hc)
+# attack motions may need a wider/taller canvas than the walk; the scale stays the scale file's
+if "--cw" in flags: W=int(flags["--cw"])
+if "--ch" in flags: Hc=int(flags["--ch"])
 # common ground line and horizontal anchor (head x of frame 0) in source px
 ground=int(np.median([np.where(m)[0].max() for _,m in frames]))
+if "--ground" in flags: ground=int(flags["--ground"])   # jumps: the median frame may be airborne
 def headx(m):
     ys,xs=np.where(m); t=ys.min(); H=ys.max()-t; band=m[t:t+max(2,int(H*0.15))]; return np.where(band)[1].mean()
 hx=headx(frames[0][1]) if "--anchor" not in flags else float(flags["--anchor"])

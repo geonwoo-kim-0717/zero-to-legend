@@ -145,7 +145,7 @@ export function pickBasili(s: BasiliSense): { act: BasiliAct; scores: Record<Bas
 }
 
 // ─── 그레고르(2챕터 중간보스) ───
-export type GregorAct = 'walk' | 'charge' | 'sweep' | 'drop' | 'summon';
+export type GregorAct = 'walk' | 'charge' | 'sweep' | 'drop' | 'summon' | 'magnet';
 
 export interface GregorSense {
   d: number;
@@ -177,9 +177,11 @@ export function pickGregor(s: GregorSense): { act: GregorAct; scores: Record<Gre
   // 컨테이너 낙하: 멀거나, 멈춰 있거나 도망칠 때
   const drop = ramp(s.d, R.dropMin, R.dropMin + R.soft * 2) * ready * (0.6 + 0.4 * Math.max(opening, s.fleeing)) * Z.w.drop;
   const summon = ramp(s.sinceSummon, B.summonMin, B.summonMax) * (1 - s.minions) ** 1.5 * Z.w.summon;
+  // 전자석 집게: 팔 훑기에 안 닿는 중간~먼 거리, 도망칠수록 올라감 (끌어온 뒤 팔 훑기 콤보)
+  const magnet = band(s.d, R.magnetMin, R.magnetMax, R.soft) * ready * (0.7 + 0.3 * s.fleeing) * Z.w.magnet;
   const cb = s.combo ?? [];
   const walk = (cb.length ? B.combo.walk : B.walkBase + B.walkIdle * (1 - ready)) * B.w.walk;
-  const scores: Record<GregorAct, number> = { walk: clamp01(walk), charge: clamp01(charge), sweep: clamp01(sweep), drop: clamp01(drop), summon: clamp01(summon) };
+  const scores: Record<GregorAct, number> = { walk: clamp01(walk), charge: clamp01(charge), sweep: clamp01(sweep), drop: clamp01(drop), summon: clamp01(summon), magnet: clamp01(magnet) };
   const C = s.p2 ? B.combo.weight2 : B.combo.weight;
   const CR = B.combo.range.gregor as Record<string, number[]>;
   for (const a of cb as GregorAct[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C));

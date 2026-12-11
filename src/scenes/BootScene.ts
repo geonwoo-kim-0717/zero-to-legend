@@ -133,6 +133,8 @@ const SHEETS: Record<string, [number, number, number, number]> = {
   fx_shield_bash: [64, 40, 8, 3],
   fx_baton_slash: [136, 104, 10, 3],
   fx_hack_pulse: [64, 48, 10, 3],
+  // 그레고르 전자석 원뿔 (pixelfx_zerolegend/magnet-pull, 15fps 고리). 원점 = 집게 끝 (4, 142), 오른쪽을 향함
+  fx_magnet_pull: [308, 284, 15, 4],
   fx_sniper_muzzle: [96, 72, 23, 5],
   fx_boss_muzzle: [24, 30, 5, 5],
   fx_boss_stomp: [208, 172, 37, 8],

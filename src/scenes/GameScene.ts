@@ -27,6 +27,7 @@ import type { GameContext, Stats, DamageTag, FxOpts } from '../weapons/types';
 import meta from '../data/meta.json';
 import zonesData from '../data/zones.json';
 import midbossAnim from '../data/midboss_anim.json';
+import midboss2Anim from '../data/midboss2_anim.json';
 import bossAnim from '../data/boss_anim.json';
 import boss2Anim from '../data/boss2_anim.json';
 import wavesData from '../data/waves.json';
@@ -125,7 +126,9 @@ const HACK_FX_DUR = 0.5;
 const HACK_FX_FLASH = 0.08;
 /** 궤도 폭격 광선·빛이 남는 시간 (초) */
 const ORBITAL_HIT = 0.3;
-type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy';
+/** 그레고르 컨테이너 호출 손짓 시간 (초): call 그림 10장을 이 시간에 한 번 */
+const GREGOR_CALL_TIME = 0.8;
+type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
   tank: { ms: [90, 110, 140, 70, 90, 120, 110, 100], size: [54, 48], fxStart: 4, anchor: [47, 27], fx: 'fx_shield_bash', fxN: 8, fxSize: [64, 40], pivot: [32, 18] },
@@ -179,7 +182,9 @@ type Xm4Def = {
   walkInSpeed: number;
   p2: { plasmaShots: number; plasmaWarn: number; missileCount: number };
 };
-type GregorDef = { drop: { count: number; countRage: number; spread: number; warn: number; radius: number; damage: number; height: number; stagger: number }; sweep: { angle: number; range: number; aim: number; swing: number; damage: number; knock: number } };
+type GregorDef = { drop: { count: number; countRage: number; spread: number; warn: number; radius: number; damage: number; height: number; stagger: number }; sweep: { angle: number; range: number; aim: number; swing: number; damage: number; knock: number }; magnet?: MagnetDef };
+/** 그레고르 전자석 집게 (game.json bosses[].gregor.magnet) */
+type MagnetDef = { angle: number; range: number; aim: number; lockBefore: number; pull: number; tick: number; step: number; stopDist: number };
 /** 보스 클로즈업 연출 (game.json bosses[].cine): 등장·2페이즈 대사(문구 키), 확대 배율, 대사 한 줄 시간, 말풍선 높이 */
 type CineDef = { intro?: string[]; p2?: string[]; zoom: number; lineTime: number; lift: number; standFrame?: number };
 /** 분노 (game.json bosses[].enrage) */
@@ -187,7 +192,7 @@ type EnrageDef = { at: number; mul: number; tint: string };
 /** 보스 동작별 프레임 설정 (game.json bosses[].anim) */
 type BossAnim = { walkFps: number; scale: number; motionScale: Record<string, number>; footY: number; chargeWind: number[]; chargeFlash: number; chargeRun: number[]; chargeFlashTime: number };
 /** 아트가 주는 보스 동작별 프레임 정보 (프레임 수·캔버스 크기·허리 위치) */
-const BOSS_ANIM: Record<string, Record<string, { frames: number; w: number; h: number; originX: number; originY: number }>> = { midboss: midbossAnim, boss: bossAnim as never };
+const BOSS_ANIM: Record<string, Record<string, { frames: number; w: number; h: number; originX: number; originY: number }>> = { midboss: midbossAnim, boss: bossAnim as never, midboss2: midboss2Anim as never };
 /** 그림 한 장 안의 점 목록 (프레임별 [x,y], 없으면 null) */
 type FramePts = (number[] | null)[];
 type SwingDef = { range: number; reach: number; windup: number; recover: number; cd: number; damageMul: number };
@@ -3209,6 +3214,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 입력 버튼(보조무기·대시·OS)과 조준점은 전투 중에만
     this.controls?.setVisible(this.state === 'play');
     this.syncInvButton();
+    this.gregorBeam?.setVisible(false);
     // 포털에 '지금 조작 중인지' 알림 (레벨업·대화·일시정지·이월 화면은 플레이 아님)
     Ads.setPlaying(this.state === 'play');
     this.syncOdFx();
@@ -5776,6 +5782,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 보스 모션: 걷기 2프레임, 돌진 예고(떨림), 돌진 자세, 코어는 둥실 떠 있음 */
   private animateBoss(b: Enemy, def: BossDef, dt: number): void {
     if (this.animateXm4(b, def, dt)) return;
+    if (this.animateGregorFrames(b, def, dt)) return;
     if (this.animateBossFrames(b, def, dt)) return;
     if (this.animateBasiliFrames(b, def, dt)) return;
     const ph = this.bossPhase;
@@ -5902,6 +5909,61 @@ export class GameScene extends Phaser.Scene implements GameContext {
     b.sprite.setPosition(b.x + jitter, b.y + A.footY - lift);
     this.drawHook(b, def);
     return true;
+  }
+
+  /**
+   * 그레고르(midboss2) 동작별 프레임 (midboss2_anim.json: walk·call·sweep). 아직 영상이 없는 동작은 가까운 장면으로:
+   * 돌진 예고 = 팔 훑기 첫 장들(집게를 뒤로 뺌), 돌진·전자석 = 팔 훑기 마지막 장(집게를 앞으로 뻗음), 컨테이너 호출 = call
+   */
+  private animateGregorFrames(b: Enemy, def: BossDef, dt: number): boolean {
+    const A = (def as { anim?: BossAnim }).anim;
+    const M = BOSS_ANIM[def.id];
+    if (def.id !== 'midboss2' || !A || !M?.sweep || !this.textures.exists('midboss2_walk_00')) return false;
+    const gz = (def as { gregor?: GregorDef }).gregor;
+    const rage = this.bossEnraged ? ((def as { enrage?: EnrageDef }).enrage?.mul ?? 1) : 1;
+    const span = (r: number[], k: number) => r[0] + Math.min(r[1] - r[0], Math.floor(Phaser.Math.Clamp(k, 0, 0.999) * (r[1] - r[0] + 1)));
+    const ph = this.bossPhase;
+    const last = M.sweep.frames - 1;
+    let motion = 'sweep';
+    let idx = last;
+    if (ph === 'aim') idx = span([0, 2], 1 - this.bossTimer / (def.aimTime / rage));
+    else if (ph === 'charge') idx = last;
+    else if (ph === 'sweepAim' && gz) idx = span([0, 3], 1 - this.bossTimer / (gz.sweep.aim / rage));
+    else if (ph === 'sweep' && gz) idx = span([4, last], 1 - this.bossTimer / gz.sweep.swing);
+    else if (ph === 'magnetAim' && gz?.magnet) idx = span([6, last], 1 - this.bossTimer / (gz.magnet.aim / rage));
+    else if (ph === 'magnet') idx = last;
+    else if (ph === 'drop' && M.call) {
+      motion = 'call';
+      idx = span([0, M.call.frames - 1], 1 - this.bossTimer / GREGOR_CALL_TIME);
+    } else {
+      motion = 'walk';
+      b.walkPh = (b.walkPh + dt * A.walkFps) % M.walk.frames;
+      idx = Math.floor(b.walkPh);
+    }
+    const key = `midboss2_${motion}_${String(idx).padStart(2, '0')}`;
+    if (!this.textures.exists(key)) return false;
+    if (b.sprite.texture.key !== key) b.sprite.setTexture(key);
+    const aimed = ph === 'aim' || ph === 'charge' || ph === 'sweepAim' || ph === 'sweep' || ph === 'magnetAim' || ph === 'magnet';
+    const flip = aimed ? this.bossDir.x < 0 : this.player.x < b.x;
+    const ox = M[motion].originX;
+    b.sprite.setFlipX(flip).setOrigin(flip ? 1 - ox : ox, 1);
+    if (!this.tweens.isTweening(b.sprite)) b.sprite.setScale(this.bossAnimScale(def, motion));
+    b.footOff = A.footY;
+    const jitter = (ph === 'aim' || ph === 'magnetAim') && !Settings.reducedFx ? (Math.random() - 0.5) * 2 : 0;
+    b.sprite.setPosition(b.x + jitter, b.y + A.footY);
+    return true;
+  }
+
+  /** 그레고르 집게 끝 (월드 좌표): 팔 훑기 그림의 claw 점. 다른 그림이면 마지막 장 기준 */
+  private gregorClaw(b: Enemy): { x: number; y: number } {
+    const M = BOSS_ANIM.midboss2?.sweep as { frames: number; w: number; h: number; originX: number; claw?: number[][] } | undefined;
+    const sp = b.sprite;
+    const f = Number(sp.texture.key.match(/^midboss2_sweep_(\d+)$/)?.[1] ?? (M ? M.frames - 1 : 0));
+    const ce = M?.claw?.[f];
+    if (!M || !ce || !sp.texture.key.startsWith('midboss2_sweep_')) return { x: b.x + this.bossDir.x * 30, y: b.y - 10 };
+    const lx = (sp.flipX ? M.w - ce[0] : ce[0]) - sp.originX * M.w;
+    const ly = ce[1] - sp.originY * M.h;
+    return { x: sp.x + lx * sp.scaleX, y: sp.y + ly * sp.scaleY };
   }
 
   /** 보스 표시 배율 (동작별 프레임 그림이면 그 동작 배율까지) */
@@ -6560,6 +6622,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** 그레고르 컨테이너: 떨어질 자리, 남은 시간, 이미 떨어졌는지 */
   private containers: { x: number; y: number; t: number; hit: boolean; img?: Phaser.GameObjects.Image }[] = [];
+  /** 그레고르 전자석 원뿔 그림 (fx_magnet_pull). 매 프레임 감추고, 끌어당기는 동안만 updateGregor가 켠다 */
+  private gregorBeam: Phaser.GameObjects.Image | null = null;
+  /** 전자석: 다음 끌어당김까지 남은 시간 (초) */
+  private magnetTick = 0;
 
   /** 그레고르 컨테이너 모두 치움 (그림까지) */
   private clearContainers(): void {
@@ -7146,6 +7212,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.bossPhase = 'aim';
             this.bossTimer = def.aimTime / rage;
             this.bossCharges = 1;
+          } else if (act === 'magnet' && gz.magnet) {
+            this.bossPhase = 'magnetAim';
+            this.bossTimer = gz.magnet.aim / rage;
+            this.magnetTick = 0;
+            Sound.play('bosscharge');
           } else if (act === 'sweep') {
             this.bossPhase = 'sweepAim';
             this.bossTimer = gz.sweep.aim / rage;
@@ -7159,7 +7230,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
               this.containers.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * 0.7, t: gz.drop.warn / rage + i * gz.drop.stagger, hit: false });
             }
             this.bossPhase = 'drop';
-            this.bossTimer = 0.6;
+            this.bossTimer = GREGOR_CALL_TIME;
             this.bossPulse(b);
             Sound.play('bosswarn');
           }
@@ -7170,6 +7241,58 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (ph === 'drop') {
       // 손짓(조준 그림)으로 크레인을 부르는 짧은 동작
       if (this.bossTimer <= 0) toWalk();
+      return true;
+    }
+    if ((ph === 'magnetAim' || ph === 'magnet') && gz.magnet) {
+      const M = gz.magnet;
+      const half = Phaser.Math.DegToRad(M.angle / 2);
+      // 예고 동안 집게가 플레이어를 따라가다가 lockBefore초 전에 방향을 굳힌다
+      if (ph === 'magnetAim' && this.bossTimer > M.lockBefore) {
+        const tx = (this.untrackedElite ? this.decoy.x : p.x) - b.x;
+        const ty = (this.untrackedElite ? this.decoy.y : p.y) - b.y;
+        const l = Math.hypot(tx, ty) || 1;
+        this.bossDir = { x: tx / l, y: ty / l };
+      }
+      const a0 = Math.atan2(this.bossDir.y, this.bossDir.x);
+      const c = this.gregorClaw(b);
+      if (ph === 'magnetAim') {
+        const k = Phaser.Math.Clamp(1 - this.bossTimer / (M.aim / rage), 0, 1);
+        this.fx.fillStyle(0x58a6ff, MARK_A * (0.08 + 0.18 * k)).slice(c.x, c.y, M.range, a0 - half, a0 + half, false).fillPath();
+        this.fx.lineStyle(2, 0x58a6ff, MARK_A * (0.5 + Math.sin(this.elapsed * 30) * 0.3)).slice(c.x, c.y, M.range, a0 - half, a0 + half, false).strokePath();
+        this.glow(c.x, c.y, 30 + 30 * k, 0x58a6ff, 0.5 * k);
+        if (this.bossTimer <= 0) {
+          this.bossPhase = 'magnet';
+          this.bossTimer = M.pull;
+          this.magnetTick = 0;
+          Sound.play('glitch');
+        }
+        return true;
+      }
+      // 끌어당김: tick초마다 원뿔 안(대시 중 제외)이면 집게 쪽으로 step px. stopDist 안까지 끌려오면 바로 끝내고 팔 훑기로 이어짐
+      if (!this.gregorBeam) this.gregorBeam = this.add.image(0, 0, 'fx_magnet_pull', '0').setOrigin(4 / 308, 0.5).setBlendMode(Phaser.BlendModes.ADD);
+      this.gregorBeam.setVisible(this.textures.exists('fx_magnet_pull')).setPosition(c.x, c.y).setRotation(a0).setDepth(b.sprite.depth + 0.1).setFrame(String(Math.floor(this.elapsed * 15) % 15));
+      this.glow(c.x, c.y, 70, 0x58a6ff, 0.9);
+      this.glow(c.x + Math.cos(a0) * M.range * 0.5, c.y + Math.sin(a0) * M.range * 0.5, 110, 0x58a6ff, 0.35);
+      this.magnetTick -= dt;
+      let close = false;
+      while (this.magnetTick <= 0) {
+        this.magnetTick += M.tick;
+        const px = p.x - c.x;
+        const py = p.y - c.y;
+        const pd = Math.hypot(px, py);
+        const diff = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(py, px) - a0));
+        if (pd <= M.stopDist) close = true;
+        else if (pd <= M.range && diff <= half && !p.dashing) {
+          const step = Math.min(M.step, pd - M.stopDist);
+          p.x -= (px / pd) * step;
+          p.y -= (py / pd) * step;
+        }
+      }
+      if (close || this.bossTimer <= 0) {
+        this.bossLastKind = 'magnet';
+        toWalk();
+        this.bossThinkT = close ? 0 : this.bossThinkT;
+      }
       return true;
     }
     if (ph === 'sweepAim' || ph === 'sweep') {
