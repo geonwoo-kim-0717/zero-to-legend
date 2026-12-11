@@ -617,9 +617,17 @@ export class LevelUpUI {
       return { g, lt };
     };
     /** 머리줄(왼쪽 칩이나 이름 + 오른쪽 짧은 글) + 아래 효과 문장(10px 들여 줄바꿈). 물체 x는 판 안쪽 기준 */
-    const entry = (head: Row['parts'], body: string, bodyColor: string) => {
+    const entry = (head: Row['parts'], body: string, bodyColor: string, subs: string[] = []) => {
       const bt = txt(10, 0, body, 9.5, bodyColor, { wordWrap: { width: colW - 10, useAdvancedWrap: true }, lineSpacing: 1 });
-      row(15 + bt.height + 4, [...head, { o: bt, dy: 15 }]);
+      const parts: Row['parts'] = [...head, { o: bt, dy: 15 }];
+      // 이미 켜진 하위 단계: 한 톤 낮고 작게, 본문 아래 한 줄씩 (줄 높이에 넣어 스크롤과 겹치지 않게)
+      let h = 15 + bt.height + 2;
+      for (const line of subs) {
+        const st = txt(10, 0, line, 8.5, '#a8b8c8', { wordWrap: { width: colW - 10, useAdvancedWrap: true } });
+        parts.push({ o: st, dy: h });
+        h += st.height + 1;
+      }
+      row(h + 2, parts);
     };
 
     const tagRows = [...v.tagCount].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
@@ -638,7 +646,12 @@ export class LevelUpUI {
         const a = top[tag];
         const { g, lt } = chip(tag, true);
         const lv = txt(52, 1, t('syn.tier', { n: a.count }), 10, hex(TAG_COLOR[tag] ?? 0xe8f7ff), { fontStyle: 'bold' });
-        entry([{ o: g, dy: 0 }, { o: lt, dy: 1 }, { o: lv, dy: 1 }], tierShort(tag, a.count, a.text), '#e8f7ff');
+        // 단계 효과는 겹쳐 쌓이므로(build.json: 단계마다 다른 hook) 아래 단계도 모두 켜져 있음: 높은 단계부터 내려가며 보여 줌
+        const subs = v.tiers
+          .filter((tr) => tr.tag === tag && tr.count < a.count)
+          .sort((x, y) => y.count - x.count)
+          .map((tr) => t('syn.subTier', { n: tr.count, text: tierShort(tag, tr.count, tr.text) }));
+        entry([{ o: g, dy: 0 }, { o: lt, dy: 1 }, { o: lv, dy: 1 }], tierShort(tag, a.count, a.text), '#e8f7ff', subs);
       }
       for (const c of v.combos) {
         const { g, lt } = comboBadge(true);
