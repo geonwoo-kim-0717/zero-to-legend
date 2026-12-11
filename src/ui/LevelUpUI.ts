@@ -4,7 +4,8 @@ import { Sound } from '../systems/Sound';
 import { VIEW_W, VIEW_H } from '../config';
 import type { Choice } from '../systems/Progression';
 import type { CardInfo } from './cardInfo';
-import { tagName } from './synergyText';
+import { tagName, tierShort, comboName, comboShort, tagProgress, nearCombos } from './synergyText';
+import type { ActiveTier, ActiveCombo } from '../systems/Loadout';
 import { t, I18n } from '../i18n';
 
 /** 태그 색 (시안 확정본) */
@@ -80,6 +81,15 @@ export interface CardLayoutOpts {
   titleColor?: string;
   dimmed?: boolean[];
 }
+/** [시너지] 보기에 넘길 것 (GameScene의 kit 그대로 + 장착 id) */
+export interface SynergyView {
+  tagCount: ReadonlyMap<string, number>;
+  tiers: readonly ActiveTier[];
+  combos: readonly ActiveCombo[];
+  /** 장착 중인 무기·사이버웨어 id (하나만 빠진 조합 찾기) */
+  have: ReadonlySet<string>;
+}
+
 /** show()가 돌려주는 카드 자리 (그 아래에 버튼을 붙일 때) */
 export interface CardLayout {
   xs: number[];
@@ -98,6 +108,10 @@ export class LevelUpUI {
   private tweens: Phaser.Tweens.Tween[] = [];
   private keyHandler?: (e: KeyboardEvent) => void;
   private guardFn?: (i: number, act: () => void) => void;
+  /** [시너지] 보기 데이터 (GameScene이 넣음, 없으면 버튼 안 보임) */
+  synergy?: () => SynergyView;
+  private synObjs: Phaser.GameObjects.GameObject[] = [];
+  private synOff?: () => void;
 
   /** 교체 카드면 첫 번째 누름은 확인 띠만 띄우고, 같은 카드를 한 번 더 누르면 act (상점 구매 버튼도 이걸 씀) */
   guard(i: number, act: () => void): void {
@@ -461,7 +475,31 @@ export class LevelUpUI {
     }
     if (rerolls > 0) button(both ? VIEW_W / 2 - 70 : VIEW_W / 2, t('lvl.reroll', { n: rerolls }), '#00f0ff', 99, onReroll);
 
+    // [시너지] 토글 (상점처럼 좁은 배치에서는 안 둠): 왼쪽 위 구석, 누르면 지금 시너지 보기가 열림
+    if (this.synergy && !opts.tight) {
+      const sb = txt(10, 30, t('syn.btn'), 11, '#00f0ff', { backgroundColor: '#120a24', padding: { x: 8, y: 5 }, strokeThickness: 0 }, D + 6).setOrigin(0, 0.5);
+      sb.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-6, -6, sb.width + 12, sb.height + 12), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+      sb.on('pointerdown', () => (armed = 97));
+      sb.on('pointerover', () => sb.setColor('#e8f7ff'));
+      sb.on('pointerout', () => sb.setColor('#00f0ff'));
+      sb.on('pointerup', () => {
+        if (armed === 97) this.toggleSyn();
+        armed = -1;
+      });
+      const fr = add(s.add.graphics(), D + 7);
+      fr.lineStyle(1, 0x00f0ff, 0.7).strokeRect(sb.x + 0.5, sb.y - sb.height / 2 + 0.5, sb.width - 1, sb.height - 1);
+    }
+
     this.keyHandler = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' && this.synergy && !opts.tight) {
+        e.preventDefault();
+        this.toggleSyn();
+        return;
+      }
+      if (this.synObjs.length) {
+        if (e.key === 'Escape') this.closeSyn();
+        return; // 시너지 보기가 열린 동안 카드·리롤·포기 키는 막음
+      }
       const k = Number(e.key);
       if (k >= 1 && k <= choices.length) this.guard(k - 1, () => onPick(k - 1));
       else if ((e.key === 'r' || e.key === 'R') && rerolls > 0) onReroll();
@@ -473,13 +511,205 @@ export class LevelUpUI {
 
   /** 잠깐 키 입력을 막음 (카드 위에 인벤토리를 띄운 동안) */
   suspendKeys(on: boolean): void {
+    if (on) this.closeSyn();
     if (!this.keyHandler) return;
     const kb = this.scene.input.keyboard!;
     kb.off('keydown', this.keyHandler);
     if (!on) kb.on('keydown', this.keyHandler);
   }
 
+  private toggleSyn(): void {
+    if (this.synObjs.length) this.closeSyn();
+    else this.openSyn();
+    Sound.play('hover');
+  }
+
+  private closeSyn(): void {
+    this.synOff?.();
+    this.synOff = undefined;
+    for (const o of this.synObjs) o.destroy();
+    this.synObjs = [];
+  }
+
+  /**
+   * 지금 시너지 보기: 발동 중(태그 단계·조합, 네온 색) → 진행 중(태그 n/다음, 하나만 빠진 조합, 흐린 색).
+   * 바깥(어두운 막)을 누르거나 Tab·Esc로 닫힘. 막이 맨 위에서 입력을 받아 뒤 카드는 눌리지 않음.
+   * 줄이 넘치면 끌기·휠로 스크롤 (줄 단위로 보이기/숨기기, 마스크 없이)
+   */
+  private openSyn(): void {
+    const v = this.synergy?.();
+    if (!v) return;
+    this.closeSyn();
+    const s = this.scene;
+    const D = 330;
+    const en = I18n.lang === 'en';
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T, depth = D + 2): T => {
+      (o as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor(0);
+      (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(depth);
+      this.synObjs.push(o);
+      return o;
+    };
+    const txt = (x: number, y: number, str: string, size: number, color: string, extra: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) =>
+      add(s.add.text(x, y, str, { ...BASE_TEXT, fontSize: `${size}px`, color, strokeThickness: 0, ...extra }));
+
+    // 바깥 막: 누르면 닫힘 (누른 채로 들어온 손가락은 무시)
+    let armed = false;
+    const veil = add(s.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x000000, 0.55).setOrigin(0), D);
+    veil.setInteractive();
+    veil.on('pointerdown', () => (armed = true));
+    veil.on('pointerup', () => {
+      if (armed) {
+        this.closeSyn();
+        Sound.play('hover');
+      }
+      armed = false;
+    });
+
+    const PW = Math.min(360, VIEW_W - 32);
+    const PX = Math.round((VIEW_W - PW) / 2);
+    const PY = 46;
+    const PAD = 12;
+    const colW = PW - PAD * 2 - 8; // 오른쪽 스크롤 막대 자리
+    const headH = 26;
+    const footH = 18;
+    const maxH = VIEW_H - PY - 26;
+
+    // 줄 만들기: 각 줄은 (위치 기준 y, 높이, 그 줄 물체들과 줄 안 y)
+    type Row = { y: number; h: number; parts: { o: Phaser.GameObjects.Text | Phaser.GameObjects.Graphics; dy: number }[] };
+    const rows: Row[] = [];
+    let cy = 0;
+    const row = (h: number, parts: Row['parts']) => {
+      rows.push({ y: cy, h, parts });
+      cy += h;
+    };
+    const section = (label: string) => {
+      if (rows.length) cy += 6;
+      const tt = txt(0, 0, label, 10, '#b8a8d8').setLetterSpacing(1);
+      row(16, [{ o: tt, dy: 0 }]);
+    };
+    const chip = (tag: string, on: boolean) => {
+      const tc = TAG_COLOR[tag] ?? 0xb8a8d8;
+      const g = add(s.add.graphics());
+      g.fillStyle(tc, on ? 0.22 : 0.06).fillRect(0, 0, 44, 13);
+      g.lineStyle(1, tc, on ? 0.95 : 0.35).strokeRect(0.5, 0.5, 43, 12);
+      const lt = txt(22, 1, tagName(tag), en ? 7.5 : 9, on ? hex(tc) : '#6a5a88').setOrigin(0.5, 0);
+      return { g, lt };
+    };
+    /** 머리줄(왼쪽 칩이나 이름 + 오른쪽 짧은 글) + 아래 효과 문장(10px 들여 줄바꿈). 물체 x는 판 안쪽 기준 */
+    const entry = (head: Row['parts'], body: string, bodyColor: string) => {
+      const bt = txt(10, 0, body, 9.5, bodyColor, { wordWrap: { width: colW - 10, useAdvancedWrap: true }, lineSpacing: 1 });
+      row(15 + bt.height + 4, [...head, { o: bt, dy: 15 }]);
+    };
+
+    const tagRows = [...v.tagCount].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    const top: Record<string, ActiveTier> = {};
+    for (const tr of v.tiers) if (!top[tr.tag] || top[tr.tag].count < tr.count) top[tr.tag] = tr;
+    const actTags = tagRows.filter(([tag]) => top[tag]);
+    const near = nearCombos(v.have, v.combos.map((c) => c.id));
+    const prog = tagRows
+      .map(([tag, n]) => ({ tag, n, next: tagProgress(tag, n).next }))
+      .filter((p): p is { tag: string; n: number; next: number } => p.next !== undefined)
+      .sort((a, b) => a.next - a.n - (b.next - b.n) || b.n - a.n);
+
+    if (actTags.length || v.combos.length) {
+      section(t('syn.secOn'));
+      for (const [tag] of actTags) {
+        const a = top[tag];
+        const { g, lt } = chip(tag, true);
+        const lv = txt(52, 1, t('syn.tier', { n: a.count }), 10, hex(TAG_COLOR[tag] ?? 0xe8f7ff), { fontStyle: 'bold' });
+        entry([{ o: g, dy: 0 }, { o: lt, dy: 1 }, { o: lv, dy: 1 }], tierShort(tag, a.count, a.text), '#e8f7ff');
+      }
+      for (const c of v.combos) {
+        const nm = txt(0, 0, `★ ${comboName(c.name)}`, 10, '#ffb04a', { fontStyle: 'bold' });
+        entry([{ o: nm, dy: 0 }], comboShort(c.name, c.text), '#39ff88');
+      }
+    }
+    if (prog.length || near.length) {
+      section(t('syn.secProg'));
+      for (const p of prog) {
+        const { g, lt } = chip(p.tag, false);
+        const pg = add(s.add.graphics()).setPosition(52, 0);
+        const tc = TAG_COLOR[p.tag] ?? 0xb8a8d8;
+        for (let i = 0; i < p.next; i++) pg.fillStyle(i < p.n ? tc : 0xffffff, i < p.n ? 0.55 : 0.1).fillRect(i * 9, 0, 7, 5);
+        const ct = txt(52 + p.next * 9 + 4, 1, `${p.n}/${p.next}`, 10, '#8a7aa8', { fontStyle: 'bold' });
+        entry([{ o: g, dy: 0 }, { o: lt, dy: 1 }, { o: pg, dy: 4 }, { o: ct, dy: 1 }], t('syn.next', { n: p.next, text: tierShort(p.tag, p.next, '') }), '#7a6a98');
+      }
+      for (const c of near) {
+        const nm = txt(0, 0, `☆ ${c.name}`, 10, '#8a7aa8', { fontStyle: 'bold' });
+        entry([{ o: nm, dy: 0 }], t('syn.need', { name: c.missing }), '#c07a3a');
+      }
+    }
+    if (!rows.length) row(16, [{ o: txt(0, 0, t('syn.none'), 9.5, '#8a7aa8'), dy: 0 }]);
+
+    const viewH = Math.min(cy, maxH - headH - footH);
+    const PH = headH + viewH + footH;
+    // 판: 막보다 위, 판을 눌러도 닫히지 않음 (판 위 끌기 = 스크롤)
+    const panel = add(s.add.rectangle(PX, PY, PW, PH, 0x0a0614, 0.97).setOrigin(0).setStrokeStyle(1, 0x00f0ff, 0.9), D + 1);
+    panel.setInteractive();
+    const deco = add(s.add.graphics(), D + 1);
+    deco.fillStyle(0x00f0ff, 1).fillRect(PX, PY, 18, 2).fillRect(PX + PW - 18, PY + PH - 2, 18, 2);
+    deco.lineStyle(1, 0x00f0ff, 0.25).lineBetween(PX + PAD, PY + headH - 4, PX + PW - PAD, PY + headH - 4);
+    txt(PX + PAD, PY + 7, t('syn.panel'), 11, '#00f0ff', { fontStyle: 'bold' }).setLetterSpacing(1).setShadow(0, 0, '#00f0ff', 6, true, true);
+    const x = txt(PX + PW - PAD, PY + 6, '×', 12, '#8a7aa8').setOrigin(1, 0);
+    x.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-10, -8, x.width + 20, x.height + 16), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    x.on('pointerup', () => {
+      this.closeSyn();
+      Sound.play('hover');
+    });
+    txt(PX + PW / 2, PY + PH - footH + 3, t('syn.closeHint'), 8.5, '#5a4a78').setOrigin(0.5, 0);
+    const bar = add(s.add.graphics(), D + 3);
+
+    const X0 = PX + PAD;
+    const Y0 = PY + headH;
+    for (const r of rows) for (const p of r.parts) p.o.x += X0; // 판 안쪽 기준 x → 화면 x (한 번만)
+    const maxOff = Math.max(0, cy - viewH);
+    let off = 0;
+    const layout = () => {
+      for (const r of rows) {
+        const ry = r.y - off;
+        const show = ry >= -0.5 && ry + r.h <= viewH + 0.5;
+        for (const p of r.parts) p.o.setY(Y0 + ry + p.dy).setVisible(show);
+      }
+      bar.clear();
+      if (maxOff > 0) {
+        const bx = PX + PW - 6;
+        bar.fillStyle(0xffffff, 0.08).fillRect(bx, Y0, 3, viewH);
+        const th = Math.max(16, (viewH * viewH) / cy);
+        bar.fillStyle(0x00f0ff, 0.8).fillRect(bx, Y0 + ((viewH - th) * off) / maxOff, 3, th);
+      }
+    };
+    layout();
+
+    if (maxOff > 0) {
+      let dragY: number | null = null;
+      let startOff = 0;
+      panel.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        dragY = p.y;
+        startOff = off;
+      });
+      const move = (p: Phaser.Input.Pointer) => {
+        if (dragY === null || !p.isDown) return;
+        off = Phaser.Math.Clamp(startOff - (p.y - dragY), 0, maxOff);
+        layout();
+      };
+      const up = () => (dragY = null);
+      const wheel = (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+        off = Phaser.Math.Clamp(off + dy * 0.3, 0, maxOff);
+        layout();
+      };
+      s.input.on('pointermove', move);
+      s.input.on('pointerup', up);
+      s.input.on('wheel', wheel);
+      this.synOff = () => {
+        s.input.off('pointermove', move);
+        s.input.off('pointerup', up);
+        s.input.off('wheel', wheel);
+      };
+    }
+  }
+
   hide(): void {
+    this.closeSyn();
     for (const tw of this.tweens) tw.remove();
     this.tweens = [];
     for (const o of this.objs) o.destroy();

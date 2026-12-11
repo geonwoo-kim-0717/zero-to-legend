@@ -11,7 +11,7 @@ import { ITEMS, itemName, itemText, itemArt, type ItemKind } from '../systems/Bu
 import { weaponTags, itemTags, type Sock, type ActiveTier, type ActiveCombo } from '../systems/Loadout';
 import { shortText } from './cardInfo';
 import { TAG_COLOR } from './LevelUpUI';
-import { tagName, tierShort, comboName, comboShort, chipStat } from './synergyText';
+import { tagName, tierShort, comboName, comboShort, chipStat, nearCombos } from './synergyText';
 import { CHIPSETS, chipName } from '../systems/Chipsets';
 import { CHIP_COLOR } from './ChipArt';
 import { I18n, t } from '../i18n';
@@ -421,14 +421,7 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     // 조합: 켜진 것 → 하나만 빠진 것 (최대 2줄)
     const lines: { name: string; text: string; on: boolean }[] = d.combos.map((c) => ({ name: comboName(c.name), text: comboShort(c.name, en ? 'active' : '발동 중'), on: true }));
     const have = new Set<string>([...d.weapons.map((w) => w.id), ...[...d.sockets.values()].map((k) => k.id)]);
-    for (const c of Object.values(build.combos as Record<string, { name: string; needs: string[]; enabled?: boolean }>)) {
-      if (c.enabled === false || d.combos.some((a) => a.name === c.name)) continue;
-      const miss = c.needs.filter((id) => !have.has(id));
-      if (miss.length !== 1 || miss.length === c.needs.length) continue;
-      const id = miss[0];
-      const nm = ITEMS[id] ? itemName(ITEMS[id].kind as ItemKind, id) : ((weaponsData as Record<string, { name: string }>)[id]?.name ?? id);
-      lines.push({ name: comboName(c.name), text: en ? `needs ${nm}` : `${nm} 필요`, on: false });
-    }
+    for (const c of nearCombos(have, d.combos.map((a) => a.id))) lines.push({ name: c.name, text: t('syn.need', { name: c.missing }), on: false });
     if (lines.length && y + 4 + 15 + 13 <= VIEW_H - 46) {
       y += 4;
       txt(RX, y, en ? 'COMBOS' : '조합', 10, '#b8a8d8', { strokeThickness: 0 }, right).setLetterSpacing(1);

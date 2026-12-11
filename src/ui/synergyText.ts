@@ -2,7 +2,8 @@ import syn from '../data/synergyShort.json';
 import build from '../data/build.json';
 import { I18n } from '../i18n';
 import { CHIPSETS, chipText, chipValues } from '../systems/Chipsets';
-import { displayNum, itemName } from '../systems/Build';
+import { displayNum, itemName, ITEMS, type ItemKind } from '../systems/Build';
+import weaponsData from '../data/weapons.json';
 
 /** 화면용 태그·시너지·조합 글자 (짧게, 한국어·영어). 원문 데이터는 build.json */
 type ComboDef = { name: string; nameEn?: string; needs: string[]; params?: Record<string, number> };
@@ -74,3 +75,28 @@ export function chipStat(id: string, n: number): string {
   const text = en() ? s?.en : s?.ko;
   return text ? fillChip(id, n, text) : chipText(id, n);
 }
+
+/** 태그 진행: 지금 켜진 가장 높은 단계와 다음 단계 필요 개수 (없으면 undefined) */
+export function tagProgress(tag: string, n: number): { on?: number; next?: number } {
+  const counts = (TIERS[tag] ?? []).map((d) => d.count).sort((a, b) => a - b);
+  let on: number | undefined;
+  for (const c of counts) if (c <= n) on = c;
+  return { on, next: counts.find((c) => c > n) };
+}
+
+/** 하나만 빠진 조합 (장비창·카드 선택 화면 시너지 보기 공용). have: 장착 중인 무기·사이버웨어 id, activeIds: 켜진 조합 id */
+export function nearCombos(have: ReadonlySet<string>, activeIds: readonly string[]): { name: string; missing: string }[] {
+  const out: { name: string; missing: string }[] = [];
+  for (const [id, c] of Object.entries(build.combos as unknown as Record<string, ComboDef & { enabled?: boolean }>)) {
+    if (c.enabled === false || activeIds.includes(id)) continue;
+    const miss = c.needs.filter((id) => !have.has(id));
+    if (miss.length !== 1 || miss.length === c.needs.length) continue;
+    out.push({ name: comboName(c.name), missing: needName(miss[0]) });
+  }
+  return out;
+}
+
+const needName = (id: string) => {
+  const it = ITEMS[id];
+  return it ? itemName(it.kind as ItemKind, id) : ((weaponsData as Record<string, { name: string }>)[id]?.name ?? id);
+};
