@@ -2,14 +2,6 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <script>
-    // GitHub Pages 맨 위 주소에서만: ?preview 는 개편 브랜치 미리보기(redesign/)로 보냄 (기존 판 ?legacy 는 11월 29일 삭제)
-    (function () {
-      var q = new URLSearchParams(location.search);
-      var root = /github\.io$/.test(location.hostname) && /\/zero-to-legend\/(index\.html)?$/.test(location.pathname);
-      if (root && q.has('preview')) location.replace('redesign/' + location.search + location.hash);
-    })();
-  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Zero to Legend</title>
   <meta name="description" content="네온 사이버펑크 도시에서 무기·사이버웨어·칩셋으로 빌드를 쌓아 3챕터 보스 6종을 쓰러뜨리는 무료 웹 로그라이트. 설치 없이 브라우저와 휴대폰에서 바로 플레이. A free neon cyberpunk roguelite you play in the browser." />
