@@ -121,6 +121,8 @@ export const Leaderboard = {
   /** 판이 끝났을 때: 이 기기 최고 기록을 갱신하고, 닉네임이 있으면 서버에도 올린다. 새 최고 기록이면 true */
   record(r: ScoreInput & { runner: string }): { score: number; isBest: boolean } {
     const score = calcScore(r);
+    // 개발자 도구(?debug)로 연 판은 무적·보스 소환 등을 쓸 수 있으므로 최고 기록·순위표에 넣지 않는다
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug')) return { score, isBest: false };
     const prev = Save.data.best;
     const isBest = !prev || score > prev.score;
     if (isBest) {

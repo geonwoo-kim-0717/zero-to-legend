@@ -228,8 +228,11 @@ function josa(name: string, a: string, b: string): string {
 const AI_SHOW = import.meta.env.VITE_AI_SHOW === '1' || new URLSearchParams(location.search).has('ai');
 /** 내 컴퓨터에서 연 판(로컬 미리보기·개발 서버)인지. 치트가 되는 개발 기능은 여기서만 켬 (12/11 사용자 결정: 배포 주소에서 ?debug·F1로 순위표를 조작할 수 있었음) */
 const LOCAL = import.meta.env.DEV || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-/** 개발자 도구 버튼(배속·무적·보스 소환 등): 로컬에서 주소에 ?debug (또는 로컬 AI 표시 모드) */
-const DEV_TOOLS = LOCAL && new URLSearchParams(location.search).has('debug');
+/**
+ * 개발자 도구 버튼(배속·무적·보스 소환 등): 주소에 ?debug (배포 주소 포함, 12/11 사용자 결정). 로컬은 AI 표시 모드에서도.
+ * ?debug로 연 판의 기록은 순위표에 올리지 않는다 (Leaderboard.record)
+ */
+const DEV_TOOLS = new URLSearchParams(location.search).has('debug');
 
 /** 개편 3단계: 판 안 상점·리퍼닥 노점 */
 interface Station {
@@ -1117,8 +1120,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     kb.on('keydown-ENTER', () => this.state === 'dialog' && this.advanceDialog());
     // 대화: ENTER·탭 = 다음 줄, 스페이스 = 건너뛰기
     kb.on('keydown-SPACE', () => (this.state === 'dialog' ? this.skipDialog() : this.cine && this.skipCine()));
-    // 디버그 모드(F1·`)는 로컬에서만: 배포 주소에서는 키를 눌러도 안 켜짐
-    if (LOCAL) {
+    // 디버그 모드(F1·`)는 로컬이거나 주소에 ?debug일 때만 (그 판은 순위표에 안 올라감)
+    if (LOCAL || DEV_TOOLS) {
       kb.on('keydown-F1', () => (this.debug = !this.debug));
       kb.on('keydown-BACKTICK', () => (this.debug = !this.debug));
     }

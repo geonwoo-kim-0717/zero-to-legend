@@ -57,6 +57,5 @@ if (import.meta.env.VITE_AI_SHOW === '1' || /[?&](debug|ai)\b/.test(location.sea
 }
 
 // 개발 중 브라우저 콘솔/자동 테스트에서 접근하기 위함
-// 배포 주소에서는 열지 않음 (콘솔로 치트 가능해짐): 로컬에서 ?debug일 때만
-const local = import.meta.env.DEV || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-if (import.meta.env.DEV || (local && new URLSearchParams(location.search).has('debug'))) (window as unknown as { game: Phaser.Game }).game = game;
+// 주소에 ?debug일 때만 (배포 주소 포함, 12/11 사용자 결정). 그 판의 기록은 순위표에 올리지 않는다
+if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) (window as unknown as { game: Phaser.Game }).game = game;
