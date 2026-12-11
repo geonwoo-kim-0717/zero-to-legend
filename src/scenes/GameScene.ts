@@ -975,6 +975,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.controls = new InputController(this);
     this.levelUi = new LevelUpUI(this);
     this.levelUi.synergy = () => ({ tagCount: this.kit.tagCount, tiers: this.kit.tiers, combos: this.kit.combos, have: this.equippedIds() });
+    this.levelUi.synergyAt = () => (this.invBtn && this.state === 'levelup' ? { x: this.invBtn.x + this.invBtn.width, y: this.invBtn.y + this.invBtn.height / 2 } : null);
     makeChipArt(this);
     this.invPanel = null;
     this.makeInvButton();

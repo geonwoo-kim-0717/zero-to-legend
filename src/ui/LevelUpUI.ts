@@ -110,6 +110,8 @@ export class LevelUpUI {
   private guardFn?: (i: number, act: () => void) => void;
   /** [시너지] 보기 데이터 (GameScene이 넣음, 없으면 버튼 안 보임) */
   synergy?: () => SynergyView;
+  /** [시너지] 버튼 자리: 아래 버튼 줄 왼쪽(인벤토리 버튼 바로 오른쪽). GameScene이 인벤토리 버튼 오른쪽 끝 x·가운데 y를 줌 (없으면 왼쪽 끝) */
+  synergyAt?: () => { x: number; y: number } | null;
   private synObjs: Phaser.GameObjects.GameObject[] = [];
   private synOff?: () => void;
 
@@ -459,8 +461,10 @@ export class LevelUpUI {
     // 아래 버튼: 다시 뽑기, 선택 포기 (둘 다 있으면 나란히). 버튼 아래 끝이 화면 끝에서 24px 이상 위에 오게 (홈 제스처 영역)
     const by = Math.min(VIEW_H - 36, top + ch + 22);
     const both = rerolls > 0 && !!skip;
+    const rowBtns: Phaser.GameObjects.Text[] = [];
     const button = (bx: number, label: string, color: string, armId: number, act: () => void) => {
       const b = txt(bx, by, label, 12, color, { backgroundColor: '#120a24', padding: { x: 10, y: 5 }, strokeThickness: 2 }, D + 6).setOrigin(0.5);
+      rowBtns.push(b);
       b.setInteractive({ useHandCursor: true }).on('pointerdown', () => (armed = armId));
       b.on('pointerup', () => {
         if (armed === armId) act();
@@ -475,10 +479,17 @@ export class LevelUpUI {
     }
     if (rerolls > 0) button(both ? VIEW_W / 2 - 70 : VIEW_W / 2, t('lvl.reroll', { n: rerolls }), '#00f0ff', 99, onReroll);
 
-    // [시너지] 토글 (상점처럼 좁은 배치에서는 안 둠): 왼쪽 위 구석, 누르면 지금 시너지 보기가 열림
+    // [시너지] 토글 (상점처럼 좁은 배치에서는 안 둠): 아래 버튼 줄 왼쪽, 인벤토리 버튼 바로 옆 (사용자 결정: 조작 버튼을 한 줄에 모음)
     if (this.synergy && !opts.tight) {
-      const sb = txt(10, 30, t('syn.btn'), 11, '#00f0ff', { backgroundColor: '#120a24', padding: { x: 8, y: 5 }, strokeThickness: 0 }, D + 6).setOrigin(0, 0.5);
-      sb.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-6, -6, sb.width + 12, sb.height + 12), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+      const at = this.synergyAt?.();
+      // 깊이는 시너지 보기(330~)보다 위: 열린 동안에도 막에 가리지 않고 다시 눌러 닫음
+      const sb = txt(at ? at.x + 6 : 8, at ? at.y : by, t('syn.btn'), 11, '#00f0ff', { backgroundColor: '#120a24', padding: { x: 8, y: 5 }, strokeThickness: 0 }, 340).setOrigin(0, 0.5);
+      // 터치 영역: 위아래로 넓히고 좌우는 3px만 (옆 인벤토리 버튼과 안 겹치게)
+      sb.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-3, -6, sb.width + 6, sb.height + 12), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+      // 리롤·포기 버튼과 겹치면 그 버튼들을 오른쪽으로 민다
+      const left = Math.min(...rowBtns.map((b) => b.x - b.width / 2));
+      const push = sb.x + sb.width + 10 - left;
+      if (rowBtns.length && push > 0) for (const b of rowBtns) b.x += push;
       sb.on('pointerdown', () => (armed = 97));
       sb.on('pointerover', () => sb.setColor('#e8f7ff'));
       sb.on('pointerout', () => sb.setColor('#00f0ff'));
@@ -486,8 +497,6 @@ export class LevelUpUI {
         if (armed === 97) this.toggleSyn();
         armed = -1;
       });
-      const fr = add(s.add.graphics(), D + 7);
-      fr.lineStyle(1, 0x00f0ff, 0.7).strokeRect(sb.x + 0.5, sb.y - sb.height / 2 + 0.5, sb.width - 1, sb.height - 1);
     }
 
     this.keyHandler = (e: KeyboardEvent) => {
@@ -567,12 +576,12 @@ export class LevelUpUI {
 
     const PW = Math.min(360, VIEW_W - 32);
     const PX = Math.round((VIEW_W - PW) / 2);
-    const PY = 46;
+    const PY = 40;
     const PAD = 12;
     const colW = PW - PAD * 2 - 8; // 오른쪽 스크롤 막대 자리
     const headH = 26;
     const footH = 18;
-    const maxH = VIEW_H - PY - 26;
+    const maxH = VIEW_H - 54 - PY; // 아래 버튼 줄(인벤토리·시너지·리롤·포기) 위에서 끝남: [시너지]를 다시 눌러 닫을 수 있게
 
     // 줄 만들기: 각 줄은 (위치 기준 y, 높이, 그 줄 물체들과 줄 안 y)
     type Row = { y: number; h: number; parts: { o: Phaser.GameObjects.Text | Phaser.GameObjects.Graphics; dy: number }[] };
