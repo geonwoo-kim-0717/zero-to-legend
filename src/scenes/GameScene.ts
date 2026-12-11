@@ -204,7 +204,7 @@ const FACE_LED: Record<FaceExpr, { c: number; px: number[][] }> = {
   hit: { c: 0xffffff, px: [[-1, -1], [0, 0], [-1, 1]] },
   angry: { c: 0xff3030, px: [[0, 0], [1, 0], [-1, -2], [0, -2], [1, -1]] },
   warning: { c: 0xffc21a, px: [[0, -2], [-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0]] },
-  flash: { c: 0xffffff, px: [-2, -1, 0, 1].flatMap((x) => [-3, -2, -1, 0, 1, 2, 3].map((y) => [x, y])) },
+  flash: { c: 0xffffff, px: [-3, -2, -1, 0].flatMap((x) => [-3, -2, -1, 0, 1, 2, 3].map((y) => [x, y])) },
 };
 type MagnetDef = { angle: number; range: number; aim: number; lockBefore: number; pull: number; tick: number; step: number; stopDist: number };
 /** 보스 클로즈업 연출 (game.json bosses[].cine): 등장·2페이즈 대사(문구 키), 확대 배율, 대사 한 줄 시간, 말풍선 높이 */
