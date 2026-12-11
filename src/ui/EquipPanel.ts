@@ -11,7 +11,8 @@ import { ITEMS, itemName, itemText, itemArt, type ItemKind } from '../systems/Bu
 import { weaponTags, itemTags, type Sock, type ActiveTier, type ActiveCombo } from '../systems/Loadout';
 import { shortText } from './cardInfo';
 import { TAG_COLOR } from './LevelUpUI';
-import { tagName, tierShort, comboName, comboShort, chipStat, nearCombos } from './synergyText';
+import { tagName, tierShort, comboName, comboShort, chipStat, nearCombos, tagProgress } from './synergyText';
+import { isTouch } from '../systems/Fullscreen';
 import { CHIPSETS, chipName } from '../systems/Chipsets';
 import { CHIP_COLOR } from './ChipArt';
 import { I18n, t } from '../i18n';
@@ -347,7 +348,52 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     }
   };
 
+  // 시너지 줄 단계 보기 (누르는 동안만)
+  const touch = isTouch();
+  let tierPop: Phaser.GameObjects.GameObject[] = [];
+  const hideTiers = () => {
+    for (const o of tierPop) o.destroy();
+    tierPop = [];
+  };
+  const showTiers = (tag: string, n: number, rowY: number) => {
+    hideTiers();
+    const tc = TAG_COLOR[tag] ?? 0xb8a8d8;
+    const W = RW, PAD = 8, wrap = { width: W - PAD * 2, useAdvancedWrap: true };
+    const lines: { str: string; size: number; color: string }[] = [];
+    const act = d.tiers.filter((tr) => tr.tag === tag).sort((a, b) => b.count - a.count);
+    act.forEach((tr, i) =>
+      lines.push(
+        i === 0
+          ? { str: `${t('syn.tier', { n: tr.count })} · ${tierShort(tag, tr.count, tr.text)}`, size: 9.5, color: '#e8f7ff' }
+          : { str: t('syn.subTier', { n: tr.count, text: tierShort(tag, tr.count, tr.text) }), size: 8.5, color: '#a8b8c8' },
+      ),
+    );
+    const next = tagProgress(tag, n).next;
+    if (next !== undefined) lines.push({ str: t('syn.next', { n: next, text: tierShort(tag, next, '') }), size: 8.5, color: '#7a6a98' });
+    const objs: Phaser.GameObjects.Text[] = [];
+    const head = txt(RX + PAD, 0, `${tagName(tag)} ${n}`, 10, hex(tc), { strokeThickness: 0, fontStyle: 'bold' }, right);
+    objs.push(head);
+    let h = PAD + head.height + 3;
+    const offs = [PAD];
+    for (const l of lines) {
+      const o = txt(RX + PAD, 0, l.str, l.size, l.color, { strokeThickness: 0, wordWrap: wrap }, right);
+      offs.push(h);
+      objs.push(o);
+      h += o.height + 2;
+    }
+    h += PAD - 2;
+    // 줄 바로 아래, 아래 버튼(VIEW_H - 46)에 닿으면 줄 위로
+    const by = rowY + 16 + h <= VIEW_H - 46 ? rowY + 16 : Math.max(4, rowY - 2 - h);
+    const bg = add(s.add.rectangle(RX, by, W, h, 0x0a0614, 1).setOrigin(0).setStrokeStyle(1, tc, 0.9), right);
+    objs.forEach((o, i) => o.setY(by + offs[i]));
+    // 판을 맨 앞으로 (뒤 줄 글자 위에 그려지게): 배경 → 글자 순
+    right.bringToTop(bg);
+    for (const o of objs) right.bringToTop(o);
+    tierPop = [bg, ...objs];
+  };
+
   const drawRight = () => {
+    hideTiers();
     right.removeAll(true);
     const v = V[sel];
     const col = v.rarity.color;
@@ -453,6 +499,15 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
       }
       const act = top[tag];
       fit(txt(RX + 88, y + 1, act ? `${act.count}${en ? '' : '단계'} · ${tierShort(tag, act.count, act.text)}` : en ? 'from 2' : '2개부터', 9.5, act ? '#e8f7ff' : '#5a4a78', { strokeThickness: 0 }, right), RW - 88);
+      // 줄을 누르고 있는 동안(PC는 마우스를 올린 동안) 켜진 단계 전부와 다음 단계를 띄움 (사용자 요청)
+      const rowY = y;
+      const hit = add(s.add.rectangle(RX, y - 1, RW, 15, 0xffffff, 0).setOrigin(0), right);
+      hit.setInteractive({ useHandCursor: true });
+      const open = () => showTiers(tag, n, rowY);
+      if (touch) hit.on('pointerdown', open);
+      else hit.on('pointerover', open);
+      hit.on('pointerup', hideTiers);
+      hit.on('pointerout', hideTiers);
       y += 16;
     }
     if (!rows.length) {
