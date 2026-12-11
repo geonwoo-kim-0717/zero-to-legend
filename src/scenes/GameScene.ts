@@ -195,6 +195,17 @@ type AndroidDef = {
   flash: { warn: number; dark: number; hole: number; count: number };
   glitch: { bands: number; shift: number; color1: string; color2: string };
 };
+/** 안드로이드 얼굴 LED 표정 (원본 그림 tools/art/sprites2026/sources/android_face/) */
+type FaceExpr = 'normal' | 'attack' | 'hit' | 'angry' | 'warning' | 'flash';
+/** 표정별 LED 점 (눈 자리 기준 [앞쪽+, 아래+] 그림 px)과 색 */
+const FACE_LED: Record<FaceExpr, { c: number; px: number[][] }> = {
+  normal: { c: 0xc8fbff, px: [[0, 0], [0, 1]] },
+  attack: { c: 0xffc21a, px: [[-1, -1], [0, 0], [1, 0]] },
+  hit: { c: 0xffffff, px: [[-1, -1], [0, 0], [-1, 1]] },
+  angry: { c: 0xff3030, px: [[0, 0], [1, 0], [-1, -2], [0, -2], [1, -1]] },
+  warning: { c: 0xffc21a, px: [[0, -2], [-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0]] },
+  flash: { c: 0xffffff, px: [-2, -1, 0, 1].flatMap((x) => [-3, -2, -1, 0, 1, 2, 3].map((y) => [x, y])) },
+};
 type MagnetDef = { angle: number; range: number; aim: number; lockBefore: number; pull: number; tick: number; step: number; stopDist: number };
 /** 보스 클로즈업 연출 (game.json bosses[].cine): 등장·2페이즈 대사(문구 키), 확대 배율, 대사 한 줄 시간, 말풍선 높이 */
 type CineDef = { intro?: string[]; p2?: string[]; zoom: number; lineTime: number; lift: number; standFrame?: number };
@@ -950,6 +961,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.darkRects = [];
     this.darkT = 0;
     this.holoClones = [];
+    this.andFace = null;
     this.clearContainers();
     this.clearPlasma();
     this.basiliGlow = null;
@@ -6054,6 +6066,20 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const kick = gk > 0.3 && !Settings.reducedFx && Math.random() < gk * 0.5 ? (Math.random() - 0.5) * az.glitch.shift * gk : 0;
     sp.setPosition(b.x + jitter + kick, b.y + A.footY - lift).setAlpha(alpha);
     if (alpha > 0) this.glitchSprite(sp, gk, az.glitch);
+    // 얼굴 LED 표정: 섬광 > 경고 > 공격 > 피격(맞기 시작할 때 잠깐, 1.5초에 한 번) > 분노 > 평상시
+    const prevF = this.andPrevFlash;
+    this.andPrevFlash = b.flash;
+    this.andHitCd -= dt;
+    this.andHitT -= dt;
+    this.andFlashFaceT -= dt;
+    if (b.flash > 0 && prevF <= 0 && this.andHitCd <= 0) {
+      this.andHitT = 0.3;
+      this.andHitCd = 1.5;
+    }
+    const attacking = ph === 'aim' || ph === 'charge' || ph === 'tpOut' || ph === 'tpAir' || ph === 'tpLand' || ph === 'clones';
+    this.andExpr = this.andFlashFaceT > 0 ? 'flash' : ph === 'flashWarn' ? 'warning' : attacking ? 'attack' : this.andHitT > 0 ? 'hit' : this.bossEnraged ? 'angry' : 'normal';
+    // 경고 표시는 깜빡임
+    if (this.andExpr !== 'warning' || Math.sin(this.elapsed * 28) > -0.3) this.androidFace(sp, motion, idx, this.andExpr, alpha);
     if (ph === 'flashWarn') {
       // 얼굴 디스플레이가 하얗게 차오르는 예고 (머리 위 경고 표시 + 빛)
       const k = Phaser.Math.Clamp(1 - this.bossTimer / az.flash.warn, 0, 1);
@@ -6069,8 +6095,45 @@ export class GameScene extends Phaser.Scene implements GameContext {
     return true;
   }
 
+  /**
+   * 얼굴 디스플레이 LED 표정: 프레임마다 기록한 눈 자리(midboss3_anim.json face)에 표정 점을 그림 px 크기로 찍고 빛을 더한다.
+   * 몸 그림에서 얼굴이 4~5px뿐이라 표정 그림을 덧씌우지 않고 색·모양만 옮겨 그린다. color를 주면(분신) 그 색으로, 조명 없이
+   */
+  private androidFace(sp: Phaser.GameObjects.Image, motion: string, idx: number, expr: FaceExpr, alpha: number, x = sp.x, y = sp.y, color?: number): void {
+    const M = (BOSS_ANIM.midboss3 as Record<string, { w: number; h: number; face?: number[][] }> | undefined)?.[motion];
+    const pt = M?.face?.[idx];
+    if (!M || !pt || alpha <= 0.05) return;
+    if (!this.andFace) this.andFace = this.add.graphics().setDepth(10.2);
+    const g = this.andFace;
+    // 본체 바로 위 (건물 뒤로 가면 같이 뒤로). 분신은 본체와 같은 판에 그림
+    if (color === undefined) g.setDepth(sp.depth + 0.2);
+    const s = sp.scaleX;
+    const L = FACE_LED[expr];
+    const c = color ?? L.c;
+    // 그림 px (ax, ay)의 가운데 → 월드 좌표 (좌우 반전이면 그림 안에서 거울)
+    const at = (ax: number, ay: number) => ({
+      x: x + ((sp.flipX ? M.w - ax - 0.5 : ax + 0.5) - sp.originX * M.w) * s,
+      y: y + (ay + 0.5 - sp.originY * M.h) * s,
+    });
+    g.fillStyle(c, alpha);
+    for (const [dx, dy] of L.px) {
+      const q = at(pt[0] + dx, pt[1] + dy);
+      g.fillRect(q.x - s / 2, q.y - s / 2, s, s);
+    }
+    // 피격: 화면을 가로지르는 짧은 지지직 줄
+    if (expr === 'hit' && Math.random() < 0.6) {
+      const q = at(pt[0] - 2, pt[1] + Math.floor(Math.random() * 5) - 2);
+      g.fillStyle(0x3cf6ff, alpha * 0.8).fillRect(q.x - s / 2, q.y - s / 2, s * 3, s * 0.6);
+    }
+    if (color === undefined) {
+      const q = at(pt[0], pt[1]);
+      this.glow(q.x, q.y, expr === 'flash' ? 46 : 12, c, expr === 'flash' ? 0.95 : 0.4);
+    }
+  }
+
   /** 매 프레임 처음: 지난 프레임에 쓴 지지직 조각을 감춘다 */
   private resetGlitch(): void {
+    this.andFace?.clear();
     for (let i = 0; i < this.glitchUsed; i++) this.glitchPool[i]?.setVisible(false);
     this.glitchUsed = 0;
   }
@@ -6235,6 +6298,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (this.bossTimer <= 0) {
         // 하얀 섬광 → 어둠 (플레이어 둘레만 보임) + 화면 가장자리에서 분신이 달려듦
         this.screenFlash(0xffffff, 0.95, 160);
+        this.andFlashFaceT = 0.5;
         this.darkTotal = this.darkT = az.flash.dark;
         const a0 = Math.random() * Math.PI * 2;
         for (let i = 0; i < az.flash.count; i++) {
@@ -6296,6 +6360,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const age = h ? h.life - h.t : 1;
     const gk = h ? Math.max(0.2, 1 - age / 0.35, h.t < 0.6 ? 1 - h.t / 0.6 : 0) : 0.2;
     this.glitchSprite(sp, gk, az.glitch, e.x, e.y + A.footY);
+    this.androidFace(sp, 'walk', Math.floor(e.walkPh), this.andExpr === 'flash' || this.andExpr === 'warning' ? 'attack' : this.andExpr, sp.alpha, e.x, e.y + A.footY, 0x6ff4ff);
     return true;
   }
 
@@ -7053,6 +7118,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private darkTotal = 0;
   private darkHole: Phaser.GameObjects.Image | null = null;
   private darkRects: Phaser.GameObjects.Rectangle[] = [];
+  /** 안드로이드 얼굴 LED: 그리는 판(매 프레임 지움), 지금 표정, 피격 표정 남은 시간·다시 쓸 때까지, 지난 프레임 피격 틴트, 섬광 표정 남은 시간 */
+  private andFace: Phaser.GameObjects.Graphics | null = null;
+  private andExpr: FaceExpr = 'normal';
+  private andHitT = 0;
+  private andHitCd = 0;
+  private andPrevFlash = 0;
+  private andFlashFaceT = 0;
 
   /** 그레고르 컨테이너 모두 치움 (그림까지) */
   private clearContainers(): void {
