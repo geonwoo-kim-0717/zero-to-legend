@@ -8,6 +8,8 @@ usage: boss_vid_norm.py <clip.mp4> <out_prefix> <scale_file> <head.png> --idx=a,
               --fixed --cw=W --ch=H --ax=0.5 forces a size instead (the edge check still runs)"""
 import sys, os, glob, subprocess, numpy as np, cv2
 from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from oe_px import oe
 args=[a for a in sys.argv[1:] if not a.startswith("--")]; flags={a.split("=")[0]:(a.split("=")+[""])[1] for a in sys.argv[1:] if a.startswith("--")}
 def isbg(a):
     r,g,b=a[...,0],a[...,1],a[...,2]; return (r>140)&(b>110)&(g<120)&(r-g>70)&(b-g>50)
@@ -54,21 +56,8 @@ if "--fixed" not in flags:
 outs=[]
 for i,((a,m,_),mt,s) in enumerate(zip(fr,M,sm)):
     kk=k/s; cs=1/kk; ground=np.where(m.any(1))[0].max()+1; hx=mt[2]
-    o=np.zeros((Hc,W,4),np.uint8); af=a.astype(float); x0=hx-ax*W*cs; y0=ground-Hc*cs
-    for y in range(Hc):
-        for x in range(W):
-            Y0,Y1=int(round(y0+y*cs)),int(round(y0+(y+1)*cs)); X0,X1=int(round(x0+x*cs)),int(round(x0+(x+1)*cs))
-            cell=af[max(Y0,0):max(Y1,0),max(X0,0):max(X1,0)].reshape(-1,4); sol=cell[cell[:,3]>128]
-            if len(cell) and len(sol)>=0.4*len(cell): o[y,x,:3]=np.median(sol[:,:3],0); o[y,x,3]=255
-    r,g,b=[o[...,c].astype(int) for c in range(3)]; o[(o[...,3]>0)&(r-g>40)&(b-g>30)&(b>70)]=0
-    al=o[...,3]>0; nb=np.zeros_like(al); nb[1:]|=al[:-1]; nb[:-1]|=al[1:]; nb[:,1:]|=al[:,:-1]; nb[:,:-1]|=al[:,1:]; o[nb&~al]=[7,6,15,255]
-    p=f"{pref}_{i:02d}.png"; Image.fromarray(o).save(p); outs.append(p)
-ims=[Image.open(p).convert("RGBA") for p in outs]; sheet=Image.new("RGB",(W*len(ims),Hc))
-for i,im in enumerate(ims): sheet.paste(im.convert("RGB"),(i*W,0))
-pal=sheet.quantize(colors=int(flags.get("--colors",32)),method=Image.Quantize.MEDIANCUT)
-for p,im in zip(outs,ims):
-    q=im.convert("RGB").quantize(palette=pal,dither=Image.Dither.NONE).convert("RGB"); a=np.asarray(im).copy(); a[...,:3]=np.asarray(q)
-    a[np.asarray(im)[...,3]==0]=0; Image.fromarray(a).save(p)
+    x0=hx-ax*W*cs; y0=ground-Hc*cs
+    p=f"{pref}_{i:02d}.png"; Image.fromarray(oe(a,x0,y0,cs,W,Hc)).save(p); outs.append(p)   # colours by PixelOE (oe_px.py)
 # guard: nothing may touch the left, right or top edge (the bottom row is the ground)
 for p in outs:
     al=np.asarray(Image.open(p))[...,3]>0
