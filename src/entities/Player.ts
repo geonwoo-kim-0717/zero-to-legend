@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { PLAYER } from '../config';
 import zeroAnim from '../data/zero_anim.json';
 import girlAnim from '../data/girl_anim.json';
+import { SilhouetteShade } from '../systems/SilhouetteShade';
 
 type ZeroAnim = { frames: string[]; origin: [number, number]; frameRate: number };
 /** 8방향 동작 그림 묶음 (src/data/<캐릭터>_anim.json): 방향표 dirs(그림이 없는 방향은 다른 방향을 좌우 반전), 걷기 문턱 walkBelow */
@@ -15,8 +16,6 @@ const ANIM_SETS: Record<string, AnimSet> = {
 const DIR8_NAMES = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
 /** 평소 걸을 때 달리기 그림 재생 속도 비율 (뉴럴 오버클럭 중에는 1) */
 const WALK_RATE = 0.7;
-/** 광원이 없을 때 그림자 방향: 오른쪽 아래 (아래에서 약 63도, 발밑 체력바를 피함) */
-const SHADE_DEFAULT_ROT = -1.1;
 
 export class Player {
   x = 0;
@@ -61,13 +60,11 @@ export class Player {
   runFast = false;
   /**
    * 제로 그림자: 지금 그림을 검게 칠해 발밑에서 바닥으로 눕힌 것 (같은 텍스처를 써서 그림 파일·메모리가 더 들지 않음).
-   * 가장 센 고정 광원의 반대쪽으로 눕고, 광원이 없으면 바로 아래로 짧게. 바닥 바로 위 층(1.5)에 그려 모든 것 아래에 깔린다
+   * 발 줄은 실제 발에 붙인 채 가장 센 고정 광원의 반대쪽으로 기울여 눕힌다(SilhouetteShade). 바닥 바로 위 층(1.5)에 그려 모든 것 아래에 깔린다
    */
-  private shade: Phaser.GameObjects.Image | null = null;
+  private shade: SilhouetteShade | null = null;
   /** 그림자를 비추는 광원 (GameScene이 0.1초마다 넣음). 없으면 null */
   shadowLight: { x: number; y: number; k: number } | null = null;
-  private shadeRot = SHADE_DEFAULT_ROT;
-  private shadeK = 0;
 
   constructor(scene: Phaser.Scene, texture = 'player') {
     this.glow = scene.add.image(0, 0, 'glow').setDepth(19).setTint(0x00f0ff).setAlpha(0.45).setScale(1.5).setBlendMode(Phaser.BlendModes.ADD);
@@ -81,14 +78,13 @@ export class Player {
     if (this.anim && idle) {
       // 첫 프레임부터 새 그림 (예전 32px 그림이 한 번 비치지 않게)
       this.sprite.setTexture(idle.frames[0]).setOrigin(idle.origin[0], idle.origin[1]).setScale(this.anim.scale);
-      this.shade = scene.add.image(0, 0, idle.frames[0]).setDepth(1.5).setTintFill(0x000000).setFlipY(true);
+      this.shade = new SilhouetteShade(scene, idle.frames[0], 1.5);
     }
   }
 
   /** 그림 위치를 몸 위치에 맞춘다. 제로 리모델(서 있을 때 40px)은 발 기준 원점이라 예전 32px 그림의 발 높이(중심에서 16px 아래)에 둔다 */
   syncSprite(): void {
     this.sprite.setPosition(this.x, this.y + (this.anim ? 16 : 0));
-    this.shade?.setPosition(this.sprite.x, this.sprite.y);
   }
 
   /** 엔진 조명(Light2D) 켜기·끄기: 조명이 켜진 도시 구역에서만 제로 그림이 노멀맵으로 빛을 받는다 */
@@ -104,36 +100,9 @@ export class Player {
     this.shade?.setVisible(false);
   }
 
-  /** 그림자: 지금 그림·방향을 따라 하고, 광원 반대쪽으로 눕힌다 */
+  /** 그림자: 지금 그림·방향을 따라 하고, 발 줄을 붙인 채 광원 반대쪽으로 기울인다 */
   private drawShade(dt: number): void {
-    const sh = this.shade;
-    if (!sh) return;
-    const sp = this.sprite;
-    const L = this.shadowLight;
-    // 광원 반대 방향(바닥 위 각도). 그림은 기본으로 아래(+y)를 향하므로 그만큼 뺀다.
-    // 광원이 없으면 오른쪽 아래로 비스듬히 (바로 아래면 발밑 체력바에 가려진다)
-    let want = SHADE_DEFAULT_ROT;
-    let k = 0;
-    if (L) {
-      const dx = sp.x - L.x;
-      const dy = sp.y - L.y;
-      if (dx * dx + dy * dy > 16) {
-        want = Math.atan2(dy, dx) - Math.PI / 2;
-        k = L.k;
-      }
-    }
-    const f = Math.min(1, dt * 6);
-    this.shadeRot = Phaser.Math.Angle.RotateTo(this.shadeRot, want, Math.PI * f);
-    this.shadeK += (k - this.shadeK) * f;
-    const sc = sp.scaleX;
-    sh.setTexture(sp.texture.key)
-      .setFlipX(sp.flipX)
-      .setOrigin(sp.originX, 1 - sp.originY)
-      .setScale(sc, sc * (0.6 + 0.25 * this.shadeK))
-      .setRotation(this.shadeRot)
-      .setPosition(sp.x, sp.y)
-      .setAlpha((0.6 + 0.1 * this.shadeK) * sp.alpha)
-      .setVisible(sp.visible);
+    this.shade?.update(this.sprite, this.shadowLight, dt);
   }
 
   /** 방향 이름 → [그림 방향, 좌우 반전] (그림 묶음의 dirs 표) */

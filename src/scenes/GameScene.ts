@@ -15,6 +15,7 @@ import { Pool } from '../systems/Pool';
 import { SpatialGrid } from '../systems/SpatialGrid';
 import { Spawner, hpScaleAt } from '../systems/Spawner';
 import { MagnetWarp } from '../systems/MagnetWarp';
+import { SilhouetteShade } from '../systems/SilhouetteShade';
 import { pickBoss, pickBasili, pickGregor, pickXm4, pickAndroid, type AndroidAct, type BossAct, type BasiliAct, type GregorAct, type Xm4Act } from '../systems/BossBrain';
 import { InputController, type SubUse } from '../systems/InputController';
 import { createWeapon, WEAPON_IDS, type WeaponBase, type WeaponId } from '../weapons';
@@ -585,6 +586,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private basiliCore: Phaser.GameObjects.Image | null = null;
   /** 바실리 그림 효과: 발밑 그림자, 총구 화염, 화염 반사광(몸에 덧입힘), 발구르기 몸 눌림 남은 시간 */
   private basiliShadow: Phaser.GameObjects.Ellipse | null = null;
+  /** 보스 실루엣 그림자 (제로와 같은 방식, 발 줄을 실제 발에 붙임). 발 기준 원점(originY 1)인 동작 그림 보스만 */
+  private bossShade: SilhouetteShade | null = null;
+  private bossShadeLight: { x: number; y: number; k: number } | null = null;
+  private bossShadeLightT = 0;
   private basiliFlash: Phaser.GameObjects.Image | null = null;
   private basiliReflect: Phaser.GameObjects.Image | null = null;
   private basiliSquash = 0;
@@ -962,6 +967,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.xmLayers = null;
     this.basiliCore = null;
     this.basiliShadow = null;
+    this.bossShade = null;
+    this.bossShadeLightT = 0;
     this.basiliFlash = null;
     this.basiliReflect = null;
     this.basiliHalo = null;
@@ -2025,6 +2032,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.basiliGlow?.setVisible(false);
       this.basiliCore?.setVisible(false);
       this.basiliShadow?.setVisible(false);
+      this.bossShade?.setVisible(false);
       this.basiliFlash?.setVisible(false);
       this.basiliReflect?.setVisible(false);
       this.basiliHalo?.setVisible(false);
@@ -4041,6 +4049,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.basiliGlow?.setVisible(false);
       this.basiliCore?.setVisible(false);
       this.basiliShadow?.setVisible(false);
+      this.bossShade?.setVisible(false);
       this.basiliFlash?.setVisible(false);
       this.basiliReflect?.setVisible(false);
       this.basiliHalo?.setVisible(false);
@@ -5814,6 +5823,29 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** 보스 모션: 걷기 2프레임, 돌진 예고(떨림), 돌진 자세, 코어는 둥실 떠 있음 */
   private animateBoss(b: Enemy, def: BossDef, dt: number): void {
+    this.animateBossArt(b, def, dt);
+    this.drawBossShade(b, def, dt);
+  }
+
+  /**
+   * 보스 실루엣 그림자: 제로와 같이 그림을 검게 뒤집어 발 줄을 실제 발에 붙이고 광원 반대쪽으로 기울인다.
+   * 발 기준 원점(originY 1) 동작 그림만. XM-4(다리·몸통 겹)와 떠 있는 코어(센서스)는 뺀다. 도약 중엔 바닥에 남아 옅어진다
+   */
+  private drawBossShade(b: Enemy, def: BossDef, dt: number): void {
+    const sp = b.sprite;
+    if (def.id === 'boss2' || def.id === 'boss3' || sp.originY !== 1 || !b.active) {
+      this.bossShade?.setVisible(false);
+      return;
+    }
+    this.bossShade ??= new SilhouetteShade(this, sp.texture.key, 1.5);
+    if ((this.bossShadeLightT -= dt) <= 0) {
+      this.bossShadeLightT = 0.1;
+      this.bossShadeLight = this.strongestFixedLight(b.x, b.y + b.footOff);
+    }
+    this.bossShade.update(sp, this.bossShadeLight, Math.max(dt, 1 / 60), 0.6, 0.25, 0.55, b.y + b.footOff);
+  }
+
+  private animateBossArt(b: Enemy, def: BossDef, dt: number): void {
     if (this.animateXm4(b, def, dt)) return;
     if (this.animateGregorFrames(b, def, dt)) return;
     if (this.animateAndroidFrames(b, def, dt)) return;
@@ -7999,9 +8031,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       jy -= Math.sin(this.gatAim) * r * 0.5;
     }
     b.sprite.setPosition(b.x + jx, b.y + A.footY + jy);
-    // 발밑 그림자
-    this.basiliShadow ??= this.add.ellipse(0, 0, A.shadow.w, A.shadow.h, 0x000000, A.shadow.alpha);
-    this.basiliShadow.setVisible(true).setPosition(b.x, b.y + A.footY - 2).setDepth(b.sprite.depth - 0.1).setScale(ph === 'charge' ? 1.1 : 1, 1);
+    // 발밑 그림자: 다른 보스와 같은 실루엣 그림자(drawBossShade)로 바꿈
     // 총구 화염 그림 + 후광 (그림이 있으면). 없으면 빛번짐 원 + 몸 반사광
     const mp = firing ? this.basiliPoint(b, 'muzzle') : null;
     if (this.textures.exists('fx_boss_muzzle')) {
