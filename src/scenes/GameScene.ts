@@ -256,6 +256,9 @@ interface Station {
 /** 진압대 걷기 루프 재생 속도 (아트: 한 걸음 주기 1초) */
 const WALK_FPS = 12;
 
+/** 그레고르 팔 훑기에서 레이저가 나가는 첫 장 (집게가 몸 앞으로 나온 장, midboss2_sweep_05) */
+const SWEEP_FIRST = 5;
+
 export class GameScene extends Phaser.Scene implements GameContext {
   // GameContext
   player!: Player;
@@ -5994,8 +5997,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     let idx = last;
     if (ph === 'aim') idx = span([0, 2], 1 - this.bossTimer / (def.aimTime / rage));
     else if (ph === 'charge') idx = last;
-    else if (ph === 'sweepAim' && gz) idx = span([0, 3], 1 - this.bossTimer / (gz.sweep.aim / rage));
-    else if (ph === 'sweep' && gz) idx = span([4, last], 1 - this.bossTimer / gz.sweep.swing);
+    // 팔 훑기: 0~4장은 집게를 뒤로 감는 예고(4장은 집게가 몸 뒤), 레이저는 집게가 몸 앞으로 나온 5장부터
+    else if (ph === 'sweepAim' && gz) idx = span([0, SWEEP_FIRST - 1], 1 - this.bossTimer / (gz.sweep.aim / rage));
+    else if (ph === 'sweep' && gz) idx = span([SWEEP_FIRST, last], 1 - this.bossTimer / gz.sweep.swing);
     else if (ph === 'magnetAim' && gz?.magnet) idx = span([6, last], 1 - this.bossTimer / (gz.magnet.aim / rage));
     else if (ph === 'magnet') idx = last;
     else if (ph === 'drop' && M.call) {
@@ -6454,7 +6458,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private gregorPalm(b: Enemy): { x: number; y: number } {
     const M = BOSS_ANIM.midboss2?.sweep as { frames: number; w: number; h: number; originX: number; palm?: number[][] } | undefined;
     const sp = b.sprite;
-    const f = Number(sp.texture.key.match(/^midboss2_sweep_(\d+)$/)?.[1] ?? (M ? M.frames - 1 : 0));
+    let f = Number(sp.texture.key.match(/^midboss2_sweep_(\d+)$/)?.[1] ?? (M ? M.frames - 1 : 0));
+    // 레이저는 그림 갱신 전에 그려진다: 훑기 첫 프레임에 아직 예고 그림(집게가 몸 뒤)이면 첫 발사 장의 손바닥을 쓴다
+    if (this.bossPhase === 'sweep') f = Math.max(f, SWEEP_FIRST);
     const ce = M?.palm?.[f];
     if (!M || !ce || !sp.texture.key.startsWith('midboss2_sweep_')) return { x: b.x + this.bossDir.x * 30, y: b.y - 10 };
     const lx = (sp.flipX ? M.w - ce[0] : ce[0]) - sp.originX * M.w;
