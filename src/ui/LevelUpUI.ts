@@ -110,8 +110,8 @@ export class LevelUpUI {
   private guardFn?: (i: number, act: () => void) => void;
   /** [시너지] 보기 데이터 (GameScene이 넣음, 없으면 버튼 안 보임) */
   synergy?: () => SynergyView;
-  /** [시너지] 버튼 자리: 아래 버튼 줄 왼쪽(인벤토리 버튼 바로 오른쪽). GameScene이 인벤토리 버튼 오른쪽 끝 x·가운데 y를 줌 (없으면 왼쪽 끝) */
-  synergyAt?: () => { x: number; y: number } | null;
+  /** 인벤토리 버튼을 아래 버튼 줄 왼쪽 (x, 가운데 y)에 놓고 오른쪽 끝 x를 돌려줌. 이 화면에 인벤토리가 없으면 null (GameScene이 넣음) */
+  placeInv?: (x: number, y: number) => number | null;
   private synObjs: Phaser.GameObjects.GameObject[] = [];
   private synOff?: () => void;
 
@@ -458,45 +458,49 @@ export class LevelUpUI {
       Sound.play('hover');
     };
 
-    // 아래 버튼: 다시 뽑기, 선택 포기 (둘 다 있으면 나란히). 버튼 아래 끝이 화면 끝에서 24px 이상 위에 오게 (홈 제스처 영역)
+    // 아래 버튼 줄 (피클 제안·사용자 결정): 카드 전체 너비에 맞춰 왼쪽 [인벤토리 · 시너지], 오른쪽 [리롤 · 포기].
+    // 색은 인벤토리 시안, 시너지 마젠타, 리롤 인디고, 포기 회색. 버튼마다 1px 테두리. 버튼 아래 끝이 화면 끝에서 24px 이상 위 (홈 제스처 영역)
     const by = Math.min(VIEW_H - 36, top + ch + 22);
-    const both = rerolls > 0 && !!skip;
-    const rowBtns: Phaser.GameObjects.Text[] = [];
-    const button = (bx: number, label: string, color: string, armId: number, act: () => void) => {
-      const b = txt(bx, by, label, 12, color, { backgroundColor: '#120a24', padding: { x: 10, y: 5 }, strokeThickness: 2 }, D + 6).setOrigin(0.5);
-      rowBtns.push(b);
-      b.setInteractive({ useHandCursor: true }).on('pointerdown', () => (armed = armId));
+    const rowL = built.length ? built[0].x : 16;
+    const rowR = built.length ? built[built.length - 1].x + cw : VIEW_W - 16;
+    const GAP = 6;
+    const frame = (b: Phaser.GameObjects.Text, line: number, depth: number) => {
+      const r = b.getBounds();
+      add(s.add.rectangle(r.x, r.y, r.width, r.height).setOrigin(0).setStrokeStyle(1, line, 0.75), depth);
+    };
+    const button = (label: string, color: string, hover: string, line: number, armId: number, act: () => void, depth = D + 6) => {
+      const b = txt(0, by, label, 11, color, { backgroundColor: '#120a24', padding: { x: 9, y: 5 }, strokeThickness: 0 }, depth).setOrigin(0, 0.5);
+      b.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-2, -6, b.width + 4, b.height + 12), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+      b.on('pointerdown', () => (armed = armId));
+      b.on('pointerover', () => b.setColor(hover));
+      b.on('pointerout', () => b.setColor(color));
       b.on('pointerup', () => {
         if (armed === armId) act();
         armed = -1;
       });
       return b;
     };
-    if (skip) {
-      const sb = button(both ? VIEW_W / 2 + 70 : VIEW_W / 2, `${skip.label} [X]`, '#8a7aa8', 98, () => skip.onSkip());
-      sb.on('pointerover', () => sb.setColor('#e8f7ff'));
-      sb.on('pointerout', () => sb.setColor('#8a7aa8'));
-    }
-    if (rerolls > 0) button(both ? VIEW_W / 2 - 70 : VIEW_W / 2, t('lvl.reroll', { n: rerolls }), '#00f0ff', 99, onReroll);
-
-    // [시너지] 토글 (상점처럼 좁은 배치에서는 안 둠): 아래 버튼 줄 왼쪽, 인벤토리 버튼 바로 옆 (사용자 결정: 조작 버튼을 한 줄에 모음)
+    // 오른쪽 그룹: 포기가 맨 오른쪽, 그 왼쪽에 리롤
+    const right: Phaser.GameObjects.Text[] = [];
+    if (rerolls > 0) right.push(button(t('lvl.reroll', { n: rerolls }), '#8c9cff', '#d8deff', 0x7a8cff, 99, onReroll));
+    if (skip) right.push(button(`${skip.label} [X]`, '#8a7aa8', '#e8f7ff', 0x5a4a78, 98, () => skip.onSkip()));
+    // 왼쪽 그룹: 인벤토리(GameScene 것, 카드 고르기 화면에서만) → 시너지 (상점처럼 좁은 배치에는 시너지 없음)
+    let lx = this.placeInv?.(rowL, by) ?? rowL;
+    if (lx > rowL) lx += GAP;
     if (this.synergy && !opts.tight) {
-      const at = this.synergyAt?.();
       // 깊이는 시너지 보기(330~)보다 위: 열린 동안에도 막에 가리지 않고 다시 눌러 닫음
-      const sb = txt(at ? at.x + 6 : 8, at ? at.y : by, t('syn.btn'), 11, '#00f0ff', { backgroundColor: '#120a24', padding: { x: 8, y: 5 }, strokeThickness: 0 }, 340).setOrigin(0, 0.5);
-      // 터치 영역: 위아래로 넓히고 좌우는 3px만 (옆 인벤토리 버튼과 안 겹치게)
-      sb.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-3, -6, sb.width + 6, sb.height + 12), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
-      // 리롤·포기 버튼과 겹치면 그 버튼들을 오른쪽으로 민다
-      const left = Math.min(...rowBtns.map((b) => b.x - b.width / 2));
-      const push = sb.x + sb.width + 10 - left;
-      if (rowBtns.length && push > 0) for (const b of rowBtns) b.x += push;
-      sb.on('pointerdown', () => (armed = 97));
-      sb.on('pointerover', () => sb.setColor('#e8f7ff'));
-      sb.on('pointerout', () => sb.setColor('#00f0ff'));
-      sb.on('pointerup', () => {
-        if (armed === 97) this.toggleSyn();
-        armed = -1;
-      });
+      const sb = button(t('syn.btn'), '#ff2bd6', '#ffb0f0', 0xff2bd6, 97, () => this.toggleSyn(), 340);
+      sb.x = lx;
+      lx += sb.width;
+      frame(sb, 0xff2bd6, 340);
+    }
+    // 오른쪽 그룹을 카드 오른쪽 끝에 맞추되, 왼쪽 그룹과 12px 이상 띄움 (모자라면 오른쪽으로 밀림)
+    const rw = right.reduce((w, b) => w + b.width, 0) + GAP * Math.max(0, right.length - 1);
+    let rx = Math.max(rowR - rw, lx + 12);
+    for (const b of right) {
+      b.x = rx;
+      rx += b.width + GAP;
+      frame(b, b.style.color === '#8a7aa8' ? 0x5a4a78 : 0x7a8cff, D + 6);
     }
 
     this.keyHandler = (e: KeyboardEvent) => {
@@ -563,7 +567,7 @@ export class LevelUpUI {
 
     // 바깥 막: 누르면 닫힘 (누른 채로 들어온 손가락은 무시)
     let armed = false;
-    const veil = add(s.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x000000, 0.55).setOrigin(0), D);
+    const veil = add(s.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x000000, 0.75).setOrigin(0), D);
     veil.setInteractive();
     veil.on('pointerdown', () => (armed = true));
     veil.on('pointerup', () => {
@@ -578,7 +582,7 @@ export class LevelUpUI {
     const PX = Math.round((VIEW_W - PW) / 2);
     const PY = 40;
     const PAD = 12;
-    const colW = PW - PAD * 2 - 8; // 오른쪽 스크롤 막대 자리
+    const colW = PW - PAD * 2 - 10; // 오른쪽 스크롤 막대 자리
     const headH = 26;
     const footH = 18;
     const maxH = VIEW_H - 54 - PY; // 아래 버튼 줄(인벤토리·시너지·리롤·포기) 위에서 끝남: [시너지]를 다시 눌러 닫을 수 있게
@@ -602,6 +606,14 @@ export class LevelUpUI {
       g.fillStyle(tc, on ? 0.22 : 0.06).fillRect(0, 0, 44, 13);
       g.lineStyle(1, tc, on ? 0.95 : 0.35).strokeRect(0.5, 0.5, 43, 12);
       const lt = txt(22, 1, tagName(tag), en ? 7.5 : 9, on ? hex(tc) : '#6a5a88').setOrigin(0.5, 0);
+      return { g, lt };
+    };
+    /** 조합 배지: 태그 칩과 같은 자리·크기 (발동 중이면 주황, 아니면 흐리게) */
+    const comboBadge = (on: boolean) => {
+      const g = add(s.add.graphics());
+      g.fillStyle(0xffb04a, on ? 0.22 : 0.06).fillRect(0, 0, 44, 13);
+      g.lineStyle(1, 0xffb04a, on ? 0.95 : 0.35).strokeRect(0.5, 0.5, 43, 12);
+      const lt = txt(22, 1, t('syn.comboTag'), en ? 7.5 : 9, on ? '#ffb04a' : '#6a5a88').setOrigin(0.5, 0);
       return { g, lt };
     };
     /** 머리줄(왼쪽 칩이나 이름 + 오른쪽 짧은 글) + 아래 효과 문장(10px 들여 줄바꿈). 물체 x는 판 안쪽 기준 */
@@ -629,8 +641,9 @@ export class LevelUpUI {
         entry([{ o: g, dy: 0 }, { o: lt, dy: 1 }, { o: lv, dy: 1 }], tierShort(tag, a.count, a.text), '#e8f7ff');
       }
       for (const c of v.combos) {
-        const nm = txt(0, 0, `★ ${comboName(c.name)}`, 10, '#ffb04a', { fontStyle: 'bold' });
-        entry([{ o: nm, dy: 0 }], comboShort(c.name, c.text), '#39ff88');
+        const { g, lt } = comboBadge(true);
+        const nm = txt(52, 1, comboName(c.name), 10, '#ffb04a', { fontStyle: 'bold' });
+        entry([{ o: g, dy: 0 }, { o: lt, dy: 1 }, { o: nm, dy: 1 }], comboShort(c.name, c.text), '#39ff88');
       }
     }
     if (prog.length || near.length) {
@@ -644,8 +657,9 @@ export class LevelUpUI {
         entry([{ o: g, dy: 0 }, { o: lt, dy: 1 }, { o: pg, dy: 4 }, { o: ct, dy: 1 }], t('syn.next', { n: p.next, text: tierShort(p.tag, p.next, '') }), '#7a6a98');
       }
       for (const c of near) {
-        const nm = txt(0, 0, `☆ ${c.name}`, 10, '#8a7aa8', { fontStyle: 'bold' });
-        entry([{ o: nm, dy: 0 }], t('syn.need', { name: c.missing }), '#c07a3a');
+        const { g, lt } = comboBadge(false);
+        const nm = txt(52, 1, c.name, 10, '#8a7aa8', { fontStyle: 'bold' });
+        entry([{ o: g, dy: 0 }, { o: lt, dy: 1 }, { o: nm, dy: 1 }], t('syn.need', { name: c.missing }), '#c07a3a');
       }
     }
     if (!rows.length) row(16, [{ o: txt(0, 0, t('syn.none'), 9.5, '#8a7aa8'), dy: 0 }]);
@@ -681,7 +695,7 @@ export class LevelUpUI {
       }
       bar.clear();
       if (maxOff > 0) {
-        const bx = PX + PW - 6;
+        const bx = PX + PW - 9; // 테두리에서 안쪽으로 6px 띄움
         bar.fillStyle(0xffffff, 0.08).fillRect(bx, Y0, 3, viewH);
         const th = Math.max(16, (viewH * viewH) / cy);
         bar.fillStyle(0x00f0ff, 0.8).fillRect(bx, Y0 + ((viewH - th) * off) / maxOff, 3, th);

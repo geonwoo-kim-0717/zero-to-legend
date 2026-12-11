@@ -975,7 +975,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.controls = new InputController(this);
     this.levelUi = new LevelUpUI(this);
     this.levelUi.synergy = () => ({ tagCount: this.kit.tagCount, tiers: this.kit.tiers, combos: this.kit.combos, have: this.equippedIds() });
-    this.levelUi.synergyAt = () => (this.invBtn && this.state === 'levelup' ? { x: this.invBtn.x + this.invBtn.width, y: this.invBtn.y + this.invBtn.height / 2 } : null);
+    this.levelUi.placeInv = (x, y) => {
+      if (!this.invBtn || this.state !== 'levelup') return null;
+      this.invBtn.setPosition(x, Math.round(y - this.invBtn.height / 2));
+      this.invFrame?.setPosition(x, this.invBtn.y).setSize(this.invBtn.width, this.invBtn.height);
+      return x + this.invBtn.width;
+    };
     makeChipArt(this);
     this.invPanel = null;
     this.makeInvButton();
@@ -2023,17 +2028,20 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   // ───── 카드 고르기 중 인벤토리 보기 (레벨업·보급 상자·능력 고르기) ─────
   private invBtn: Phaser.GameObjects.Text | null = null;
+  /** 인벤토리 버튼 1px 테두리 (버튼과 같이 보이고 숨음) */
+  private invFrame: Phaser.GameObjects.Rectangle | null = null;
   private invPanel: Phaser.GameObjects.Container | null = null;
   /** 카드가 비쳐 보이지 않게 까는 어두운 판 */
   private invBack: Phaser.GameObjects.Rectangle | null = null;
 
   private makeInvButton(): void {
     this.invBtn = this.add
-      .text(8, VIEW_H - 48, tr('inv.button'), { ...TEXT, fontSize: '11px', color: '#00f0ff', backgroundColor: '#120a24', padding: { x: 8, y: 5 } })
+      .text(8, VIEW_H - 48, tr('inv.button'), { ...TEXT, fontSize: '11px', color: '#00f0ff', backgroundColor: '#120a24', padding: { x: 9, y: 5 }, strokeThickness: 0 })
       .setScrollFactor(0)
       .setDepth(305)
-      .setVisible(false)
-      .setInteractive({ useHandCursor: true });
+      .setVisible(false);
+    this.invBtn.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-2, -6, this.invBtn.width + 4, this.invBtn.height + 12), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    this.invFrame = this.add.rectangle(8, VIEW_H - 48, this.invBtn.width, this.invBtn.height).setOrigin(0).setStrokeStyle(1, 0x00f0ff, 0.75).setScrollFactor(0).setDepth(306).setVisible(false);
     this.invBtn.on('pointerup', () => this.toggleInv());
     this.input.keyboard!.on('keydown-I', () => (this.invPanel || this.invBtn?.visible) && this.toggleInv());
   }
@@ -2042,6 +2050,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private syncInvButton(): void {
     const show = this.state === 'levelup' && this.levelUi.open && !this.invPanel;
     this.invBtn?.setVisible(show);
+    this.invFrame?.setVisible(show);
     if (this.invPanel && !(this.state === 'levelup' && this.levelUi.open)) this.closeInv();
   }
 
@@ -2053,6 +2062,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.invBack = this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x07060f, 0.88).setOrigin(0).setScrollFactor(0).setDepth(399).setInteractive();
     this.invPanel = buildEquipPanel(this, this.equipInput(), { onResume: () => this.closeInv() }).setDepth(400);
     this.invBtn?.setVisible(false);
+    this.invFrame?.setVisible(false);
   }
 
   private closeInv(): void {
