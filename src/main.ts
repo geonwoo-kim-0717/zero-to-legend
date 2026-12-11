@@ -34,6 +34,12 @@ refit();
 
 I18n.init();
 void Ads.init();
+// index.html의 '정보' 버튼(게임 소개·개인정보 처리방침·이용약관 링크)은 타이틀 화면에서만 보인다 (전투·아지트 화면을 가리지 않게)
+game.events.once(Phaser.Core.Events.READY, () => {
+  const title = game.scene.getScene('Title');
+  title.events.on(Phaser.Scenes.Events.CREATE, () => document.body.classList.add('show-info'));
+  title.events.on(Phaser.Scenes.Events.SHUTDOWN, () => document.body.classList.remove('show-info'));
+});
 // 모바일 전체화면이 풀린 뒤 가로로 돌아오면 다시 전체화면 (포털은 자체 전체화면을 쓰므로 제외)
 initAutoFullscreen(game, Ads.provider !== 'crazygames');
 

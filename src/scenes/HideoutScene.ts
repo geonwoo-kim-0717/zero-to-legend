@@ -3,7 +3,7 @@ import { askName } from '../ui/NameInput';
 import Phaser from 'phaser';
 import { BASE_TEXT, setupCamera } from '../ui/text';
 import { Sound } from '../systems/Sound';
-import { addMuteToggle, addFullscreenToggle, addLangToggle } from '../ui/MuteToggle';
+import { addMuteToggle, addFullscreenToggle, addLangToggle, padHit } from '../ui/MuteToggle';
 import { notify, isTouch } from '../systems/Fullscreen';
 import { VIEW_W, VIEW_H, COLORS } from '../config';
 import meta from '../data/meta.json';
@@ -81,13 +81,16 @@ export class HideoutScene extends Phaser.Scene {
     this.summary = this.add.container(0, 0);
     this.hint = this.add.text(PX + 10, PY + PH - 16, '', T(11, '#8a7aa8'));
 
-    // 아래쪽: 설정 버튼 · 지금 러너 · 출격
-    addMuteToggle(this, 12, 310, 0);
-    addFullscreenToggle(this, 12, 325, 0);
-    this.textButton(12, 340, tr('hideout.export'), () => this.exportSave());
-    this.textButton(I18n.lang === 'ko' ? 104 : 110, 340, tr('hideout.import'), () => this.importSave());
-    this.textButton(I18n.lang === 'ko' ? 104 : 110, 325, tr('hideout.reset'), () => this.askReset());
-    this.textButton(I18n.lang === 'ko' ? 104 : 110, 310, tr('lb.button'), () => this.openBoard());
+    // 아래쪽: 설정 버튼 · 지금 러너 · 출격. 판정(글자 높이 + 위아래 6px)이 겹치지 않게 줄 간격 26px
+    // 왼쪽 줄: 소리 · 전체화면 / 오른쪽 줄: 리더보드 · 저장 코드 복사 · 불러오기
+    // 데이터 초기화는 실수로 누르지 않게 붉은 글자로, 다른 버튼과 떨어진 왼쪽 맨 아래에 따로 둔다
+    const c2 = I18n.lang === 'ko' ? 104 : 110;
+    addMuteToggle(this, 12, 276, 0);
+    addFullscreenToggle(this, 12, 302, 0);
+    this.textButton(c2, 276, tr('lb.button'), () => this.openBoard());
+    this.textButton(c2, 302, tr('hideout.export'), () => this.exportSave());
+    this.textButton(c2, 328, tr('hideout.import'), () => this.importSave());
+    this.textButton(12, 334, tr('hideout.reset'), () => this.askReset(), true);
     const go = (this.goBtn = this.add.rectangle(VIEW_W - 12, VIEW_H - 10, 132, 36, COLORS.magenta, 0.9)).setOrigin(1, 1).setStrokeStyle(2, 0xffffff);
     this.add.text(VIEW_W - 78, VIEW_H - 33, tr('hideout.deploy'), T(16, '#ffffff')).setOrigin(0.5);
     this.add.text(VIEW_W - 78, VIEW_H - 17, 'ENTER', T(10, '#ffd6f6')).setOrigin(0.5);
@@ -117,7 +120,7 @@ export class HideoutScene extends Phaser.Scene {
     // 대화: ENTER·탭 = 다음 줄, 스페이스 = 건너뛰기
     kb.on('keydown-SPACE', () => this.dlg && this.dlgSkip());
     if (Ads.provider !== 'crazygames') kb.on('keydown-ESC', () => !this.dlg && this.scene.start('Title'));
-    TABS.forEach((id, i) => kb.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR'][i]}`, () => !this.dlg && !this.board && !this.reveal.open && this.setTab(id)));
+    TABS.forEach((id, i) => kb.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'][i]}`, () => !this.dlg && !this.board && !this.reveal.open && this.setTab(id)));
     // 도크 9: ← → 로 들고 나갈 OS 바꾸기
     kb.on('keydown-LEFT', () => !this.dlg && !this.reveal.open && this.tab === 'bar' && this.osOptions().length > 1 && this.cycleOs(-1));
     kb.on('keydown-RIGHT', () => !this.dlg && !this.reveal.open && this.tab === 'bar' && this.osOptions().length > 1 && this.cycleOs(1));
@@ -549,10 +552,12 @@ export class HideoutScene extends Phaser.Scene {
     bg.on('pointerup', onClick);
   }
 
-  private textButton(x: number, y: number, label: string, onClick: () => void): void {
-    const t = this.add.text(x, y, label, T(11, '#8a7aa8')).setInteractive({ useHandCursor: true });
-    t.on('pointerover', () => t.setColor('#e8f7ff'));
-    t.on('pointerout', () => t.setColor('#8a7aa8'));
+  /** danger: 되돌릴 수 없는 버튼(데이터 초기화)은 붉은 글자 */
+  private textButton(x: number, y: number, label: string, onClick: () => void, danger = false): void {
+    const base = danger ? '#ff5a6a' : '#8a7aa8';
+    const t = padHit(this.add.text(x, y, label, T(11, base)));
+    t.on('pointerover', () => t.setColor(danger ? '#ffb0b8' : '#e8f7ff'));
+    t.on('pointerout', () => t.setColor(base));
     t.on('pointerup', onClick);
   }
 

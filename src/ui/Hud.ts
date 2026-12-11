@@ -94,7 +94,8 @@ export class Hud {
       credits: fixed(s.add.text(VIEW_W - 8, 23, '', { ...TEXT, fontSize: '11px', color: '#fff23a' }).setOrigin(1, 0)),
       bossName: fixed(s.add.text(VIEW_W / 2, 42, '', { ...TEXT, fontSize: '11px', color: '#ff2a3a' }).setOrigin(0.5, 0)),
       zone: fixed(s.add.text(VIEW_W / 2, 27, '', { ...TEXT, fontSize: '9px', color: '#8a7aa8' }).setOrigin(0.5, 0)),
-      center: fixed(s.add.text(VIEW_W / 2, VIEW_H / 2, '', { ...TEXT, fontSize: '20px', align: 'center' }).setOrigin(0.5).setVisible(false)),
+      // 가운데 안내(일시정지 등)는 일시정지 딤(깊이 104) 위에
+      center: fixed(s.add.text(VIEW_W / 2, VIEW_H / 2, '', { ...TEXT, fontSize: '20px', align: 'center' }).setOrigin(0.5).setVisible(false), 110),
     };
     this.t.time.setShadow(0, 0, '#00f0ff', 6, true, true);
     this.t.hp.setX(this.hpX() + HP_W / 2);

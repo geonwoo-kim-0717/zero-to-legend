@@ -26,8 +26,9 @@ export class InputController {
   private moveStick = { id: null as number | null, bx: 0, by: 0, x: 0, y: 0 };
   private readonly stickR = 36;
   // 오른쪽 아래 엄지 자리에 대시, 그 왼쪽에 OS (보조무기는 자동 발사라 버튼 없음, 재사용 대기는 HUD 왼쪽 위 소켓 칸에)
-  private readonly dashBtn = { x: VIEW_W - 50, y: VIEW_H - 52, r: 24 };
-  private readonly skillBtn = { x: VIEW_W - 114, y: VIEW_H - 40, r: 21 };
+  // 버튼과 그 아래 이름 글자가 화면 아래 끝에서 24px 이상 떨어지게 (휴대폰 홈 제스처 영역과 겹치지 않게)
+  private readonly dashBtn = { x: VIEW_W - 50, y: VIEW_H - 66, r: 24 };
+  private readonly skillBtn = { x: VIEW_W - 114, y: VIEW_H - 60, r: 21 };
   private gfx: Phaser.GameObjects.Graphics;
   /** 버튼 위 글자·그림 (터치일 때만) */
   private labels: Phaser.GameObjects.Text[] = [];

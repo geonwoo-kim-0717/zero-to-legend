@@ -1023,8 +1023,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
       .text(VIEW_W - 8, 42, 'Ⅱ', { ...TEXT, fontSize: '14px', color: '#e8f7ff', backgroundColor: '#1a1030', padding: { x: 8, y: 2 } })
       .setOrigin(1, 0)
       .setScrollFactor(0)
-      .setDepth(160)
-      .setInteractive({ useHandCursor: true });
+      .setDepth(160);
+    // 손가락용으로 판정을 넓힌다 (배속 버튼과 같은 위아래 8px). 왼쪽은 배속 버튼과의 틈(4px)의 절반만, 오른쪽은 화면 끝까지
+    pb.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-2, -8, pb.width + 10, pb.height + 16), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
     pb.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
       if (this.state === 'play') this.togglePause();
@@ -1768,6 +1769,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private togglePause(): void {
     if (this.state !== 'play' && this.state !== 'paused') return;
     this.state = this.state === 'play' ? 'paused' : 'play';
+    const playing = this.state === 'play';
+    this.pauseBtn.setVisible(playing);
+    this.speedBtn?.setVisible(playing);
     Sound.duck(this.state === 'paused' ? 0.3 : 1);
     this.hud.center.setText(this.state === 'paused' ? (isTouch() ? tr('pause.touch') : tr('pause.desktop')) : '').setVisible(this.state === 'paused');
     this.showPauseMenu(this.state === 'paused');
@@ -1793,6 +1797,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       .setSize(w, h)
       // 컨테이너의 판정 영역은 가운데 기준이라 (w/2, h/2)만큼 옮겨 그림과 맞추고, 손가락용으로 위·아래·왼쪽을 넉넉히 넓힌다
       .setInteractive(new Phaser.Geom.Rectangle(w / 2 - 10, h / 2 - 8, w + 12, h + 16), Phaser.Geom.Rectangle.Contains);
+    // (오른쪽은 +2px만: 일시정지 버튼 판정과 겹치지 않게)
     b.add(this.add.rectangle(0, 0, w, h, 0x1a1030).setOrigin(0));
     b.add(this.add.graphics());
     b.add(this.add.text(w - 6, h / 2, '', { ...TEXT, fontSize: '12px' }).setOrigin(1, 0.5));
@@ -2022,7 +2027,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   private makeInvButton(): void {
     this.invBtn = this.add
-      .text(8, VIEW_H - 30, tr('inv.button'), { ...TEXT, fontSize: '11px', color: '#00f0ff', backgroundColor: '#120a24', padding: { x: 8, y: 5 } })
+      .text(8, VIEW_H - 48, tr('inv.button'), { ...TEXT, fontSize: '11px', color: '#00f0ff', backgroundColor: '#120a24', padding: { x: 8, y: 5 } })
       .setScrollFactor(0)
       .setDepth(305)
       .setVisible(false)
@@ -2064,8 +2069,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.pauseUi = [];
     this.syncDevUi(!on);
     if (!on) return;
-    // 뒤를 어둡게 해서 글자가 잘 보이게
-    this.pauseUi.push(this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x000000, 0.5).setOrigin(0).setScrollFactor(0).setDepth(99));
+    // 뒤를 어둡게 해서 글자가 잘 보이게: HUD(깊이 99.5~103)보다 위에 짙게 깔아 뒤 글자와 겹쳐 보이지 않게 한다.
+    // 일시정지 버튼(Ⅱ)·배속 버튼은 일시정지 동안 숨긴다 (다시 누르는 건 '계속하기'·Esc·P)
+    this.pauseUi.push(this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x05040a, 0.82).setOrigin(0).setScrollFactor(0).setDepth(104));
     const btn = (x: number, y: number, label: string, color: string, onClick: () => void) => {
       const b = this.add
         .text(x, y, label, { ...TEXT, fontSize: '13px', color, backgroundColor: '#120a24', padding: { x: 12, y: 6 } })
@@ -5207,6 +5213,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const gap = 8;
     const x0 = VIEW_W / 2 - (cols * cw + (cols - 1) * gap) / 2;
     let carryArmed = -1;
+    // 터치: 0.4초 길게 누르면 설명만 보이고(선택 안 함), 짧게 탭하면 선택. PC: 마우스를 올리면 설명, 클릭하면 선택
+    const touch = isTouch();
+    let hold: Phaser.Time.TimerEvent | null = null;
+    let held = false;
+    const stopHold = () => {
+      hold?.remove(false);
+      hold = null;
+    };
     list.forEach((k, i) => {
       const info = this.keepInfo(k);
       const x = x0 + (i % cols) * (cw + gap);
@@ -5217,16 +5231,34 @@ export class GameScene extends Phaser.Scene implements GameContext {
       add(this.add.text(x + 6, y + 5, `${i < 9 ? `[${i + 1}] ` : ''}${info.rarity.label} · ${info.title}`, { ...TEXT, fontSize: '11px', color: info.rarity.color }));
       add(this.add.text(x + 6, y + 25, `★ ${info.ability.name}`, { ...TEXT, fontSize: '12px', color: '#ffffff' }));
       card.setInteractive({ useHandCursor: true });
+      const showDesc = () => desc.setText(`${info.title} · ${info.ability.name}: ${info.ability.desc}`);
       card.on('pointerover', () => {
         card.setFillStyle(0x23123f, 0.95);
-        desc.setText(`${info.title} · ${info.ability.name}: ${info.ability.desc}`);
+        if (!touch) showDesc();
         Sound.play('hover');
       });
-      card.on('pointerout', () => card.setFillStyle(this.carrySel.includes(i) ? 0x3a1f66 : 0x120a24, 0.95));
-      card.on('pointerdown', () => (carryArmed = i));
-      card.on('pointerup', () => {
-        if (carryArmed === i) this.chooseCarry(i);
+      card.on('pointerout', () => {
+        card.setFillStyle(this.carrySel.includes(i) ? 0x3a1f66 : 0x120a24, 0.95);
+        stopHold();
         carryArmed = -1;
+      });
+      card.on('pointerdown', () => {
+        carryArmed = i;
+        held = false;
+        if (!touch) return;
+        stopHold();
+        hold = this.time.delayedCall(400, () => {
+          hold = null;
+          held = true;
+          showDesc();
+          Sound.play('hover');
+        });
+      });
+      card.on('pointerup', () => {
+        stopHold();
+        if (carryArmed === i && !held) this.chooseCarry(i);
+        carryArmed = -1;
+        held = false;
       });
     });
     desc.setText(isTouch() ? tr('carry.hint.touch') : tr('carry.hint.desktop'));

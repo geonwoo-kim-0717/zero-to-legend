@@ -121,10 +121,13 @@ export const Ads = {
         if (!client) return;
         window.adsbygoogle = window.adsbygoogle || [];
         window.adBreak = window.adConfig = (o) => window.adsbygoogle!.push(o);
-        if (TEST) document.documentElement.setAttribute('data-adbreak-test', 'on');
-        // 웹 빌드는 index.html 에 이미 태그가 있으므로 다시 넣지 않는다
-        if (!document.querySelector('script[src*="adsbygoogle.js"]')) {
-          const attrs: Record<string, string> = { 'data-ad-client': client, crossorigin: 'anonymous' };
+        // 웹 빌드는 index.html 에 이미 태그가 있다 (vite.config.ts adsenseTag: data-ad-client·data-ad-frequency-hint, 테스트면 data-adbreak-test).
+        // 테스트 표시는 <html>이 아니라 adsbygoogle.js script 태그 자체에 있어야 한다
+        const existing = document.querySelector<HTMLScriptElement>('script[src*="adsbygoogle.js"]');
+        if (existing) {
+          if (TEST && existing.getAttribute('data-adbreak-test') !== 'on') existing.setAttribute('data-adbreak-test', 'on');
+        } else {
+          const attrs: Record<string, string> = { 'data-ad-client': client, 'data-ad-frequency-hint': '120s', crossorigin: 'anonymous' };
           if (TEST) attrs['data-adbreak-test'] = 'on';
           await loadScript(`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`, attrs);
         }

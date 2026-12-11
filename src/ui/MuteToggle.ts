@@ -6,8 +6,11 @@ import { toggleFullscreen, notify, isTouch } from '../systems/Fullscreen';
 import { t as tr, I18n } from '../i18n';
 import { Ads } from '../systems/Ads';
 
-/** 작은 글자 버튼도 손가락으로 누르기 쉽게 판정 영역을 좌우 6px·위아래 10px 넓힌다 (라벨이 바뀌면 다시 맞춤) */
-function padHit(t: Phaser.GameObjects.Text, px = 6, py = 10): Phaser.GameObjects.Text {
+/**
+ * 작은 글자 버튼도 손가락으로 누르기 쉽게 판정 영역을 좌우 6px·위아래 6px 넓힌다 (라벨이 바뀌면 다시 맞춤).
+ * 11px 글자(높이 약 14px)면 판정 높이가 약 26px이라, 위아래로 쌓는 버튼은 26px 이상 띄워야 판정이 겹치지 않는다
+ */
+export function padHit(t: Phaser.GameObjects.Text, px = 6, py = 6): Phaser.GameObjects.Text {
   const fit = () => {
     const r = new Phaser.Geom.Rectangle(-px, -py, t.width + px * 2, t.height + py * 2);
     if (t.input) t.input.hitArea = r;

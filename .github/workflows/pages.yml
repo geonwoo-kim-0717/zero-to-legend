@@ -26,7 +26,8 @@ jobs:
       # 개편 브랜치 미리보기: dist/redesign/ (?preview 로 열면 이리로 감)
       - uses: actions/checkout@v4
         with: { ref: redesign/step1-twinstick, path: redesign-src, fetch-depth: 0 }
-      - run: npm ci && npm run build:web && mkdir -p ../dist/redesign && cp -r dist/. ../dist/redesign/ && rm -f ../dist/redesign/ads.txt ../dist/redesign/robots.txt ../dist/redesign/sitemap.xml ../dist/redesign/google*.html
+      # 미리보기는 일반 주소와 같은 게임의 중복 사본이라 검색에 잡히지 않게 noindex (canonical은 이미 일반 주소)
+      - run: npm ci && npm run build:web && mkdir -p ../dist/redesign && cp -r dist/. ../dist/redesign/ && rm -f ../dist/redesign/ads.txt ../dist/redesign/robots.txt ../dist/redesign/sitemap.xml ../dist/redesign/google*.html && find ../dist/redesign -maxdepth 1 -name '*.html' -exec sed -i 's#<head>#<head>\n  <meta name="robots" content="noindex, nofollow" />#' {} +
         working-directory: redesign-src
         env:
           VITE_AD_TEST: '1'

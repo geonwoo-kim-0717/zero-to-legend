@@ -103,10 +103,11 @@ export class TitleScene extends Phaser.Scene {
 
     Sound.music('title');
     // 오른쪽 위는 로고 자리라 설정 글자는 왼쪽 아래(주인공 코트 위, 어두운 곳)
-    const mute = addMuteToggle(this, 10, VIEW_H - 80, 0);
-    const fxBtn = addFxToggle(this, 10, VIEW_H - 62, 0);
-    const fsBtn = addFullscreenToggle(this, 10, VIEW_H - 44, 0);
-    const langBtn = addLangToggle(this, 10, Ads.provider === 'crazygames' ? VIEW_H - 44 : VIEW_H - 26, 0);
+    // 위아래 판정(글자 높이 + 6px씩)이 겹치지 않게 26px 간격
+    const mute = addMuteToggle(this, 10, VIEW_H - 112, 0);
+    const fxBtn = addFxToggle(this, 10, VIEW_H - 86, 0);
+    const fsBtn = addFullscreenToggle(this, 10, VIEW_H - 60, 0);
+    const langBtn = addLangToggle(this, 10, Ads.provider === 'crazygames' ? VIEW_H - 60 : VIEW_H - 34, 0);
     let started = false;
     const go = () => {
       if (started) return;

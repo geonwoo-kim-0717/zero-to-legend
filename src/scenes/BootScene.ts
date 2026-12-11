@@ -273,6 +273,8 @@ export class BootScene extends Phaser.Scene {
           for (let i = 0; i < n; i++) tex.add(String(i), 0, (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh);
         }
         Ads.loadingStop();
+        // index.html의 첫 접속 로딩 표시를 걷어 낸다
+        document.getElementById('boot')?.classList.add('done');
         // CrazyGames: 한 번의 클릭으로 플레이할 수 있게 타이틀을 건너뛰고 아지트로
         this.scene.start(Ads.provider === 'crazygames' ? 'Hideout' : 'Title');
       })

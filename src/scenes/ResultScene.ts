@@ -143,7 +143,7 @@ export class ResultScene extends Phaser.Scene {
     this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'scan').setOrigin(0);
     Sound.music('title', 1200);
     const mute = addMuteToggle(this, VIEW_W - 10, 10);
-    const fsBtn = addFullscreenToggle(this, VIEW_W - 10, 28);
+    const fsBtn = addFullscreenToggle(this, VIEW_W - 10, 36);
     const adPause = { onStart: () => Sound.adPause(true), onEnd: () => Sound.adPause(false) };
 
     // 보상형 광고: 볼 수 있는 광고가 준비됐을 때만 버튼을 보여준다 (판마다 1번, 누를 때만)

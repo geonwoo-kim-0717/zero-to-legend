@@ -210,7 +210,7 @@ export class LevelUpUI {
         bottom = wt.y + wt.height;
       }
       // 긴 완결 문장(칩셋 등)이 아래 줄과 겹치지 않게: 카드가 더 커질 수 없으면 설명 글자를 줄이고 그 아래 것들을 끌어올림
-      const maxBottom = (opts.fixedH ? top + opts.fixedH : VIEW_H - 40) - 20 - 12;
+      const maxBottom = (opts.fixedH ? top + opts.fixedH : VIEW_H - 58) - 20 - 12;
       if (bottom > maxBottom) {
         const di = body.indexOf(desc);
         const after = body.slice(di + 1);
@@ -225,7 +225,7 @@ export class LevelUpUI {
       built.push({ x, tier, col, label: R.label, info, c, body, contentBottom: bottom });
     });
     const footH = 20;
-    const ch = opts.fixedH ?? Math.min(VIEW_H - top - 40, Math.max(opts.minH ?? 248, Math.max(...built.map((b) => b.contentBottom)) - top + footH + 14));
+    const ch = opts.fixedH ?? Math.min(VIEW_H - top - 58, Math.max(opts.minH ?? 248, Math.max(...built.map((b) => b.contentBottom)) - top + footH + 14));
 
     // 2차: 카드 틀·띠·후광·아래 줄·테두리·연출
     built.forEach((b, i) => {
@@ -442,8 +442,8 @@ export class LevelUpUI {
       Sound.play('hover');
     };
 
-    // 아래 버튼: 다시 뽑기, 선택 포기 (둘 다 있으면 나란히)
-    const by = Math.min(VIEW_H - 16, top + ch + 22);
+    // 아래 버튼: 다시 뽑기, 선택 포기 (둘 다 있으면 나란히). 버튼 아래 끝이 화면 끝에서 24px 이상 위에 오게 (홈 제스처 영역)
+    const by = Math.min(VIEW_H - 36, top + ch + 22);
     const both = rerolls > 0 && !!skip;
     const button = (bx: number, label: string, color: string, armId: number, act: () => void) => {
       const b = txt(bx, by, label, 12, color, { backgroundColor: '#120a24', padding: { x: 10, y: 5 }, strokeThickness: 2 }, D + 6).setOrigin(0.5);
