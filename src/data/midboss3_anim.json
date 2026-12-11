@@ -1,0 +1,8 @@
+{
+  "note": "아르코난 경호 안드로이드(midboss3) 동작별 프레임. 영상(Flow)에서 boss_vid.py(걷기)·boss_vid_norm.py(공격, 머리 맞춤·자동 캔버스)로 뽑음. originX는 첫 장 발(몸) 가운데, 발은 맨 아래 줄. overhead: 0~2 도약 준비, 3~7 공중 내려베기, 8 무릎 착지",
+  "scale": 0.55,
+  "walk": { "frames": 10, "w": 80, "h": 90, "originX": 0.46, "originY": 1 },
+  "summon": { "frames": 10, "w": 68, "h": 91, "originX": 0.45, "originY": 1 },
+  "dash": { "frames": 10, "w": 130, "h": 67, "originX": 0.42, "originY": 1 },
+  "overhead": { "frames": 9, "w": 108, "h": 146, "originX": 0.5, "originY": 1 }
+}

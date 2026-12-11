@@ -899,7 +899,10 @@
       "name": "XM-4 Swarmhound"
     },
     "midboss3": {
-      "name": "Nora Vail"
+      "name": "Bodyguard Android"
+    },
+    "holo_clone": {
+      "name": "Hologram Clone"
     },
     "boss3": {
       "name": "CENSUS"
@@ -1352,7 +1355,7 @@
         "title": "Black Shield War Mech XM-4 Swarmhound"
       },
       "4": {
-        "title": "Tower Security Director Nora Vail"
+        "title": "Arconan Bodyguard Android"
       },
       "5": {
         "title": "City Management AI CENSUS"

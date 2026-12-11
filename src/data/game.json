@@ -282,33 +282,31 @@
       "zone": "tower",
       "time": 240,
       "final": false,
-      "title": "타워 보안 디렉터 노라 베일",
-      "chargeSpeed": 340,
-      "summon": "gunner",
-      "summonCount": 5,
+      "title": "아르코난 경호 안드로이드",
+      "brain": "android",
+      "chargeSpeed": 420,
+      "chargeOver": 60,
+      "summon": "corrupt_cop",
+      "summonCount": 4,
       "summonEvery": 8,
       "rewardXp": 80,
-      "firstWalk": 3,
-      "walkTime": 3,
+      "firstWalk": 2,
+      "walkTime": 2,
       "aimTime": 0.6,
       "chargeTime": 0.6,
-      "firstSummon": 5,
-      "volley": {
-        "volleyEvery": 5,
-        "volleyCount": 10,
-        "bulletSpeed": 110,
-        "bulletDamage": 12
-      },
+      "firstSummon": 6,
       "summons": [
-        {
-          "id": "corrupt_cop",
-          "count": 5
-        },
-        {
-          "id": "sec_bot",
-          "count": 2
-        }
-      ]
+        { "id": "corrupt_cop", "count": 4 }
+      ],
+      "enrage": { "note": "체력이 at 아래로 내려가면 붉게 변하고 이동·돌진 ×mul, 디스플레이 섬광을 쓰기 시작함", "at": 0.5, "mul": 1.2, "tint": "0xffb0b0" },
+      "android": {
+        "note": "안드로이드 패턴. dash: 공통 돌진(조준 aimTime초 → chargeSpeed로 플레이어 너머 chargeOver px까지 베며 돌진). tp(순간이동 내려베기): 시작할 때 플레이어 자리를 잡아 반경 radius 빨간 원 예고, out초 동안 도약 자세로 지지직 흐려지다 사라짐 → gap초 안 보임(무적) → 표시 자리 위 lift px에서 지지직 나타나 air초 동안 내려벰 → 착지 반경 radius에 피해 damage, recover초 무릎 착지. clones(홀로그램 분신): cast초 손짓 뒤 count개(분노 countRage) 분신이 주위 spread px에 지지직 나타나 life초 동안 쫓아옴. flash(디스플레이 섬광): warn초 얼굴 예고 → 하얀 섬광 → dark초 동안 화면이 어두워지고 플레이어 주위 hole px만 보임, 그동안 화면 가장자리에서 분신 count개가 달려듦",
+        "tp": { "out": 0.35, "gap": 0.25, "air": 0.35, "lift": 60, "radius": 46, "damage": 26, "recover": 0.6 },
+        "clones": { "cast": 1.0, "count": 3, "countRage": 5, "spread": 70, "life": 7 },
+        "flash": { "warn": 1.0, "dark": 3.0, "hole": 70, "count": 4 },
+        "glitch": { "bands": 7, "shift": 9, "color1": "0xff3cf0", "color2": "0x3cf6ff" }
+      },
+      "anim": { "note": "동작별 프레임 그림(midboss3_<동작>_NN, src/data/midboss3_anim.json). scale은 bossScale에 곱하는 표시 배율, footY는 판정 중심에서 발까지(px)", "walkFps": 10, "scale": 0.55, "motionScale": {}, "footY": 22, "chargeWind": [0, 0], "chargeFlash": 0, "chargeRun": [0, 0], "chargeFlashTime": 0 }
     },
     {
       "id": "boss3",
@@ -758,10 +756,11 @@
       "weight": 0.6,
       "weight2": 0.9,
       "walk": 0.5,
-      "range": { "soft": 30, "kovac": { "charge": [0, 190], "slam": [190, 2000], "hook": [80, 260] }, "basili": { "stomp": [0, 160], "gatling": [60, 400] }, "gregor": { "drop": [0, 2000], "sweep": [0, 150] }, "xm4": { "mg": [0, 220], "plasma": [0, 2000], "jump": [60, 2000], "missile": [100, 2000] } },
+      "range": { "soft": 30, "kovac": { "charge": [0, 190], "slam": [190, 2000], "hook": [80, 260] }, "basili": { "stomp": [0, 160], "gatling": [60, 400] }, "gregor": { "drop": [0, 2000], "sweep": [0, 150] }, "android": { "dash": [0, 260], "tp": [0, 2000] }, "xm4": { "mg": [0, 220], "plasma": [0, 2000], "jump": [60, 2000], "missile": [100, 2000] } },
       "kovac": { "hookMiss": ["charge", "slam"], "slam": ["hook"] },
       "basili": { "charge": ["stomp"], "stomp": ["gatling"] },
       "gregor": { "sweepMiss": ["drop"], "charge": ["sweep"], "magnet": ["sweep"] },
+      "android": { "flash": ["dash"], "clones": ["tp"], "tpMiss": ["dash"] },
       "xm4": { "jump": ["mg", "plasma", "missile"], "mg": ["plasma", "jump", "missile"], "plasma": ["jump", "mg", "missile"], "missile": ["mg", "plasma", "jump"] },
       "maxChain": { "xm4": 3 }
     },
@@ -775,6 +774,12 @@
       "note": "그레고르 점수 AI: 팔 훑기 0~sweepMax, 무한궤도 돌진 chargeMin~chargeMax, 컨테이너 낙하 dropMin부터(soft만큼 부드럽게), 전자석 magnetMin~magnetMax. 부하 소환은 코박과 같은 규칙(summonMin~summonMax)",
       "range": { "sweepMax": 120, "chargeMin": 110, "chargeMax": 240, "dropMin": 180, "magnetMin": 140, "magnetMax": 290, "soft": 40 },
       "w": { "sweep": 0.95, "charge": 0.9, "drop": 0.9, "summon": 0.8, "magnet": 0.9 }
+    },
+    "android": {
+      "note": "안드로이드 점수 AI: 돌진 베기 dashMin~dashMax, 순간이동 내려베기 tpMin부터(soft만큼 부드럽게, 도망칠수록 올라감). 분신·섬광은 지난번 뒤 cloneMin~cloneMax / flashMin~flashMax초에 걸쳐 준비됨. 섬광은 분노(체력 enrage.at 아래)에서만",
+      "range": { "dashMin": 60, "dashMax": 230, "tpMin": 150, "soft": 40 },
+      "cloneMin": 10, "cloneMax": 16, "flashMin": 14, "flashMax": 22,
+      "w": { "dash": 0.95, "tp": 0.95, "clones": 0.85, "flash": 0.9 }
     },
     "xm4": {
       "note": "XM-4 점수 AI(전투장 가로 560px 기준). 1페이즈엔 기관총·미사일이 없음(포드가 2페이즈에 나옴), 플라즈마는 plasmaMinP1부터. 기관총 0~mgMax, 플라즈마 plasmaMin~plasmaMax, 미사일 missileMin부터, 점프 낙하 jumpMin부터(soft만큼 부드럽게). 소환은 코박과 같은 규칙. repeat: 방금 쓴 공격 점수 배율",

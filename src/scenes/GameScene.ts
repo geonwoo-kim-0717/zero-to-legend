@@ -15,7 +15,7 @@ import { Pool } from '../systems/Pool';
 import { SpatialGrid } from '../systems/SpatialGrid';
 import { Spawner, hpScaleAt } from '../systems/Spawner';
 import { MagnetWarp } from '../systems/MagnetWarp';
-import { pickBoss, pickBasili, pickGregor, pickXm4, type BossAct, type BasiliAct, type GregorAct, type Xm4Act } from '../systems/BossBrain';
+import { pickBoss, pickBasili, pickGregor, pickXm4, pickAndroid, type AndroidAct, type BossAct, type BasiliAct, type GregorAct, type Xm4Act } from '../systems/BossBrain';
 import { InputController, type SubUse } from '../systems/InputController';
 import { createWeapon, WEAPON_IDS, type WeaponBase, type WeaponId } from '../weapons';
 import { weaponSlot } from '../weapons/WeaponBase';
@@ -29,6 +29,7 @@ import meta from '../data/meta.json';
 import zonesData from '../data/zones.json';
 import midbossAnim from '../data/midboss_anim.json';
 import midboss2Anim from '../data/midboss2_anim.json';
+import midboss3Anim from '../data/midboss3_anim.json';
 import bossAnim from '../data/boss_anim.json';
 import boss2Anim from '../data/boss2_anim.json';
 import wavesData from '../data/waves.json';
@@ -131,7 +132,7 @@ const ORBITAL_HIT = 0.3;
 const GREGOR_CALL_TIME = 0.8;
 /** 그레고르 레이저 바닥 지짐 자국 간격 (초) */
 const SCORCH_GAP = 0.012;
-type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet';
+type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
   tank: { ms: [90, 110, 140, 70, 90, 120, 110, 100], size: [54, 48], fxStart: 4, anchor: [47, 27], fx: 'fx_shield_bash', fxN: 8, fxSize: [64, 40], pivot: [32, 18] },
@@ -187,6 +188,13 @@ type Xm4Def = {
 };
 type GregorDef = { drop: { count: number; countRage: number; spread: number; warn: number; radius: number; damage: number; height: number; stagger: number }; sweep: { angle: number; range: number; aim: number; swing: number; damage: number; knock: number }; magnet?: MagnetDef };
 /** 그레고르 전자석 집게 (game.json bosses[].gregor.magnet) */
+/** 아르코난 경호 안드로이드 패턴 (game.json bosses[midboss3].android) */
+type AndroidDef = {
+  tp: { out: number; gap: number; air: number; lift: number; radius: number; damage: number; recover: number };
+  clones: { cast: number; count: number; countRage: number; spread: number; life: number };
+  flash: { warn: number; dark: number; hole: number; count: number };
+  glitch: { bands: number; shift: number; color1: string; color2: string };
+};
 type MagnetDef = { angle: number; range: number; aim: number; lockBefore: number; pull: number; tick: number; step: number; stopDist: number };
 /** 보스 클로즈업 연출 (game.json bosses[].cine): 등장·2페이즈 대사(문구 키), 확대 배율, 대사 한 줄 시간, 말풍선 높이 */
 type CineDef = { intro?: string[]; p2?: string[]; zoom: number; lineTime: number; lift: number; standFrame?: number };
@@ -195,7 +203,7 @@ type EnrageDef = { at: number; mul: number; tint: string };
 /** 보스 동작별 프레임 설정 (game.json bosses[].anim) */
 type BossAnim = { walkFps: number; scale: number; motionScale: Record<string, number>; footY: number; chargeWind: number[]; chargeFlash: number; chargeRun: number[]; chargeFlashTime: number };
 /** 아트가 주는 보스 동작별 프레임 정보 (프레임 수·캔버스 크기·허리 위치) */
-const BOSS_ANIM: Record<string, Record<string, { frames: number; w: number; h: number; originX: number; originY: number }>> = { midboss: midbossAnim, boss: bossAnim as never, midboss2: midboss2Anim as never };
+const BOSS_ANIM: Record<string, Record<string, { frames: number; w: number; h: number; originX: number; originY: number }>> = { midboss: midbossAnim, boss: bossAnim as never, midboss2: midboss2Anim as never, midboss3: midboss3Anim as never };
 /** 그림 한 장 안의 점 목록 (프레임별 [x,y], 없으면 null) */
 type FramePts = (number[] | null)[];
 type SwingDef = { range: number; reach: number; windup: number; recover: number; cd: number; damageMul: number };
@@ -934,6 +942,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.hookHead = null;
     this.hookTrail = null;
     this.bossDbg = null;
+    // 장면과 함께 사라진 그림들: 다음 판에 다시 만든다
+    this.gregorLaser = null;
+    this.glitchPool = [];
+    this.glitchUsed = 0;
+    this.darkHole = null;
+    this.darkRects = [];
+    this.darkT = 0;
+    this.holoClones = [];
     this.clearContainers();
     this.clearPlasma();
     this.basiliGlow = null;
@@ -1144,7 +1160,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   damage(e: Enemy, amount: number, tag?: DamageTag): boolean {
     this.lastCrit = false;
     if (!e.active) return false;
-    if (e === this.boss && (this.cine || this.bossGod || this.xmEntering || this.bossShieldT > 0 || this.bossPhase === 'enter' || this.bossPhase === 'walkIn' || this.bossPhase === 'phaseShift')) return false;
+    if (e === this.boss && (this.cine || this.bossGod || this.xmEntering || this.bossShieldT > 0 || this.bossPhase === 'enter' || this.bossPhase === 'walkIn' || this.bossPhase === 'phaseShift' || this.bossPhase === 'tpGap')) return false;
     // 회피 기동 중인 진압대는 피해를 받지 않음
     if (e.dodgeT > 0) return false;
     // 강하·착지 충격 중인 진압대는 무적
@@ -1983,7 +1999,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       ],
     ]);
     // 보스 소환: 그 보스의 구역으로 바꾸고 (있던 보스는 보상 없이 치움) 바로 소환
-    const SHORT: Record<string, string> = { midboss: '코박', boss: '바실리', midboss2: '그레고르', boss2: 'XM-4', midboss3: '노라', boss3: '센서스' };
+    const SHORT: Record<string, string> = { midboss: '코박', boss: '바실리', midboss2: '그레고르', boss2: 'XM-4', midboss3: '안드로이드', boss3: '센서스' };
     const items = gameData.bosses.map((d) => [() => SHORT[d.id] ?? d.id, () => this.devSpawnBoss(d as BossDef)] as [() => string, () => void]);
     row(VIEW_H - 44, [[() => '보스 소환 ▶', () => {}], ...items.slice(0, 3)]);
     row(VIEW_H - 26, items.slice(3));
@@ -3219,6 +3235,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.syncInvButton();
     this.gregorLaser?.setVisible(false);
     this.syncMagnetWarp();
+    this.resetGlitch();
+    this.updateDark(this.state === 'play' ? deltaMs / 1000 : 0);
     // 포털에 '지금 조작 중인지' 알림 (레벨업·대화·일시정지·이월 화면은 플레이 아님)
     Ads.setPlaying(this.state === 'play');
     this.syncOdFx();
@@ -3664,10 +3682,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const rr = p.radius + e.radius;
       // 근접 요원은 몸으로 부딪혀선 피해를 주지 않고 진압봉 휘두르기로만 (돌진은 이동)
       const swingOnly = !!(gameData.melee as Record<string, MeleeDef>)[e.id]?.swing;
-      const airborne = e === this.boss && (this.bossPhase === 'leap' || this.bossPhase === 'air' || this.bossPhase === 'enter' || this.bossPhase === 'walkIn');
+      const airborne = e === this.boss && (this.bossPhase === 'leap' || this.bossPhase === 'air' || this.bossPhase === 'enter' || this.bossPhase === 'walkIn' || this.bossPhase === 'tpGap' || this.bossPhase === 'tpAir');
       if (!swingOnly && !airborne && e.charmT <= 0 && p.invuln <= 0 && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < rr * rr) {
         const hp0 = p.hp;
         this.hurtPlayer(e.damage, { kind: e.isBoss ? 'boss' : 'contact', id: e.id });
+        // 홀로그램 분신은 한 번 부딪히면 지지직 흩어진다
+        if (e.id === 'holo_clone') this.holoVanish(e);
         // 가시 갑주: 받은 피해의 3배를 돌려줌 · 거구: 일반 적을 밀어냄
         if (this.pHas('thornArmor') && hp0 > p.hp) this.damage(e, (hp0 - p.hp) * 3, 'melee');
         if (this.pHas('bulk') && e.active && !e.isBoss) {
@@ -4021,6 +4041,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.stompRings = [];
       this.clearContainers();
       this.clearPlasma();
+      this.clearHolo();
+      this.darkT = 0;
       // XM-4 다리·반사광 겹 (몸통은 보스 스프라이트라 e.kill()로 사라짐)
       this.hideXm4Layers();
       this.bossDef = null;
@@ -5623,6 +5645,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
    * 저격 터렛은 조준선 동안이 아니라 발사하는 순간에만 공격 그림.
    */
   private animateEnemy(e: Enemy, dt: number, d: number, vx = 0): void {
+    if (e.id === 'holo_clone' && this.animateHolo(e, dt)) return;
     const base = e.tex;
     const hasAtk = this.textures.exists(`${base}_atk_00`);
     if (hasAtk && this.animateTrooper(e, d)) return;
@@ -5787,6 +5810,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private animateBoss(b: Enemy, def: BossDef, dt: number): void {
     if (this.animateXm4(b, def, dt)) return;
     if (this.animateGregorFrames(b, def, dt)) return;
+    if (this.animateAndroidFrames(b, def, dt)) return;
     if (this.animateBossFrames(b, def, dt)) return;
     if (this.animateBasiliFrames(b, def, dt)) return;
     const ph = this.bossPhase;
@@ -5956,6 +5980,369 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const jitter = (ph === 'aim' || ph === 'magnetAim') && !Settings.reducedFx ? (Math.random() - 0.5) * 2 : 0;
     b.sprite.setPosition(b.x + jitter, b.y + A.footY);
     return true;
+  }
+
+  /**
+   * 안드로이드 동작별 프레임(midboss3_<동작>_NN): 돌진 예고 웅크림(dash 0~3)·돌진 베기(4~9),
+   * 순간이동 내려베기(overhead 0~2 도약 준비하며 지지직 사라짐 → 안 보임 → 3~7 공중에서 지지직 나타나 내려벰 → 8 무릎 착지),
+   * 분신 손짓(summon 0~9), 섬광 예고(얼굴에 손, summon 0~2). 그 밖엔 걷기 루프. 그림이 없으면 false
+   */
+  private animateAndroidFrames(b: Enemy, def: BossDef, dt: number): boolean {
+    const az = (def as { android?: AndroidDef }).android;
+    const A = (def as { anim?: BossAnim }).anim;
+    const M = BOSS_ANIM[def.id];
+    if (!az || !A || !M?.overhead || !this.textures.exists('midboss3_walk_00')) return false;
+    const rage = this.bossEnraged ? ((def as { enrage?: EnrageDef }).enrage?.mul ?? 1) : 1;
+    const span = (r: number[], k: number) => r[0] + Math.min(r[1] - r[0], Math.floor(Phaser.Math.Clamp(k, 0, 0.999) * (r[1] - r[0] + 1)));
+    const ph = this.bossPhase;
+    const T = az.tp;
+    let motion = 'walk';
+    let idx = 0;
+    let lift = 0;
+    let gk = 0;
+    let alpha = 1;
+    if (ph === 'aim') {
+      motion = 'dash';
+      idx = span([0, 3], 1 - this.bossTimer / (def.aimTime / rage));
+    } else if (ph === 'charge') {
+      motion = 'dash';
+      idx = span([4, 9], 1 - this.bossTimer / (this.bossChargeTotal || 1));
+    } else if (ph === 'tpOut') {
+      // 도약 준비하며 점점 심하게 지지직, 끝 무렵엔 몸이 끊겼다 보였다 함
+      const k = Phaser.Math.Clamp(1 - this.bossTimer / (T.out / rage), 0, 1);
+      motion = 'overhead';
+      idx = span([0, 2], k);
+      gk = 0.2 + 0.8 * k;
+      if (k > 0.55 && Math.random() < (k - 0.55) * 2) alpha = 0.15;
+    } else if (ph === 'tpGap') {
+      motion = 'overhead';
+      idx = 3;
+      alpha = 0;
+    } else if (ph === 'tpAir') {
+      // 표시 자리 위에서 지지직 나타나(처음 절반 동안 잦아듦) 내려벰
+      const k = Phaser.Math.Clamp(1 - this.bossTimer / (T.air / rage), 0, 1);
+      motion = 'overhead';
+      idx = span([3, 7], k);
+      lift = T.lift * (1 - k);
+      gk = Math.max(0, 1 - k / 0.55);
+      if (gk > 0.5 && Math.random() < 0.35) alpha = 0.2;
+    } else if (ph === 'tpLand') {
+      motion = 'overhead';
+      idx = 8;
+    } else if (ph === 'clones') {
+      motion = 'summon';
+      idx = span([0, 9], 1 - this.bossTimer / (az.clones.cast / rage));
+      gk = 0.15;
+    } else if (ph === 'flashWarn') {
+      motion = 'summon';
+      idx = span([0, 2], 1 - this.bossTimer / az.flash.warn);
+    } else {
+      b.walkPh = (b.walkPh + dt * A.walkFps) % M.walk.frames;
+      idx = Math.floor(b.walkPh);
+    }
+    const key = `midboss3_${motion}_${String(idx).padStart(2, '0')}`;
+    if (!this.textures.exists(key)) return false;
+    const sp = b.sprite;
+    if (sp.texture.key !== key) sp.setTexture(key);
+    const flip = ph === 'aim' || ph === 'charge' ? this.bossDir.x < 0 : this.player.x < b.x;
+    const ox = M[motion].originX;
+    sp.setFlipX(flip).setOrigin(flip ? 1 - ox : ox, 1);
+    if (!this.tweens.isTweening(sp)) sp.setScale(this.bossAnimScale(def, motion));
+    b.footOff = A.footY;
+    const jitter = ph === 'aim' && !Settings.reducedFx ? (Math.random() - 0.5) * 2 : 0;
+    // 지지직: 몸 전체가 가끔 옆으로 툭 밀림 + 색 갈린 가로 띠 조각
+    const kick = gk > 0.3 && !Settings.reducedFx && Math.random() < gk * 0.5 ? (Math.random() - 0.5) * az.glitch.shift * gk : 0;
+    sp.setPosition(b.x + jitter + kick, b.y + A.footY - lift).setAlpha(alpha);
+    if (alpha > 0) this.glitchSprite(sp, gk, az.glitch);
+    if (ph === 'flashWarn') {
+      // 얼굴 디스플레이가 하얗게 차오르는 예고 (머리 위 경고 표시 + 빛)
+      const k = Phaser.Math.Clamp(1 - this.bossTimer / az.flash.warn, 0, 1);
+      const hx = sp.x;
+      const hy = sp.y - M[motion].h * sp.scaleY * 0.9;
+      const on = Math.sin(this.elapsed * 28) > -0.3;
+      if (on) {
+        this.fx.fillStyle(0xfff23a, 0.9).fillTriangle(hx, hy - 22, hx - 9, hy - 6, hx + 9, hy - 6);
+        this.fx.fillStyle(0x000000, 1).fillRect(hx - 1, hy - 18, 2, 7).fillRect(hx - 1, hy - 9, 2, 2);
+      }
+      this.glow(hx, hy + 4, 20 + 40 * k, 0xffffff, 0.3 + 0.6 * k);
+    }
+    return true;
+  }
+
+  /** 매 프레임 처음: 지난 프레임에 쓴 지지직 조각을 감춘다 */
+  private resetGlitch(): void {
+    for (let i = 0; i < this.glitchUsed; i++) this.glitchPool[i]?.setVisible(false);
+    this.glitchUsed = 0;
+  }
+
+  /**
+   * 지지직(디지털 글리치): 그림을 가로 띠로 잘라 몇 조각을 좌우로 어긋나게, 자홍·청록으로 번갈아 더해 그린다.
+   * k(0~1)가 클수록 띠가 많고 많이 어긋난다. x·y를 주면 그 자리(발 기준)에 그린다 (일반 적은 그림 위치가 늦게 정해지므로)
+   */
+  private glitchSprite(sp: Phaser.GameObjects.Image, k: number, G: AndroidDef['glitch'], x = sp.x, y = sp.y): void {
+    if (k <= 0.02 || Settings.reducedFx) return;
+    const w = sp.frame.width;
+    const h = sp.frame.height;
+    const n = Math.max(2, Math.round(G.bands * k));
+    for (let i = 0; i < n; i++) {
+      let im = this.glitchPool[this.glitchUsed];
+      if (!im) {
+        im = this.add.image(0, 0, sp.texture.key).setBlendMode(Phaser.BlendModes.ADD);
+        this.glitchPool.push(im);
+      }
+      this.glitchUsed++;
+      const bh = 2 + Math.floor(Math.random() * 7);
+      const y0 = Math.floor(Math.random() * Math.max(1, h - bh));
+      const off = (Math.random() - 0.5) * 2 * G.shift * k;
+      if (im.texture.key !== sp.texture.key) im.setTexture(sp.texture.key);
+      im.setOrigin(sp.originX, sp.originY)
+        .setFlipX(sp.flipX)
+        .setScale(sp.scaleX, sp.scaleY)
+        .setPosition(x + off, y)
+        .setDepth(sp.depth + 0.1)
+        .setTint(Number(i % 2 ? G.color2 : G.color1))
+        .setAlpha(Math.min(1, 0.35 + 0.65 * k))
+        .setVisible(true);
+      im.setCrop(0, y0, w, bh);
+    }
+    // 스스로 빛나는 홀로그램 잡음이라 엔진 조명도 함께
+    this.glow(x, y - h * sp.scaleY * 0.5, 22 + 20 * k, Number(G.color2), 0.25 + 0.35 * k);
+  }
+
+  /**
+   * 안드로이드 전용 단계. 걷는 동안 점수 AI(pickAndroid)로 다음 행동을 고르고,
+   * 순간이동 내려베기·분신 손짓·섬광 예고를 처리한다. 돌진 베기(조준·돌진)는 false를 돌려 공통 코드에 맡긴다
+   */
+  private updateAndroid(b: Enemy, def: BossDef, az: AndroidDef, dt: number, dx: number, dy: number, d: number, rage: number): boolean {
+    const ph = this.bossPhase;
+    const p = this.player;
+    const slow = this.odSlowMul;
+    const T = az.tp;
+    const toWalk = () => {
+      this.bossPhase = 'walk';
+      this.bossTimer = def.walkTime;
+    };
+    if (ph === 'walk') {
+      b.x += (dx / d) * b.speed * rage * slow * dt;
+      b.y += (dy / d) * b.speed * rage * slow * dt;
+      if ((this.bossThinkT -= dt) <= 0) {
+        this.bossThinkT = gameData.bossBrain.think;
+        this.bossSummoned = this.bossSummoned.filter((e) => e.active && e.id === def.summon);
+        const { act, scores } = pickAndroid({
+          d,
+          playerHp: Math.max(0, p.hp) / p.maxHp,
+          moving: Phaser.Math.Clamp(Math.hypot(this.bossPVel.x, this.bossPVel.y) / PLAYER.speed, 0, 1),
+          fleeing: Phaser.Math.Clamp((this.bossPVel.x * dx + this.bossPVel.y * dy) / d / PLAYER.speed, 0, 1),
+          dashSpent: p.dashCd > 0,
+          sinceAttack: this.elapsed - this.bossLastAttack,
+          sinceSummon: this.elapsed - this.bossLastSummon,
+          minions: Phaser.Math.Clamp(this.bossSummoned.length / Math.max(1, def.summonCount), 0, 1),
+          p2: this.bossEnraged,
+          current: 'walk',
+          combo: this.comboNow(),
+          sinceClones: this.elapsed - this.andLastClones,
+          sinceFlash: this.elapsed - this.andLastFlash,
+        });
+        this.bossScores = scores as Partial<Record<BossAct, number>>;
+        if (act === 'summon') {
+          this.bossLastSummon = this.elapsed;
+          this.bossSummon = 0;
+        } else if (act !== 'walk') {
+          this.comboCount = this.comboNow().includes(act) ? this.comboCount + 1 : 1;
+          this.comboFrom = '';
+          this.bossLastAttack = this.elapsed;
+          this.bossLastKind = act;
+          this.bossDir = { x: dx / d, y: dy / d };
+          if (act === 'dash') {
+            this.bossPhase = 'aim';
+            this.bossTimer = def.aimTime / rage;
+            this.bossCharges = 1;
+          } else if (act === 'tp') {
+            // 뛰기 전에 떨어질 자리(지금 플레이어 자리)를 정해 바닥에 표시
+            const tg = this.untrackedElite ? this.decoy : p;
+            this.tpTo = { x: tg.x, y: tg.y };
+            this.bossPhase = 'tpOut';
+            this.bossTimer = T.out / rage;
+            Sound.play('lungewarn');
+          } else if (act === 'clones') {
+            this.andLastClones = this.elapsed;
+            this.bossPhase = 'clones';
+            this.bossTimer = az.clones.cast / rage;
+            Sound.play('bosscharge');
+          } else if (act === 'flash') {
+            this.andLastFlash = this.elapsed;
+            this.bossPhase = 'flashWarn';
+            this.bossTimer = az.flash.warn;
+            Sound.play('bosswarn');
+          }
+        }
+      }
+      return true;
+    }
+    if (ph === 'tpOut' || ph === 'tpGap' || ph === 'tpAir') {
+      // 떨어질 자리 예고: 처음부터 착지까지 빨간 원 안이 점점 차오름
+      const total = (T.out + T.gap + T.air) / rage;
+      const left = ph === 'tpOut' ? this.bossTimer + (T.gap + T.air) / rage : ph === 'tpGap' ? this.bossTimer + T.air / rage : this.bossTimer;
+      const k = Phaser.Math.Clamp(1 - left / total, 0, 1);
+      this.fx.fillStyle(0xff2a3a, MARK_A * (0.1 + 0.2 * k)).fillCircle(this.tpTo.x, this.tpTo.y, T.radius * k);
+      this.fx.lineStyle(2, 0xff2a3a, MARK_A * (0.6 + Math.sin(this.elapsed * 30) * 0.3)).strokeCircle(this.tpTo.x, this.tpTo.y, T.radius);
+      if (this.bossTimer <= 0) {
+        if (ph === 'tpOut') {
+          // 사라짐: 몸은 바로 떨어질 자리로 (안 보이고 맞지 않음)
+          this.bossPhase = 'tpGap';
+          this.bossTimer = T.gap / rage;
+          this.burst(b.x, b.y - 20, Number(az.glitch.color2), 10);
+          b.x = this.tpTo.x;
+          b.y = this.tpTo.y;
+          Sound.play('glitch');
+        } else if (ph === 'tpGap') {
+          this.bossPhase = 'tpAir';
+          this.bossTimer = T.air / rage;
+          Sound.play('glitch');
+        } else {
+          const hit = p.invuln <= 0 && Math.hypot(p.x - b.x, p.y - b.y) <= T.radius + p.radius;
+          if (hit) this.hurtPlayer(T.damage, { kind: 'boss', id: b.id });
+          this.bossLastKind = hit ? 'tp' : 'tpMiss';
+          this.shake(200, 0.01);
+          this.burst(b.x, b.y, 0xffffff, 16);
+          this.glow(b.x, b.y, 70, 0xffffff, 0.9);
+          Sound.play('slash');
+          this.bossPhase = 'tpLand';
+          this.bossTimer = T.recover;
+        }
+      }
+      return true;
+    }
+    if (ph === 'tpLand') {
+      if (this.bossTimer <= 0) toWalk();
+      return true;
+    }
+    if (ph === 'clones') {
+      if (this.bossTimer <= 0) {
+        // 손짓이 끝나면 주위에 분신이 지지직 나타남
+        const n = this.bossEnraged ? az.clones.countRage : az.clones.count;
+        const a0 = Math.random() * Math.PI * 2;
+        for (let i = 0; i < n; i++) {
+          const a = a0 + (i / n) * Math.PI * 2;
+          this.spawnHolo(b.x + Math.cos(a) * az.clones.spread, b.y + Math.sin(a) * az.clones.spread * 0.7, az.clones.life);
+        }
+        Sound.play('glitch');
+        toWalk();
+      }
+      return true;
+    }
+    if (ph === 'flashWarn') {
+      if (this.bossTimer <= 0) {
+        // 하얀 섬광 → 어둠 (플레이어 둘레만 보임) + 화면 가장자리에서 분신이 달려듦
+        this.screenFlash(0xffffff, 0.95, 160);
+        this.darkTotal = this.darkT = az.flash.dark;
+        const a0 = Math.random() * Math.PI * 2;
+        for (let i = 0; i < az.flash.count; i++) {
+          const a = a0 + (i / az.flash.count) * Math.PI * 2;
+          this.spawnHolo(p.x + Math.cos(a) * 230, p.y + Math.sin(a) * 150, az.flash.dark + 2);
+        }
+        Sound.play('glitch');
+        toWalk();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** 홀로그램 분신 하나 (보스 걷기 그림을 청록 반투명으로, life초 뒤 사라짐) */
+  private spawnHolo(x: number, y: number, life: number): void {
+    const e = this.spawnEnemy('holo_clone', x, y, 1);
+    if (!e) return;
+    this.holoClones.push({ e, t: life, life });
+  }
+
+  /** 분신 남은 시간 (다 되면 지지직 흩어짐) */
+  private updateHolo(dt: number): void {
+    for (const h of this.holoClones) {
+      if (!h.e.active || h.e.id !== 'holo_clone') continue;
+      h.t -= dt;
+      if (h.t <= 0) this.holoVanish(h.e);
+    }
+    this.holoClones = this.holoClones.filter((h) => h.e.active && h.e.id === 'holo_clone' && h.t > 0);
+  }
+
+  private holoVanish(e: Enemy): void {
+    this.burst(e.x, e.y - 20, 0x3cf6ff, 8);
+    e.kill();
+  }
+
+  private clearHolo(): void {
+    for (const h of this.holoClones) if (h.e.active && h.e.id === 'holo_clone') h.e.kill();
+    this.holoClones = [];
+  }
+
+  /** 분신 프레임: 보스 걷기 루프를 청록 반투명으로 + 약한 지지직 (나타날 때·사라지기 직전엔 세게) */
+  private animateHolo(e: Enemy, dt: number): boolean {
+    const def = gameData.bosses.find((x) => x.id === 'midboss3') as BossDef | undefined;
+    const az = def ? (def as { android?: AndroidDef }).android : undefined;
+    const A = def ? (def as { anim?: BossAnim }).anim : undefined;
+    const M = BOSS_ANIM.midboss3;
+    if (!def || !az || !A || !M?.walk) return false;
+    e.walkPh = (e.walkPh + dt * A.walkFps) % M.walk.frames;
+    const key = `midboss3_walk_${String(Math.floor(e.walkPh)).padStart(2, '0')}`;
+    const sp = e.sprite;
+    if (sp.texture.key !== key) sp.setTexture(key);
+    const ox = M.walk.originX;
+    sp.setOrigin(sp.flipX ? 1 - ox : ox, 1).setScale(this.bossAnimScale(def, 'walk'));
+    e.footOff = A.footY;
+    if (e.flash <= 0) sp.setTint(0x6ff4ff);
+    sp.setAlpha(0.45 + Math.random() * 0.2);
+    const h = this.holoClones.find((c) => c.e === e);
+    const age = h ? h.life - h.t : 1;
+    const gk = h ? Math.max(0.2, 1 - age / 0.35, h.t < 0.6 ? 1 - h.t / 0.6 : 0) : 0.2;
+    this.glitchSprite(sp, gk, az.glitch, e.x, e.y + A.footY);
+    return true;
+  }
+
+  /** 디스플레이 섬광 뒤 어둠: 화면을 검게 덮고 플레이어 둘레(hole px)만 부드럽게 뚫어 보여 준다 */
+  private updateDark(dt: number): void {
+    const on = this.darkT > 0 && !!this.boss;
+    if (!on) {
+      if (this.darkHole?.visible) {
+        this.darkHole.setVisible(false);
+        for (const r of this.darkRects) r.setVisible(false);
+      }
+      this.darkT = 0;
+      return;
+    }
+    this.darkT -= dt;
+    const DEPTH = 96;
+    if (!this.darkHole) {
+      if (!this.textures.exists('dark_hole')) {
+        const S = 256;
+        const cv = this.textures.createCanvas('dark_hole', S, S)!;
+        const cx = cv.getContext();
+        const g = cx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(0.4, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(0,0,0,1)');
+        cx.fillStyle = g;
+        cx.fillRect(0, 0, S, S);
+        cv.refresh();
+      }
+      this.darkHole = this.add.image(0, 0, 'dark_hole').setScrollFactor(0).setDepth(DEPTH);
+      this.darkRects = [0, 1, 2, 3].map(() => this.add.rectangle(0, 0, 1, 1, 0x000000, 1).setOrigin(0).setScrollFactor(0).setDepth(DEPTH));
+    }
+    const def = this.bossDef as { android?: AndroidDef } | null;
+    const hole = def?.android?.flash.hole ?? 70;
+    const cam = this.cameras.main;
+    const sx = this.player.x - cam.scrollX;
+    const sy = this.player.y - cam.scrollY - 14;
+    // 구멍 그림: 가운데 40%는 투명, 바깥 끝은 검정. 투명한 반지름이 hole px가 되게
+    const R = hole / 0.4;
+    const fade = Phaser.Math.Clamp(Math.min((this.darkTotal - this.darkT) / 0.12, this.darkT / 0.4), 0, 1);
+    const a = 0.97 * fade;
+    this.darkHole.setVisible(true).setPosition(sx, sy).setDisplaySize(R * 2, R * 2).setAlpha(a);
+    const [t, bt, l, r] = this.darkRects;
+    t.setVisible(true).setPosition(0, 0).setSize(VIEW_W, Math.max(0, sy - R)).setAlpha(a);
+    bt.setVisible(true).setPosition(0, sy + R).setSize(VIEW_W, Math.max(0, VIEW_H - (sy + R))).setAlpha(a);
+    l.setVisible(true).setPosition(0, sy - R).setSize(Math.max(0, sx - R), R * 2).setAlpha(a);
+    r.setVisible(true).setPosition(sx + R, sy - R).setSize(Math.max(0, VIEW_W - (sx + R)), R * 2).setAlpha(a);
   }
 
   /** 전자석 울렁임 후처리를 지난 프레임 요청에 맞춰 켜고 끈다 (update 첫머리, 요청은 updateGregor가 매 프레임 다시) */
@@ -6606,7 +6993,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private comboTable(def: BossDef | null): Record<string, string[]> {
     const CB = gameData.bossBrain.combo as unknown as Record<string, Record<string, string[]>>;
     const brain = (def as { brain?: unknown } | null)?.brain;
-    return CB[brain === 'basili' || brain === 'gregor' || brain === 'xm4' ? brain : 'kovac'] ?? {};
+    return CB[brain === 'basili' || brain === 'gregor' || brain === 'xm4' || brain === 'android' ? brain : 'kovac'] ?? {};
   }
 
   /** XM-4 포탑 방향(라디안), 기관총 발사 수·번갈아 쓰는 포신, 플라즈마 남은 발·다음 발까지, 지난 공격 */
@@ -6652,6 +7039,20 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private magnetWarpOn = false;
   /** 전자석: 다음 끌어당김까지 남은 시간 (초) */
   private magnetTick = 0;
+  /** 안드로이드: 순간이동 내려벨 자리, 지난 분신·섬광 시각 */
+  private tpTo = { x: 0, y: 0 };
+  private andLastClones = 0;
+  private andLastFlash = 0;
+  /** 홀로그램 분신과 남은 시간 (초) */
+  private holoClones: { e: Enemy; t: number; life: number }[] = [];
+  /** 지지직 조각 그림 모음 (매 프레임 처음에 감추고 쓴 만큼만 다시 켬) */
+  private glitchPool: Phaser.GameObjects.Image[] = [];
+  private glitchUsed = 0;
+  /** 디스플레이 섬광 뒤 어둠: 남은 시간·전체 시간, 플레이어 둘레 구멍 그림과 바깥 검은 판 */
+  private darkT = 0;
+  private darkTotal = 0;
+  private darkHole: Phaser.GameObjects.Image | null = null;
+  private darkRects: Phaser.GameObjects.Rectangle[] = [];
 
   /** 그레고르 컨테이너 모두 치움 (그림까지) */
   private clearContainers(): void {
@@ -8412,6 +8813,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.xmWalkPh = 0;
     this.xmFlashT = 0;
     this.hideXm4Layers();
+    this.andLastClones = this.elapsed;
+    this.andLastFlash = this.elapsed;
+    this.clearHolo();
+    this.darkT = 0;
     this.bossAtkT = 0;
     this.bossMinionHp = 0;
     this.bossMinions = [];
@@ -8555,11 +8960,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (bz) this.updateBasiliAlways(b, bz, dt);
     const gz = (def as { gregor?: GregorDef }).gregor;
     if (gz) this.updateContainers(b, gz, dt);
+    const az = (def as { android?: AndroidDef }).android;
+    if (az) this.updateHolo(dt);
     if (xz) this.updatePlasma(b, xz, dt);
     if (bz && this.updateBasili(b, def, bz, dt, dx, dy, d, tg, p2)) {
       // 바실리 전용 단계 처리됨 (조준·돌진은 아래 공통 코드)
     } else if (gz && this.updateGregor(b, def, gz, dt, dx, dy, d, rage)) {
       // 그레고르 전용 단계 처리됨 (조준·돌진은 아래 공통 코드)
+    } else if (az && this.updateAndroid(b, def, az, dt, dx, dy, d, rage)) {
+      // 안드로이드 전용 단계 처리됨 (돌진 베기는 아래 공통 조준·돌진 코드)
     } else if (xz && this.updateXm4(b, def, xz, dt, dx, dy, d)) {
       // XM-4 전용 단계 처리됨 (점프 낙하는 아래 공통 코드)
     } else if (ent && (this.bossPhase === 'enter' || this.bossPhase === 'taunt')) {

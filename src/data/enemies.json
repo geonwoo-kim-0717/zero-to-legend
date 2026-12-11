@@ -151,13 +151,22 @@
     "texture": "boss2_w1"
   },
   "midboss3": {
-    "name": "노라 베일",
+    "name": "경호 안드로이드",
     "hp": 18000,
     "speed": 50,
     "damage": 28,
     "radius": 24,
     "xp": 0,
-    "texture": "midboss3_w1"
+    "texture": "midboss3_walk_00"
+  },
+  "holo_clone": {
+    "name": "홀로그램 분신",
+    "hp": 60,
+    "speed": 105,
+    "damage": 12,
+    "radius": 10,
+    "xp": 0,
+    "texture": "midboss3_walk_00"
   },
   "boss3": {
     "name": "센서스",

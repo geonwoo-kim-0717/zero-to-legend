@@ -197,6 +197,47 @@ export function pickGregor(s: GregorSense): { act: GregorAct; scores: Record<Gre
   return { act, scores };
 }
 
+// ─── 아르코난 경호 안드로이드(3챕터 중간보스) ───
+export type AndroidAct = 'walk' | 'dash' | 'tp' | 'clones' | 'flash' | 'summon';
+
+export interface AndroidSense extends GregorSense {
+  /** 지난 분신 / 섬광 뒤 지난 시간 (초) */
+  sinceClones: number;
+  sinceFlash: number;
+}
+
+export function pickAndroid(s: AndroidSense): { act: AndroidAct; scores: Record<AndroidAct, number> } {
+  const Z = B.android;
+  const ready = ramp(s.sinceAttack, B.minGap, s.p2 ? B.maxGap2 : B.maxGap);
+  const finish = clamp01(1 - s.playerHp) ** 1.5;
+  const R = Z.range;
+  // 돌진 베기: 중간 거리, 도망치면 조금 내려감
+  const dash = band(s.d, R.dashMin, R.dashMax, R.soft) * ready * (1 - 0.4 * s.fleeing) * (0.8 + 0.2 * finish) * Z.w.dash;
+  // 순간이동 내려베기: 멀거나 도망칠 때
+  const tp = ramp(s.d, R.tpMin - R.soft, R.tpMin + R.soft) * ready * (0.7 + 0.3 * s.fleeing) * Z.w.tp;
+  // 홀로그램 분신: 지난번 뒤 cloneMin~cloneMax초에 걸쳐 준비
+  const clones = ramp(s.sinceClones, Z.cloneMin, Z.cloneMax) * ready * Z.w.clones;
+  // 디스플레이 섬광: 분노에서만
+  const flash = s.p2 ? ramp(s.sinceFlash, Z.flashMin, Z.flashMax) * ready * Z.w.flash : 0;
+  const summon = ramp(s.sinceSummon, B.summonMin, B.summonMax) * (1 - s.minions) ** 1.5 * B.w.summon;
+  const cb = s.combo ?? [];
+  const walk = (cb.length ? B.combo.walk : B.walkBase + B.walkIdle * (1 - ready)) * B.w.walk;
+  const scores: Record<AndroidAct, number> = { walk: clamp01(walk), dash: clamp01(dash), tp: clamp01(tp), clones: clamp01(clones), flash: clamp01(flash), summon: clamp01(summon) };
+  const C = s.p2 ? B.combo.weight2 : B.combo.weight;
+  const CR = B.combo.range.android as Record<string, number[]>;
+  for (const a of cb as AndroidAct[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C));
+  let act: AndroidAct = 'walk';
+  let best = -1;
+  for (const [a, v] of Object.entries(scores) as [AndroidAct, number][]) {
+    const w = v + (a === s.current ? B.stick : 0);
+    if (w > best) {
+      best = w;
+      act = a;
+    }
+  }
+  return { act, scores };
+}
+
 // ─── XM-4 스웜하운드(2챕터 최종 보스) ───
 export type Xm4Act = 'walk' | 'mg' | 'missile' | 'plasma' | 'jump' | 'summon';
 
