@@ -133,7 +133,9 @@ const ORBITAL_HIT = 0.3;
 const GREGOR_CALL_TIME = 0.8;
 /** 그레고르 레이저 바닥 지짐 자국 간격 (초) */
 const SCORCH_GAP = 0.012;
-type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst';
+/** 그레고르 돌진 달리기 반복(dash 4~11) 초당 장 수 */
+const GREGOR_RUN_FPS = 8;
+type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst' | 'chargeEnd';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
   tank: { ms: [90, 110, 140, 70, 90, 120, 110, 100], size: [54, 48], fxStart: 4, anchor: [47, 27], fx: 'fx_shield_bash', fxN: 8, fxSize: [64, 40], pivot: [32, 18] },
@@ -208,6 +210,21 @@ type EnrageDef = { at: number; mul: number; tint: string };
 /** 보스 동작별 프레임 설정 (game.json bosses[].anim) */
 type BossAnim = { walkFps: number; scale: number; motionScale: Record<string, number>; footY: number; chargeWind: number[]; chargeFlash: number; chargeRun: number[]; chargeFlashTime: number };
 /** 아트가 주는 보스 동작별 프레임 정보 (프레임 수·캔버스 크기·허리 위치) */
+/**
+ * 발 고정 이동(월드 px): foot[idx]가 있으면, 발을 디딘 이어진 구간(null 없이 이어진 장들)의 첫 장 뒷발 자리·맨 아래 줄에 오도록.
+ * 구간마다 따로 맞추므로 한 동작 안에 디딘 구간이 여러 번 있어도 된다
+ */
+function footShift(M: { h: number; foot?: (number[] | null)[] } | undefined, idx: number, scale: number, flip: boolean): { x: number; y: number } {
+  const F = M?.foot;
+  const cur = F?.[idx];
+  if (!M || !F || !cur) return { x: 0, y: 0 };
+  let k = idx;
+  while (k > 0 && F[k - 1]) k--;
+  const ref = F[k] as number[];
+  const dx = (ref[0] - cur[0]) * scale;
+  return { x: flip ? -dx : dx, y: (M.h - 1 - cur[1]) * scale };
+}
+
 const BOSS_ANIM: Record<string, Record<string, { frames: number; w: number; h: number; originX: number; originY: number; foot?: (number[] | null)[] }>> = { midboss: midbossAnim, boss: bossAnim as never, midboss2: midboss2Anim as never, midboss3: midboss3Anim as never };
 /** 그림 한 장 안의 점 목록 (프레임별 [x,y], 없으면 null) */
 type FramePts = (number[] | null)[];
@@ -6001,7 +6018,19 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const last = M.sweep.frames - 1;
     let motion = 'sweep';
     let idx = last;
-    if (ph === 'aim') idx = span([0, 2], 1 - this.bossTimer / (def.aimTime / rage));
+    const run = M.dash;
+    if (ph === 'aim' && run) {
+      // 돌진: 집게를 뒤로 빼고 출발 자세(0~3) → 달리기 반복(4~11) → 낚아채기(12~17)
+      motion = 'dash';
+      idx = span([0, 3], 1 - this.bossTimer / (def.aimTime / rage));
+    } else if (ph === 'charge' && run) {
+      motion = 'dash';
+      b.walkPh = (b.walkPh + dt * GREGOR_RUN_FPS * rage) % 8;
+      idx = 4 + Math.floor(b.walkPh);
+    } else if (ph === 'chargeEnd' && run) {
+      motion = 'dash';
+      idx = span([12, 17], 1 - this.bossTimer / ((def as { chargeEnd?: number }).chargeEnd ?? 0.5));
+    } else if (ph === 'aim') idx = span([0, 2], 1 - this.bossTimer / (def.aimTime / rage));
     else if (ph === 'charge') idx = last;
     // 팔 훑기: 0~4장은 집게를 뒤로 감는 예고(4장은 집게가 몸 뒤), 레이저는 집게가 몸 앞으로 나온 5장부터
     // 팔 훑기: 예고 동안 집게를 뒤로 뺀 첫 장, 훑기 동안 전체(뒤 → 몸 아래 → 앞). 레이저는 sweepRay가 같은 장을 계산
@@ -6027,7 +6056,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const key = `midboss2_${motion}_${String(idx).padStart(2, '0')}`;
     if (!this.textures.exists(key)) return false;
     if (b.sprite.texture.key !== key) b.sprite.setTexture(key);
-    const aimed = ph === 'aim' || ph === 'charge' || ph === 'sweepAim' || ph === 'sweep' || ph === 'magnetAim' || ph === 'magnet';
+    const aimed = ph === 'aim' || ph === 'charge' || ph === 'chargeEnd' || ph === 'sweepAim' || ph === 'sweep' || ph === 'magnetAim' || ph === 'magnet';
     const flip = aimed ? this.bossDir.x < 0 : this.player.x < b.x;
     const ox = M[motion].originX;
     b.sprite.setFlipX(flip).setOrigin(flip ? 1 - ox : ox, 1);
@@ -6528,13 +6557,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const deg = Phaser.Math.Linear(M.arm[f], M.arm[Math.min(n - 1, f + 1)], t);
     const sc = this.bossAnimScale(def, 'sweep');
     // 그 장의 그림 자리 (animateGregorFrames와 같은 식)
-    const fsx = (() => {
-      const cur = M.foot?.[f];
-      const ref = M.foot?.find((v) => v);
-      if (!cur || !ref) return { x: 0, y: 0 };
-      const dx = (ref[0] - cur[0]) * sc;
-      return { x: flip ? -dx : dx, y: (M.h - 1 - cur[1]) * sc };
-    })();
+    const fsx = footShift(M, f, sc, flip);
     const sx = b.x + fsx.x;
     const sy = b.y + A.footY + fsx.y;
     const ox = flip ? 1 - M.originX : M.originX;
@@ -6562,16 +6585,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /**
    * 발 고정점: 영상에서 뽑은 그림은 장마다 머리 자리에 맞춰져 있어, 두 발을 디딘 채 몸만 움직이는 장면에서 발이 미끄러진다.
-   * 동작 데이터의 foot(장마다 뒷발 바닥 점, 그림 px)으로 그 발이 동작 첫 장의 자리·맨 아래 줄에 오도록 그림을 옮긴다 (월드 px).
+   * 동작 데이터의 foot(장마다 뒷발 바닥 점, 그림 px)으로 그 발이 디딘 구간 첫 장의 자리·맨 아래 줄에 오도록 그림을 옮긴다 (월드 px).
    * 발을 떼는 장(null)은 옮기지 않는다. 그림 위치를 옮기므로 얼굴 LED·손바닥·그림자도 함께 따라간다
    */
   private bossFootShift(M: { h: number; foot?: (number[] | null)[] } | undefined, idx: number, sp: Phaser.GameObjects.Image): { x: number; y: number } {
-    const F = M?.foot;
-    const cur = F?.[idx];
-    const ref = F?.find((v) => v);
-    if (!M || !cur || !ref) return { x: 0, y: 0 };
-    const dx = (ref[0] - cur[0]) * sp.scaleX;
-    return { x: sp.flipX ? -dx : dx, y: (M.h - 1 - cur[1]) * sp.scaleY };
+    return footShift(M, idx, sp.scaleX, sp.flipX);
   }
 
   /** 보스 표시 배율 (동작별 프레임 그림이면 그 동작 배율까지) */
@@ -7819,6 +7837,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.bossPhase = 'walk';
       this.bossTimer = def.walkTime;
     };
+    if (ph === 'chargeEnd') {
+      // 낚아채기: 처음 40% 동안 돌진 속도에서 0까지 줄이며 멈춤
+      const T = (def as { chargeEnd?: number }).chargeEnd ?? 0.5;
+      const k = Phaser.Math.Clamp(1 - this.bossTimer / T, 0, 1);
+      const sp = def.chargeSpeed * rage * Math.max(0, 1 - k / 0.4);
+      b.x += this.bossDir.x * sp * slow * dt;
+      b.y += this.bossDir.y * sp * slow * dt;
+      if (this.bossTimer <= 0) toWalk();
+      return true;
+    }
     if (ph === 'walk') {
       b.x += (dx / d) * b.speed * rage * slow * dt;
       b.y += (dy / d) * b.speed * rage * slow * dt;
@@ -9325,9 +9353,20 @@ export class GameScene extends Phaser.Scene implements GameContext {
       }
     } else {
       const sp = (p2 ? p2.chargeSpeed : def.chargeSpeed) * rage;
+      // 약한 유도: 초당 chargeHome도까지만 플레이어 쪽으로 방향을 튼다
+      const home = (def as { chargeHome?: number }).chargeHome;
+      if (home && d > 1) {
+        const cur = Math.atan2(this.bossDir.y, this.bossDir.x);
+        const na = Phaser.Math.Angle.RotateTo(cur, Math.atan2(dy, dx), Phaser.Math.DegToRad(home) * rage * dt);
+        this.bossDir = { x: Math.cos(na), y: Math.sin(na) };
+      }
       b.x += this.bossDir.x * sp * slow * dt;
       b.y += this.bossDir.y * sp * slow * dt;
-      if (this.bossTimer <= 0) {
+      const endT = (def as { chargeEnd?: number }).chargeEnd;
+      if (this.bossTimer <= 0 && endT) {
+        this.bossPhase = 'chargeEnd';
+        this.bossTimer = endT;
+      } else if (this.bossTimer <= 0) {
         if (--this.bossCharges > 0 && p2) {
           // 연속 돌진: 짧게 다시 조준
           this.bossPhase = 'aim';
