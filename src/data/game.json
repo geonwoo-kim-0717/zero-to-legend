@@ -774,14 +774,14 @@
     "w": { "walk": 1, "charge": 0.95, "hook": 0.95, "slam": 0.9, "summon": 0.8 },
     "gregor": {
       "note": "그레고르 점수 AI: 팔 훑기 0~sweepMax, 무한궤도 돌진 chargeMin~chargeMax, 컨테이너 낙하 dropMin부터(soft만큼 부드럽게), 전자석 magnetMin~magnetMax. 부하 소환은 코박과 같은 규칙(summonMin~summonMax)",
-      "range": { "sweepMax": 120, "chargeMin": 110, "chargeMax": 240, "dropMin": 180, "magnetMin": 140, "magnetMax": 290, "soft": 40 },
-      "w": { "sweep": 0.95, "charge": 0.9, "drop": 0.9, "summon": 0.8, "magnet": 0.9 }
+      "range": { "sweepMax": 150, "chargeMin": 60, "chargeMax": 400, "dropMin": 1, "magnetMin": 150, "magnetMax": 290, "soft": 50 },
+      "w": { "sweep": 0.7, "charge": 0.67, "drop": 0.67, "summon": 0.8, "magnet": 0.7 }
     },
     "android": {
       "note": "안드로이드 점수 AI: 돌진 베기 dashMin~dashMax, 순간이동 내려베기 tpMin부터(soft만큼 부드럽게, 도망칠수록 올라감). 분신·섬광은 지난번 뒤 cloneMin~cloneMax / flashMin~flashMax초에 걸쳐 준비됨. 섬광은 분노(체력 enrage.at 아래)에서만",
       "range": { "dashMin": 60, "dashMax": 230, "tpMin": 150, "soft": 40 },
       "cloneMin": 10, "cloneMax": 16, "flashMin": 14, "flashMax": 22,
-      "w": { "dash": 0.95, "tp": 0.95, "clones": 0.85, "flash": 0.9 }
+      "w": { "dash": 0.95, "tp": 0.8, "clones": 0.85, "flash": 0.9 }
     },
     "xm4": {
       "note": "XM-4 점수 AI(전투장 가로 560px 기준). 1페이즈엔 기관총·미사일이 없음(포드가 2페이즈에 나옴), 플라즈마는 plasmaMinP1부터. 기관총 0~mgMax, 플라즈마 plasmaMin~plasmaMax, 미사일 missileMin부터, 점프 낙하 jumpMin부터(soft만큼 부드럽게). 소환은 코박과 같은 규칙. repeat: 방금 쓴 공격 점수 배율",
