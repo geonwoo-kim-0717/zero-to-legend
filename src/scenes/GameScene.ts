@@ -6458,6 +6458,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           p2: this.bossEnraged,
           current: 'walk',
           combo: this.comboNow(),
+          last: this.bossLastKind,
           sinceClones: this.elapsed - this.andLastClones,
           sinceFlash: this.elapsed - this.andLastFlash,
         });
@@ -8105,6 +8106,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           p2: this.bossEnraged,
           current: this.bossAct as GregorAct,
           combo: this.comboNow(),
+          last: this.bossLastKind,
         });
         const act = this.takeDevAct(picked);
         this.bossScores = scores as Partial<Record<BossAct, number>>;

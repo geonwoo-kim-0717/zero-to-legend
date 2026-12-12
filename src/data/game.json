@@ -752,6 +752,7 @@
     "minGap": 1,
     "maxGap": 3,
     "maxGap2": 2,
+    "mix": { "note": "공격 섞기(그레고르·안드로이드): 걷기·소환보다 공격 점수가 높아 공격하기로 한 순간, 가장 높은 공격 점수의 ratio배 이상이고 걷기 점수보다 높은 공격들 중에서 점수에 비례해 무작위로 고른다. 직전에 쓴 공격(빗나감 포함)은 점수 ×repeat. 콤보가 열린 동안은 섞지 않고 1등", "ratio": 0.6, "repeat": 0.6 },
     "combo": {
       "note": "콤보: 공격이 끝난 뒤 window초 동안, 표에 있는 다음 공격은 공격 준비도를 기다리지 않고 '거리 조건 × weight(2페이즈·분노는 weight2)' 점수로 겨룬다(콤보가 열린 동안 걷기 점수는 walk, 이보다 높으면 바로 이어짐). 콤보로 이어진 공격 수가 maxChain(보스 brain별, 첫 공격 포함, 없으면 2 = 한 번만)에 닿으면 더 열리지 않음. XM-4는 점프·기관총·대포·미사일을 섞음(소환은 콤보 없음). 표: 끝난 공격 → 이어 쓸 공격. range: 콤보일 때 거리 조건 [가까운 끝, 먼 끝] px(평소보다 넓게, soft만큼 부드럽게)",
       "window": 0.8,
@@ -775,13 +776,13 @@
     "gregor": {
       "note": "그레고르 점수 AI: 팔 훑기 0~sweepMax, 무한궤도 돌진 chargeMin~chargeMax, 컨테이너 낙하 dropMin부터(soft만큼 부드럽게), 전자석 magnetMin~magnetMax. 부하 소환은 코박과 같은 규칙(summonMin~summonMax)",
       "range": { "sweepMax": 150, "chargeMin": 60, "chargeMax": 400, "dropMin": 1, "magnetMin": 150, "magnetMax": 290, "soft": 50 },
-      "w": { "sweep": 0.7, "charge": 0.67, "drop": 0.67, "summon": 0.8, "magnet": 0.7 }
+      "w": { "sweep": 0.7, "charge": 0.67, "drop": 0.67, "summon": 0.5, "magnet": 0.7 }
     },
     "android": {
       "note": "안드로이드 점수 AI: 돌진 베기 dashMin~dashMax, 순간이동 내려베기 tpMin부터(soft만큼 부드럽게, 도망칠수록 올라감). 분신·섬광은 지난번 뒤 cloneMin~cloneMax / flashMin~flashMax초에 걸쳐 준비됨. 섬광은 분노(체력 enrage.at 아래)에서만",
       "range": { "dashMin": 60, "dashMax": 230, "tpMin": 150, "soft": 40 },
       "cloneMin": 10, "cloneMax": 16, "flashMin": 14, "flashMax": 22,
-      "w": { "dash": 0.95, "tp": 0.8, "clones": 0.85, "flash": 0.9 }
+      "w": { "dash": 0.95, "tp": 0.8, "clones": 0.85, "flash": 0.9, "summon": 0.5 }
     },
     "xm4": {
       "note": "XM-4 점수 AI(전투장 가로 560px 기준). 1페이즈엔 기관총·미사일이 없음(포드가 2페이즈에 나옴), 플라즈마는 plasmaMinP1부터. 기관총 0~mgMax, 플라즈마 plasmaMin~plasmaMax, 미사일 missileMin부터, 점프 낙하 jumpMin부터(soft만큼 부드럽게). 소환은 코박과 같은 규칙. repeat: 방금 쓴 공격 점수 배율",

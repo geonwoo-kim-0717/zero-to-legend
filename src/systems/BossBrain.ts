@@ -162,6 +162,35 @@ export interface GregorSense {
   current: GregorAct;
   /** 지금 콤보로 이어 쓸 수 있는 공격 */
   combo?: string[];
+  /** 직전에 쓴 공격 (반복 억제용, 'sweepMiss'처럼 빗나감 포함) */
+  last?: string;
+}
+
+/**
+ * 점수로 행동 고르기 (그레고르·안드로이드). 1등이 걷기·소환이거나 콤보가 열려 있으면 그대로 1등.
+ * 공격이 1등이면 mix: 1등 공격 점수의 ratio배 이상이고 걷기보다 높은 공격들 중 점수 비례 추첨, 직전 공격은 ×repeat
+ */
+function pickMixed<A extends string>(scores: Record<A, number>, current: A, last: string | undefined, combo: boolean, attacks: readonly A[]): A {
+  let act = 'walk' as A;
+  let best = -1;
+  for (const [a, v] of Object.entries(scores) as [A, number][]) {
+    const w = v + (a === current ? B.stick : 0);
+    if (w > best) {
+      best = w;
+      act = a;
+    }
+  }
+  const M = (B as { mix?: { ratio: number; repeat: number } }).mix;
+  if (!M || combo || !attacks.includes(act)) return act;
+  const walk = scores['walk' as A];
+  const top = Math.max(...attacks.map((a) => scores[a]));
+  const lastAtk = last?.replace(/Miss$/, '');
+  const cands = attacks.filter((a) => scores[a] > walk && scores[a] >= top * M.ratio).map((a) => ({ a, w: scores[a] * (a === lastAtk ? M.repeat : 1) }));
+  const sum = cands.reduce((s, c) => s + c.w, 0);
+  if (sum <= 0) return act;
+  let r = Math.random() * sum;
+  for (const c of cands) if ((r -= c.w) <= 0) return c.a;
+  return cands[cands.length - 1].a;
 }
 
 export function pickGregor(s: GregorSense): { act: GregorAct; scores: Record<GregorAct, number> } {
@@ -185,15 +214,7 @@ export function pickGregor(s: GregorSense): { act: GregorAct; scores: Record<Gre
   const C = s.p2 ? B.combo.weight2 : B.combo.weight;
   const CR = B.combo.range.gregor as Record<string, number[]>;
   for (const a of cb as GregorAct[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C));
-  let act: GregorAct = 'walk';
-  let best = -1;
-  for (const [a, v] of Object.entries(scores) as [GregorAct, number][]) {
-    const w = v + (a === s.current ? B.stick : 0);
-    if (w > best) {
-      best = w;
-      act = a;
-    }
-  }
+  const act = pickMixed(scores, s.current, s.last, cb.length > 0, ['sweep', 'charge', 'drop', 'magnet'] as const);
   return { act, scores };
 }
 
@@ -219,22 +240,14 @@ export function pickAndroid(s: AndroidSense): { act: AndroidAct; scores: Record<
   const clones = ramp(s.sinceClones, Z.cloneMin, Z.cloneMax) * ready * Z.w.clones;
   // 디스플레이 섬광: 분노에서만
   const flash = s.p2 ? ramp(s.sinceFlash, Z.flashMin, Z.flashMax) * ready * Z.w.flash : 0;
-  const summon = ramp(s.sinceSummon, B.summonMin, B.summonMax) * (1 - s.minions) ** 1.5 * B.w.summon;
+  const summon = ramp(s.sinceSummon, B.summonMin, B.summonMax) * (1 - s.minions) ** 1.5 * ((Z.w as { summon?: number }).summon ?? B.w.summon);
   const cb = s.combo ?? [];
   const walk = (cb.length ? B.combo.walk : B.walkBase + B.walkIdle * (1 - ready)) * B.w.walk;
   const scores: Record<AndroidAct, number> = { walk: clamp01(walk), dash: clamp01(dash), tp: clamp01(tp), clones: clamp01(clones), flash: clamp01(flash), summon: clamp01(summon) };
   const C = s.p2 ? B.combo.weight2 : B.combo.weight;
   const CR = B.combo.range.android as Record<string, number[]>;
   for (const a of cb as AndroidAct[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C));
-  let act: AndroidAct = 'walk';
-  let best = -1;
-  for (const [a, v] of Object.entries(scores) as [AndroidAct, number][]) {
-    const w = v + (a === s.current ? B.stick : 0);
-    if (w > best) {
-      best = w;
-      act = a;
-    }
-  }
+  const act = pickMixed(scores, s.current as AndroidAct, s.last, cb.length > 0, ['dash', 'tp', 'clones', 'flash'] as const);
   return { act, scores };
 }
 
