@@ -204,9 +204,9 @@
       "cine": { "note": "클로즈업: 등장 직후 intro, 분노 p2", "intro": ["boss.intro.midboss2.1", "boss.intro.midboss2.2"], "p2": ["boss.p2.midboss2"], "zoom": 1.6, "lineTime": 1.6, "lift": 12 },
       "enrage": { "note": "체력이 at 아래로 내려가면 붉게 변하고 이동·돌진 ×mul, 공격 준비 1~2초", "at": 0.4, "mul": 1.3, "tint": "0xff7a7a" },
       "gregor": {
-        "note": "그레고르 패턴. drop: 컨테이너 count개(분노 countRage)가 플레이어 주변 spread px 안에 떨어짐 — 바닥 그림자 warn초 예고 뒤 반경 radius에 피해 damage. sweep: 부채꼴(angle도, 사거리 range) 예고 aim초 뒤 swing초 동안 손바닥 레이저가 부채꼴을 쓸고(끝이 닿는 바닥은 지져짐) 빔이 지나갈 때 피해 damage·밀려남 knock px",
+        "note": "그레고르 패턴. drop: 컨테이너 count개(분노 countRage)가 플레이어 주변 spread px 안에 떨어짐 — 바닥 그림자 warn초 예고 뒤 반경 radius에 피해 damage. sweep: 집게를 뒤로 뺀 채 aim초 동안 레이저가 쓸 자리를 예고한 뒤, swing초 동안 팔 훑기 그림 전체(뒤 → 몸 아래 → 앞)를 재생하며 손바닥에서 전완부 방향(midboss2_anim.json sweep.arm, 장마다 각도)으로 길이 range px 레이저를 쏨(끝이 닿는 바닥은 지져짐). 빔이 지나갈 때 피해 damage·밀려남 knock px",
         "drop": { "count": 3, "countRage": 5, "spread": 110, "warn": 1.0, "radius": 36, "damage": 20, "height": 220, "stagger": 0.15 },
-        "sweep": { "angle": 120, "range": 130, "aim": 0.7, "swing": 0.6, "damage": 18, "knock": 40 },
+        "sweep": { "range": 220, "aim": 0.7, "swing": 1.0, "damage": 18, "knock": 40 },
         "magnet": { "note": "전자석 집게: 집게 끝에서 원뿔(angle도, 사거리 range px — 시트 fx_magnet_pull 길이와 같게) 예고 aim초(lockBefore초 전에 방향 고정) 뒤 pull초 동안 tick초마다 원뿔 안 플레이어를 집게 쪽으로 step px 끌어옴(대시 중 제외). stopDist px 안까지 오면 바로 끝나고 팔 훑기 콤보", "angle": 50, "range": 300, "aim": 0.8, "lockBefore": 0.25, "pull": 2.0, "tick": 0.1, "step": 8, "stopDist": 40 }
       },
       "anim": { "note": "동작별 프레임 그림(midboss2_<동작>_NN, src/data/midboss2_anim.json). scale은 bossScale에 곱하는 표시 배율, footY는 판정 중심에서 발까지(px)", "walkFps": 10, "scale": 0.77, "motionScale": {}, "footY": 36, "chargeWind": [0, 0], "chargeFlash": 0, "chargeRun": [0, 0], "chargeFlashTime": 0 }
@@ -756,7 +756,7 @@
       "weight": 0.6,
       "weight2": 0.9,
       "walk": 0.5,
-      "range": { "soft": 30, "kovac": { "charge": [0, 190], "slam": [190, 2000], "hook": [80, 260] }, "basili": { "stomp": [0, 160], "gatling": [60, 400] }, "gregor": { "drop": [0, 2000], "sweep": [0, 150] }, "android": { "dash": [0, 260], "tp": [0, 2000] }, "xm4": { "mg": [0, 220], "plasma": [0, 2000], "jump": [60, 2000], "missile": [100, 2000] } },
+      "range": { "soft": 30, "kovac": { "charge": [0, 190], "slam": [190, 2000], "hook": [80, 260] }, "basili": { "stomp": [0, 160], "gatling": [60, 400] }, "gregor": { "drop": [0, 2000], "sweep": [0, 230] }, "android": { "dash": [0, 260], "tp": [0, 2000] }, "xm4": { "mg": [0, 220], "plasma": [0, 2000], "jump": [60, 2000], "missile": [100, 2000] } },
       "kovac": { "hookMiss": ["charge", "slam"], "slam": ["hook"] },
       "basili": { "charge": ["stomp"], "stomp": ["gatling"] },
       "gregor": { "sweepMiss": ["drop"], "charge": ["sweep"], "magnet": ["sweep"] },

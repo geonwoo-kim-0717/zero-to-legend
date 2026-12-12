@@ -187,7 +187,7 @@ type Xm4Def = {
   walkInSpeed: number;
   p2: { plasmaShots: number; plasmaWarn: number; missileCount: number };
 };
-type GregorDef = { drop: { count: number; countRage: number; spread: number; warn: number; radius: number; damage: number; height: number; stagger: number }; sweep: { angle: number; range: number; aim: number; swing: number; damage: number; knock: number }; magnet?: MagnetDef };
+type GregorDef = { drop: { count: number; countRage: number; spread: number; warn: number; radius: number; damage: number; height: number; stagger: number }; sweep: { range: number; aim: number; swing: number; damage: number; knock: number }; magnet?: MagnetDef };
 /** 그레고르 전자석 집게 (game.json bosses[].gregor.magnet) */
 /** 아르코난 경호 안드로이드 패턴 (game.json bosses[midboss3].android) */
 type AndroidDef = {
@@ -208,7 +208,7 @@ type EnrageDef = { at: number; mul: number; tint: string };
 /** 보스 동작별 프레임 설정 (game.json bosses[].anim) */
 type BossAnim = { walkFps: number; scale: number; motionScale: Record<string, number>; footY: number; chargeWind: number[]; chargeFlash: number; chargeRun: number[]; chargeFlashTime: number };
 /** 아트가 주는 보스 동작별 프레임 정보 (프레임 수·캔버스 크기·허리 위치) */
-const BOSS_ANIM: Record<string, Record<string, { frames: number; w: number; h: number; originX: number; originY: number }>> = { midboss: midbossAnim, boss: bossAnim as never, midboss2: midboss2Anim as never, midboss3: midboss3Anim as never };
+const BOSS_ANIM: Record<string, Record<string, { frames: number; w: number; h: number; originX: number; originY: number; foot?: (number[] | null)[] }>> = { midboss: midbossAnim, boss: bossAnim as never, midboss2: midboss2Anim as never, midboss3: midboss3Anim as never };
 /** 그림 한 장 안의 점 목록 (프레임별 [x,y], 없으면 null) */
 type FramePts = (number[] | null)[];
 type SwingDef = { range: number; reach: number; windup: number; recover: number; cd: number; damageMul: number };
@@ -262,7 +262,6 @@ const WALK_FPS = 12;
 /** 그레고르 전자석 버티기 그림 재생 속도 (초당 장) */
 const GREGOR_MAGNET_FPS = 6;
 /** 그레고르 팔 훑기에서 레이저가 나가는 첫 장 (집게가 몸 앞으로 나온 장, midboss2_sweep_05) */
-const SWEEP_FIRST = 5;
 
 export class GameScene extends Phaser.Scene implements GameContext {
   // GameContext
@@ -6005,8 +6004,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (ph === 'aim') idx = span([0, 2], 1 - this.bossTimer / (def.aimTime / rage));
     else if (ph === 'charge') idx = last;
     // 팔 훑기: 0~4장은 집게를 뒤로 감는 예고(4장은 집게가 몸 뒤), 레이저는 집게가 몸 앞으로 나온 5장부터
-    else if (ph === 'sweepAim' && gz) idx = span([0, SWEEP_FIRST - 1], 1 - this.bossTimer / (gz.sweep.aim / rage));
-    else if (ph === 'sweep' && gz) idx = span([SWEEP_FIRST, last], 1 - this.bossTimer / gz.sweep.swing);
+    // 팔 훑기: 예고 동안 집게를 뒤로 뺀 첫 장, 훑기 동안 전체(뒤 → 몸 아래 → 앞). 레이저는 sweepRay가 같은 장을 계산
+    else if (ph === 'sweepAim' && gz) idx = 0;
+    else if (ph === 'sweep' && gz) idx = span([0, last], 1 - this.bossTimer / gz.sweep.swing);
     else if (ph === 'magnetAim' && gz?.magnet) idx = span([6, last], 1 - this.bossTimer / (gz.magnet.aim / rage));
     else if (ph === 'magnet') {
       // 전자석 버티기: 집게를 뻗은 채 반복 (magnet 그림). 없으면 훑기 마지막 장
@@ -6033,8 +6033,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     b.sprite.setFlipX(flip).setOrigin(flip ? 1 - ox : ox, 1);
     if (!this.tweens.isTweening(b.sprite)) b.sprite.setScale(this.bossAnimScale(def, motion));
     b.footOff = A.footY;
-    const jitter = (ph === 'aim' || ph === 'magnetAim') && !Settings.reducedFx ? (Math.random() - 0.5) * 2 : 0;
-    b.sprite.setPosition(b.x + jitter, b.y + A.footY);
+    const jitter = (ph === 'aim' || ph === 'magnetAim' || ph === 'sweepAim') && !Settings.reducedFx ? (Math.random() - 0.5) * 2 : 0;
+    const fs = this.bossFootShift(M[motion], idx, b.sprite);
+    b.sprite.setPosition(b.x + jitter + fs.x, b.y + A.footY + fs.y);
     return true;
   }
 
@@ -6113,7 +6114,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const jitter = ph === 'aim' && !Settings.reducedFx ? (Math.random() - 0.5) * 2 : 0;
     // 지지직: 몸 전체가 가끔 옆으로 툭 밀림 + 색 갈린 가로 띠 조각
     const kick = gk > 0.3 && !Settings.reducedFx && Math.random() < gk * 0.5 ? (Math.random() - 0.5) * az.glitch.shift * gk : 0;
-    sp.setPosition(b.x + jitter + kick, b.y + A.footY - lift).setAlpha(alpha);
+    const fs = this.bossFootShift(M[motion], idx, sp);
+    sp.setPosition(b.x + jitter + kick + fs.x, b.y + A.footY - lift + fs.y).setAlpha(alpha);
     if (alpha > 0) this.glitchSprite(sp, gk, az.glitch);
     if (ph === 'charge') {
       this.dashGhostCd -= dt;
@@ -6508,6 +6510,41 @@ export class GameScene extends Phaser.Scene implements GameContext {
     } else cam.removePostPipeline(MagnetWarp.KEY);
   }
 
+  /**
+   * 팔 훑기 레이저: 훑기 진행 k(0~1)에서 보여 줄 장의 손바닥(월드)과 전완부 방향(라디안, 월드).
+   * 그림 갱신 전에도 맞도록 animateGregorFrames와 같은 장을 직접 계산하고, 각도는 다음 장 쪽으로 부드럽게 잇는다.
+   * 장의 발 고정 이동(bossFootShift)과 좌우 반전까지 반영한다
+   */
+  private sweepRay(b: Enemy, def: BossDef, k: number): { x: number; y: number; a: number } {
+    type SweepArt = { frames: number; w: number; h: number; originX: number; originY: number; palm: number[][]; arm: number[]; foot?: (number[] | null)[] };
+    const M = BOSS_ANIM.midboss2?.sweep as SweepArt | undefined;
+    const A = (def as { anim?: BossAnim }).anim;
+    const flip = this.bossDir.x < 0;
+    if (!M?.arm || !A) return { x: b.x + this.bossDir.x * 30, y: b.y - 10, a: flip ? Math.PI : 0 };
+    const n = M.frames;
+    const u = Phaser.Math.Clamp(k, 0, 0.999) * n;
+    const f = Math.floor(u);
+    const t = u - f;
+    const deg = Phaser.Math.Linear(M.arm[f], M.arm[Math.min(n - 1, f + 1)], t);
+    const sc = this.bossAnimScale(def, 'sweep');
+    // 그 장의 그림 자리 (animateGregorFrames와 같은 식)
+    const fsx = (() => {
+      const cur = M.foot?.[f];
+      const ref = M.foot?.find((v) => v);
+      if (!cur || !ref) return { x: 0, y: 0 };
+      const dx = (ref[0] - cur[0]) * sc;
+      return { x: flip ? -dx : dx, y: (M.h - 1 - cur[1]) * sc };
+    })();
+    const sx = b.x + fsx.x;
+    const sy = b.y + A.footY + fsx.y;
+    const ox = flip ? 1 - M.originX : M.originX;
+    const pc = M.palm[f];
+    const lx = (flip ? M.w - pc[0] : pc[0]) - ox * M.w;
+    const ly = pc[1] - M.h;
+    const rad = Phaser.Math.DegToRad(deg);
+    return { x: sx + lx * sc, y: sy + ly * sc, a: flip ? Math.PI - rad : rad };
+  }
+
   /** 그레고르 집게 손바닥 (월드 좌표): 팔 훑기 그림의 palm 점(레이저·전자석이 나가는 곳). 다른 그림이면 걸음 기준 어림 */
   private gregorPalm(b: Enemy): { x: number; y: number } {
     type PalmArt = { frames: number; w: number; h: number; originX: number; palm?: number[][] };
@@ -6515,14 +6552,26 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 지금 그림이 팔 훑기(sweep)나 전자석 버티기(magnet)면 그 장의 palm 점
     const m = sp.texture.key.match(/^midboss2_(sweep|magnet)_(\d+)$/);
     const M = m ? (BOSS_ANIM.midboss2?.[m[1]] as PalmArt | undefined) : undefined;
-    let f = m ? Number(m[2]) : 0;
-    // 레이저는 그림 갱신 전에 그려진다: 훑기 첫 프레임에 아직 예고 그림(집게가 몸 뒤)이면 첫 발사 장의 손바닥을 쓴다
-    if (m?.[1] === 'sweep' && this.bossPhase === 'sweep') f = Math.max(f, SWEEP_FIRST);
+    const f = m ? Number(m[2]) : 0;
     const ce = M?.palm?.[f];
     if (!M || !ce) return { x: b.x + this.bossDir.x * 30, y: b.y - 10 };
     const lx = (sp.flipX ? M.w - ce[0] : ce[0]) - sp.originX * M.w;
     const ly = ce[1] - sp.originY * M.h;
     return { x: sp.x + lx * sp.scaleX, y: sp.y + ly * sp.scaleY };
+  }
+
+  /**
+   * 발 고정점: 영상에서 뽑은 그림은 장마다 머리 자리에 맞춰져 있어, 두 발을 디딘 채 몸만 움직이는 장면에서 발이 미끄러진다.
+   * 동작 데이터의 foot(장마다 뒷발 바닥 점, 그림 px)으로 그 발이 동작 첫 장의 자리·맨 아래 줄에 오도록 그림을 옮긴다 (월드 px).
+   * 발을 떼는 장(null)은 옮기지 않는다. 그림 위치를 옮기므로 얼굴 LED·손바닥·그림자도 함께 따라간다
+   */
+  private bossFootShift(M: { h: number; foot?: (number[] | null)[] } | undefined, idx: number, sp: Phaser.GameObjects.Image): { x: number; y: number } {
+    const F = M?.foot;
+    const cur = F?.[idx];
+    const ref = F?.find((v) => v);
+    if (!M || !cur || !ref) return { x: 0, y: 0 };
+    const dx = (ref[0] - cur[0]) * sp.scaleX;
+    return { x: sp.flipX ? -dx : dx, y: (M.h - 1 - cur[1]) * sp.scaleY };
   }
 
   /** 보스 표시 배율 (동작별 프레임 그림이면 그 동작 배율까지) */
@@ -7902,34 +7951,39 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     if (ph === 'sweepAim' || ph === 'sweep') {
       const S = gz.sweep;
-      const a0 = Math.atan2(this.bossDir.y, this.bossDir.x);
-      const half = Phaser.Math.DegToRad(S.angle / 2);
       if (ph === 'sweepAim') {
-        // 예고: 부채꼴 범위 (차오름)
+        // 예고: 레이저가 쓸고 갈 자리 (손바닥 자리와 빔 끝을 이은 띠, 차오름)
         const k = Phaser.Math.Clamp(1 - this.bossTimer / (S.aim / rage), 0, 1);
-        this.fx.fillStyle(0xff2a3a, MARK_A * (0.1 + 0.2 * k)).slice(b.x, b.y, S.range, a0 - half, a0 + half, false).fillPath();
-        this.fx.lineStyle(2, 0xff2a3a, MARK_A * (0.5 + Math.sin(this.elapsed * 30) * 0.3)).slice(b.x, b.y, S.range, a0 - half, a0 + half, false).strokePath();
+        const pts: Phaser.Math.Vector2[] = [];
+        const N = 24;
+        const rays = Array.from({ length: N + 1 }, (_, i) => this.sweepRay(b, def, i / N));
+        for (const r of rays) pts.push(new Phaser.Math.Vector2(r.x + Math.cos(r.a) * S.range, r.y + Math.sin(r.a) * S.range));
+        for (let i = rays.length - 1; i >= 0; i--) pts.push(new Phaser.Math.Vector2(rays[i].x, rays[i].y));
+        this.fx.fillStyle(0xff2a3a, MARK_A * (0.1 + 0.2 * k)).fillPoints(pts, true);
+        this.fx.lineStyle(2, 0xff2a3a, MARK_A * (0.5 + Math.sin(this.elapsed * 30) * 0.3)).strokePoints(pts, true);
         if (this.bossTimer <= 0) {
           this.bossPhase = 'sweep';
           this.bossTimer = S.swing;
           this.sweepHit = false;
-          this.sweepPrevA = a0 - half;
+          this.sweepPrevA = this.sweepRay(b, def, 0).a;
           this.scorchT = 0;
           Sound.play('slash');
         }
       } else {
-        // 손바닥 레이저: 부채꼴을 한쪽에서 반대쪽으로 쓸고, 끝이 닿는 바닥은 지져진다
+        // 손바닥 레이저: 집게를 뒤로 뺀 장부터 앞으로 뻗은 마지막 장까지, 전완부 방향으로 쏜다 (끝이 닿는 바닥은 지져짐)
         const k = Phaser.Math.Clamp(1 - this.bossTimer / S.swing, 0, 1);
-        const a = a0 - half + k * half * 2;
-        const ex = b.x + Math.cos(a) * S.range;
-        const ey = b.y + Math.sin(a) * S.range;
-        const palm = this.gregorPalm(b);
-        const bl = Math.hypot(ex - palm.x, ey - palm.y);
+        const ray = this.sweepRay(b, def, k);
+        const palm = { x: ray.x, y: ray.y };
+        // 각도는 이어지게 (지난 프레임 각도 근처로 펼침)
+        const a = this.sweepPrevA + Phaser.Math.Angle.Wrap(ray.a - this.sweepPrevA);
+        const ex = palm.x + Math.cos(a) * S.range;
+        const ey = palm.y + Math.sin(a) * S.range;
+        const bl = S.range;
         if (!this.gregorLaser) this.gregorLaser = this.add.image(0, 0, 'fx_palm_laser', '0').setOrigin(4 / 168, 0.5).setBlendMode(Phaser.BlendModes.ADD);
         this.gregorLaser
           .setVisible(this.textures.exists('fx_palm_laser'))
           .setPosition(palm.x, palm.y)
-          .setRotation(Math.atan2(ey - palm.y, ex - palm.x))
+          .setRotation(a)
           .setScale(bl / 160, 1)
           .setDepth(b.sprite.depth + 0.1)
           .setFrame(String(Math.floor(this.elapsed * 30) % 12));
@@ -7943,17 +7997,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.scorchT += SCORCH_GAP;
           const u = Phaser.Math.Clamp(1 + this.scorchT / Math.max(dt, 1e-4), 0, 1);
           const sa = pa + (a - pa) * u;
-          this.playSheet('fx_laser_scorch', 25, b.x + Math.cos(sa) * S.range, b.y + Math.sin(sa) * S.range, 0.5, 26 / 34, 15, 4.6);
+          this.playSheet('fx_laser_scorch', 25, palm.x + Math.cos(sa) * S.range, palm.y + Math.sin(sa) * S.range, 0.5, 26 / 34, 15, 4.6);
         }
-        // 판정: 이번 프레임에 빔이 쓸고 지나간 각도 사이에 플레이어가 있으면 한 번 피해 + 밀려남
+        // 판정: 이번 프레임에 빔이 쓸고 지나간 각도(손바닥 기준) 사이, 빔 길이 안에 플레이어가 있으면 한 번 피해 + 밀려남
         if (!this.sweepHit && p.invuln <= 0 && !p.dashing) {
-          const px = p.x - b.x;
-          const py = p.y - b.y;
+          const px = p.x - palm.x;
+          const py = p.y - palm.y;
           const pd = Math.hypot(px, py);
-          const pa2 = Math.atan2(py, px);
           const lo = Math.min(pa, a) - 0.05;
           const hi = Math.max(pa, a) + 0.05;
-          const rel = a0 + Phaser.Math.Angle.Wrap(pa2 - a0);
+          const rel = a + Phaser.Math.Angle.Wrap(Math.atan2(py, px) - a);
           if (pd <= S.range + p.radius && rel >= lo && rel <= hi) {
             this.sweepHit = true;
             this.hurtPlayer(S.damage, { kind: 'boss', id: b.id });
