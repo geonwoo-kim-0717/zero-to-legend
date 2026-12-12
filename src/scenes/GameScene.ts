@@ -200,7 +200,7 @@ type GregorDef = { drop: { count: number; countRage: number; spread: number; war
 type AndroidDef = {
   tp: { out: number; gap: number; appear?: number; air: number; lift: number; radius: number; damage: number; recover: number };
   clones: { cast: number; count: number; countRage: number; spread: number; life: number };
-  flash: { warn: number; burst?: number; dark: number; hole: number; count: number };
+  flash: { warn: number; rise?: number; faceFrame?: number; burst?: number; dark: number; hole: number; count: number };
   glitch: { bands: number; shift: number; color1: string; color2: string };
 };
 /** 안드로이드 얼굴 LED 표정 (원본 그림 tools/art/sprites2026/sources/android_face/) */
@@ -6143,9 +6143,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
       motion = M.flash ? 'flash' : 'summon';
       idx = span(M.flash ? [0, 4] : [0, 2], 1 - this.bossTimer / az.flash.warn);
     } else if (ph === 'flashBurst') {
-      // 섬광이 터지는 순간: 팔을 뒤로 젖혔다가 일어섬 (flash 5~11)
+      // 몸을 일으키며 고개를 듦(flash 5 ~ faceFrame-1, rise초) → 정면을 보는 장(faceFrame)에서 섬광, 남은 장을 burst초
       motion = M.flash ? 'flash' : 'summon';
-      idx = M.flash ? span([5, M.flash.frames - 1], 1 - this.bossTimer / (az.flash.burst ?? 0.5)) : 2;
+      const rise = az.flash.rise ?? 0.4;
+      const burst = az.flash.burst ?? 0.5;
+      const ff = az.flash.faceFrame ?? 10;
+      const el = rise + burst - this.bossTimer;
+      if (!M.flash) idx = 2;
+      else if (el < rise) idx = span([5, ff - 1], el / rise);
+      else idx = span([ff, M.flash.frames - 1], (el - rise) / burst);
     } else {
       b.walkPh = (b.walkPh + dt * A.walkFps) % M.walk.frames;
       idx = Math.floor(b.walkPh);
@@ -6191,13 +6197,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.andHitCd = 1.5;
     }
     const attacking = ph === 'aim' || ph === 'charge' || ph === 'tpOut' || ph === 'tpIn' || ph === 'tpAir' || ph === 'tpLand' || ph === 'clones';
-    this.andExpr = this.andFlashFaceT > 0 ? 'flash' : ph === 'flashWarn' ? 'warning' : attacking ? 'attack' : this.andHitT > 0 ? 'hit' : this.bossEnraged ? 'angry' : 'normal';
+    this.andExpr = this.andFlashFaceT > 0 ? 'flash' : ph === 'flashWarn' || (ph === 'flashBurst' && !this.andBurstFired) ? 'warning' : attacking ? 'attack' : this.andHitT > 0 ? 'hit' : this.bossEnraged ? 'angry' : 'normal';
     // 경고 표시는 깜빡임
     if (this.andExpr !== 'warning' || Math.sin(this.elapsed * 28) > -0.3) this.androidFace(sp, motion, idx, this.andExpr, alpha);
     this.drawFaceBurst(sp, motion, idx, dt);
-    if (ph === 'flashWarn') {
-      // 얼굴 디스플레이가 하얗게 차오르는 예고 (머리 위 경고 표시 + 빛)
-      const k = Phaser.Math.Clamp(1 - this.bossTimer / az.flash.warn, 0, 1);
+    if (ph === 'flashWarn' || (ph === 'flashBurst' && !this.andBurstFired)) {
+      // 예고: 머리 위 경고 표시. 얼굴 빛은 고개를 드는 동안(rise) 차오르다가 정면을 보는 순간 섬광
+      const rise = az.flash.rise ?? 0.4;
+      const k = ph === 'flashWarn' ? 0 : Phaser.Math.Clamp(1 - (this.bossTimer - (az.flash.burst ?? 0.5)) / rise, 0, 1);
       const hx = sp.x;
       const hy = sp.y - M[motion].h * sp.scaleY * 0.9;
       const on = Math.sin(this.elapsed * 28) > -0.3;
@@ -6548,6 +6555,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     if (ph === 'flashWarn') {
       if (this.bossTimer <= 0) {
+        // 웅크림이 끝나면 몸을 일으키며 고개를 든다 (rise초). 정면을 보는 장(faceFrame)에서 섬광
+        this.bossPhase = 'flashBurst';
+        this.bossTimer = (az.flash.rise ?? 0.4) + (az.flash.burst ?? 0.5);
+        this.andBurstFired = false;
+      }
+      return true;
+    }
+    if (ph === 'flashBurst' && !this.andBurstFired && this.bossTimer <= (az.flash.burst ?? 0.5)) {
+      {
+        this.andBurstFired = true;
         // 하얀 섬광(안드로이드 얼굴에서 터져 화면을 덮음, andBurst) → 어둠 (플레이어 둘레만 보임) + 화면 가장자리에서 분신이 달려듦
         this.andBurstT = 0;
         this.andBurstDone = false;
@@ -6560,9 +6577,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.spawnHolo(p.x + Math.cos(a) * 230, p.y + Math.sin(a) * 150, az.flash.dark + 2);
         }
         Sound.play('glitch');
-        // 팔을 젖히는 그림을 burst초 보여 준 뒤 걷기로 (걷기로 돌아갈 때 콤보 창이 열린다)
-        this.bossPhase = 'flashBurst';
-        this.bossTimer = az.flash.burst ?? 0.5;
+        // 정면을 본 그림을 burst초 보여 준 뒤 걷기로 (걷기로 돌아갈 때 콤보 창이 열린다)
       }
       return true;
     }
@@ -7464,6 +7479,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private andBurstT = -1;
   private andBurstDone = false;
   private andBurstSeed = 0;
+  /** 이번 섬광 동작에서 섬광을 이미 터뜨렸는지 */
+  private andBurstFired = false;
   private andBurstG?: Phaser.GameObjects.Graphics;
   private tearUsed = 0;
   private glitchUsed = 0;
