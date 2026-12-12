@@ -135,7 +135,7 @@ const GREGOR_CALL_TIME = 0.8;
 const SCORCH_GAP = 0.012;
 /** 그레고르 돌진 달리기 반복(dash 4~11) 초당 장 수 */
 const GREGOR_RUN_FPS = 8;
-type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst' | 'chargeEnd';
+type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpIn' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst' | 'chargeEnd';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
   tank: { ms: [90, 110, 140, 70, 90, 120, 110, 100], size: [54, 48], fxStart: 4, anchor: [47, 27], fx: 'fx_shield_bash', fxN: 8, fxSize: [64, 40], pivot: [32, 18] },
@@ -198,7 +198,7 @@ type GregorDef = { drop: { count: number; countRage: number; spread: number; war
 /** 그레고르 전자석 집게 (game.json bosses[].gregor.magnet) */
 /** 아르코난 경호 안드로이드 패턴 (game.json bosses[midboss3].android) */
 type AndroidDef = {
-  tp: { out: number; gap: number; air: number; lift: number; radius: number; damage: number; recover: number };
+  tp: { out: number; gap: number; appear?: number; air: number; lift: number; radius: number; damage: number; recover: number };
   clones: { cast: number; count: number; countRage: number; spread: number; life: number };
   flash: { warn: number; burst?: number; dark: number; hole: number; count: number };
   glitch: { bands: number; shift: number; color1: string; color2: string };
@@ -984,6 +984,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.gregorLaser = null;
     this.glitchPool = [];
     this.glitchUsed = 0;
+    this.tearPool = [];
+    this.tearUsed = 0;
     this.darkHole = null;
     this.darkRects = [];
     this.darkT = 0;
@@ -3727,7 +3729,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const rr = p.radius + e.radius;
       // 근접 요원은 몸으로 부딪혀선 피해를 주지 않고 진압봉 휘두르기로만 (돌진은 이동)
       const swingOnly = !!(gameData.melee as Record<string, MeleeDef>)[e.id]?.swing;
-      const airborne = e === this.boss && (this.bossPhase === 'leap' || this.bossPhase === 'air' || this.bossPhase === 'enter' || this.bossPhase === 'walkIn' || this.bossPhase === 'tpGap' || this.bossPhase === 'tpAir');
+      const airborne = e === this.boss && (this.bossPhase === 'leap' || this.bossPhase === 'air' || this.bossPhase === 'enter' || this.bossPhase === 'walkIn' || this.bossPhase === 'tpGap' || this.bossPhase === 'tpIn' || this.bossPhase === 'tpAir');
       if (!swingOnly && !airborne && e.charmT <= 0 && p.invuln <= 0 && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < rr * rr) {
         const hp0 = p.hp;
         this.hurtPlayer(e.damage, { kind: e.isBoss ? 'boss' : 'contact', id: e.id });
@@ -6091,6 +6093,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     let idx = 0;
     let lift = 0;
     let gk = 0;
+    // 제목 로고식 지지직 세기(0~1)와 끊겨 사라진 줄 비율(0~1) — 순간이동용
+    let tearK = 0;
+    let tearGone = 0;
     let alpha = 1;
     if (ph === 'aim') {
       motion = 'dash';
@@ -6099,24 +6104,31 @@ export class GameScene extends Phaser.Scene implements GameContext {
       motion = 'dash';
       idx = span([4, 9], 1 - this.bossTimer / (this.bossChargeTotal || 1));
     } else if (ph === 'tpOut') {
-      // 도약 준비하며 점점 심하게 지지직, 끝 무렵엔 몸이 끊겼다 보였다 함
+      // 도약 준비하며 점점 심하게 지지직(제목 로고처럼 몸이 가로 줄로 갈라져 밀림), 뒤 절반엔 줄이 하나씩 끊겨 사라짐
       const k = Phaser.Math.Clamp(1 - this.bossTimer / (T.out / rage), 0, 1);
       motion = 'overhead';
       idx = span([0, 2], k);
-      gk = 0.2 + 0.8 * k;
-      if (k > 0.55 && Math.random() < (k - 0.55) * 2) alpha = 0.15;
+      tearK = 0.3 + 0.7 * k;
+      tearGone = Phaser.Math.Clamp((k - 0.35) / 0.65, 0, 1);
     } else if (ph === 'tpGap') {
       motion = 'overhead';
       idx = 3;
       alpha = 0;
+    } else if (ph === 'tpIn') {
+      // 표시 자리 위 lift px에서 지지직 나타남: 끊긴 줄이 차오르고 밀림이 잦아든 뒤 떨어진다
+      const k = Phaser.Math.Clamp(1 - this.bossTimer / ((T.appear ?? 0.3) / rage), 0, 1);
+      motion = 'overhead';
+      idx = 3;
+      lift = T.lift;
+      tearK = 1 - 0.75 * k;
+      tearGone = Phaser.Math.Clamp(1 - k / 0.6, 0, 1);
     } else if (ph === 'tpAir') {
-      // 표시 자리 위에서 지지직 나타나(처음 절반 동안 잦아듦) 내려벰
+      // 내려벰 (남은 지지직이 처음 30% 동안 잦아듦)
       const k = Phaser.Math.Clamp(1 - this.bossTimer / (T.air / rage), 0, 1);
       motion = 'overhead';
       idx = span([3, 7], k);
       lift = T.lift * (1 - k);
-      gk = Math.max(0, 1 - k / 0.55);
-      if (gk > 0.5 && Math.random() < 0.35) alpha = 0.2;
+      tearK = Math.max(0, 0.25 * (1 - k / 0.3));
     } else if (ph === 'tpLand') {
       motion = 'overhead';
       idx = 8;
@@ -6150,7 +6162,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const kick = gk > 0.3 && !Settings.reducedFx && Math.random() < gk * 0.5 ? (Math.random() - 0.5) * az.glitch.shift * gk : 0;
     const fs = this.bossFootShift(M[motion], idx, sp);
     sp.setPosition(b.x + jitter + kick + fs.x, b.y + A.footY - lift + fs.y).setAlpha(alpha);
-    if (alpha > 0) this.glitchSprite(sp, gk, az.glitch);
+    if (tearK > 0 && alpha > 0 && !Settings.reducedFx) {
+      // 제목 로고식 지지직: 본체 대신 가로 줄 조각으로 그림 (얼굴 LED는 줄과 따로 놀므로 심할 때 감춤)
+      this.tearSprite(sp, tearK, tearGone, az.glitch);
+      sp.setAlpha(0);
+      if (tearK > 0.35 || tearGone > 0) alpha = 0;
+    } else if (tearK > 0 && Settings.reducedFx) sp.setAlpha(alpha * (1 - tearGone));
+    else if (alpha > 0) this.glitchSprite(sp, gk, az.glitch);
     if (ph === 'charge') {
       this.dashGhostCd -= dt;
       if (this.dashGhostCd <= 0) {
@@ -6170,7 +6188,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.andHitT = 0.3;
       this.andHitCd = 1.5;
     }
-    const attacking = ph === 'aim' || ph === 'charge' || ph === 'tpOut' || ph === 'tpAir' || ph === 'tpLand' || ph === 'clones';
+    const attacking = ph === 'aim' || ph === 'charge' || ph === 'tpOut' || ph === 'tpIn' || ph === 'tpAir' || ph === 'tpLand' || ph === 'clones';
     this.andExpr = this.andFlashFaceT > 0 ? 'flash' : ph === 'flashWarn' ? 'warning' : attacking ? 'attack' : this.andHitT > 0 ? 'hit' : this.bossEnraged ? 'angry' : 'normal';
     // 경고 표시는 깜빡임
     if (this.andExpr !== 'warning' || Math.sin(this.elapsed * 28) > -0.3) this.androidFace(sp, motion, idx, this.andExpr, alpha);
@@ -6243,12 +6261,73 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
   }
 
+  /**
+   * 제목 로고(제로 투 레전드)식 지지직: 그림을 가로 줄(4px)로 잘라 그린다.
+   * 55ms마다 바뀌는 몇 묶음의 줄이 옆으로 크게 밀리고, 청록은 왼쪽·자홍은 오른쪽으로 벌어져 더해지며, 줄 사이에 주사선 틈이 생긴다.
+   * k(0~1) 세기, gone(0~1) 끊겨 안 보이는 줄 비율 (사라짐·나타남)
+   */
+  private tearSprite(sp: Phaser.GameObjects.Image, k: number, gone: number, G: AndroidDef['glitch']): void {
+    const w = sp.frame.width;
+    const h = sp.frame.height;
+    const SH = 4;
+    const rows = Math.ceil(h / SH);
+    // 55ms마다 바뀌는 무작위 (제목 로고 지직 프레임 간격)
+    const fr = Math.floor(this.elapsed / 0.055);
+    const hash = (a: number, b2: number) => {
+      const s = Math.sin(a * 127.1 + b2 * 311.7 + fr * 74.7) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    const shift = new Array<number>(rows).fill(0);
+    const bands = 2 + Math.round(4 * k);
+    for (let i = 0; i < bands; i++) {
+      const y0 = Math.floor(hash(i, 1) * rows);
+      const n = 1 + Math.floor(hash(i, 2) * 3);
+      const s = Math.round((hash(i, 3) - 0.5) * 2 * G.shift * k);
+      for (let r = y0; r < Math.min(rows, y0 + n); r++) shift[r] = s;
+    }
+    const split = 1 + 3 * k;
+    const gap = k > 0.3 ? 1 : 0;
+    const dir = sp.flipX ? -1 : 1;
+    const sc = sp.scaleX;
+    const put = (r: number, dx: number, tint: number, add: boolean, a: number) => {
+      let im = this.tearPool[this.tearUsed];
+      if (!im) {
+        im = this.add.image(0, 0, sp.texture.key);
+        this.tearPool.push(im);
+      }
+      this.tearUsed++;
+      if (im.texture.key !== sp.texture.key) im.setTexture(sp.texture.key);
+      im.setBlendMode(add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
+        .setOrigin(sp.originX, sp.originY)
+        .setFlipX(sp.flipX)
+        .setScale(sc, sp.scaleY)
+        .setPosition(sp.x + dx, sp.y)
+        .setDepth(sp.depth + (add ? -0.05 : 0.05))
+        .setAlpha(a)
+        .setVisible(true);
+      if (tint >= 0) im.setTint(tint);
+      else im.clearTint();
+      im.setCrop(0, r * SH, w, Math.max(1, Math.min(SH - gap, h - r * SH)));
+    };
+    for (let r = 0; r < rows; r++) {
+      if (hash(r, 9) < gone) continue;
+      const s = shift[r] * sc * dir;
+      put(r, s - split, Number(G.color2), true, 0.5 + 0.4 * k);
+      put(r, s + split, Number(G.color1), true, 0.5 + 0.4 * k);
+      put(r, s, -1, false, 1);
+    }
+    // 스스로 빛나는 홀로그램 잡음이라 엔진 조명도 함께
+    this.glow(sp.x, sp.y - h * sp.scaleY * 0.5, 26 + 24 * k, Number(G.color2), (0.3 + 0.4 * k) * (1 - gone * 0.6));
+  }
+
   /** 매 프레임 처음: 지난 프레임에 쓴 지지직 조각을 감춘다 */
   private resetGlitch(): void {
     for (let i = 0; i < this.faceUsed; i++) this.facePool[i]?.setVisible(false);
     this.faceUsed = 0;
     for (let i = 0; i < this.glitchUsed; i++) this.glitchPool[i]?.setVisible(false);
     this.glitchUsed = 0;
+    for (let i = 0; i < this.tearUsed; i++) this.tearPool[i]?.setVisible(false);
+    this.tearUsed = 0;
   }
 
   /**
@@ -6356,10 +6435,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
       }
       return true;
     }
-    if (ph === 'tpOut' || ph === 'tpGap' || ph === 'tpAir') {
+    if (ph === 'tpOut' || ph === 'tpGap' || ph === 'tpIn' || ph === 'tpAir') {
       // 떨어질 자리 예고: 처음부터 착지까지 빨간 원 안이 점점 차오름
-      const total = (T.out + T.gap + T.air) / rage;
-      const left = ph === 'tpOut' ? this.bossTimer + (T.gap + T.air) / rage : ph === 'tpGap' ? this.bossTimer + T.air / rage : this.bossTimer;
+      const ap = T.appear ?? 0.3;
+      const total = (T.out + T.gap + ap + T.air) / rage;
+      const left = ph === 'tpOut' ? this.bossTimer + (T.gap + ap + T.air) / rage : ph === 'tpGap' ? this.bossTimer + (ap + T.air) / rage : ph === 'tpIn' ? this.bossTimer + T.air / rage : this.bossTimer;
       const k = Phaser.Math.Clamp(1 - left / total, 0, 1);
       this.fx.fillStyle(0xff2a3a, MARK_A * (0.1 + 0.2 * k)).fillCircle(this.tpTo.x, this.tpTo.y, T.radius * k);
       this.fx.lineStyle(2, 0xff2a3a, MARK_A * (0.6 + Math.sin(this.elapsed * 30) * 0.3)).strokeCircle(this.tpTo.x, this.tpTo.y, T.radius);
@@ -6373,9 +6453,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
           b.y = this.tpTo.y;
           Sound.play('glitch');
         } else if (ph === 'tpGap') {
+          // 표시 자리 위에서 지지직 나타남 → tpIn 끝에 떨어지기 시작
+          this.bossPhase = 'tpIn';
+          this.bossTimer = (T.appear ?? 0.3) / rage;
+          Sound.play('glitch');
+        } else if (ph === 'tpIn') {
           this.bossPhase = 'tpAir';
           this.bossTimer = T.air / rage;
-          Sound.play('glitch');
         } else {
           const hit = p.invuln <= 0 && Math.hypot(p.x - b.x, p.y - b.y) <= T.radius + p.radius;
           if (hit) this.hurtPlayer(T.damage, { kind: 'boss', id: b.id });
@@ -7319,6 +7403,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private holoClones: { e: Enemy; t: number; life: number }[] = [];
   /** 지지직 조각 그림 모음 (매 프레임 처음에 감추고 쓴 만큼만 다시 켬) */
   private glitchPool: Phaser.GameObjects.Image[] = [];
+  private tearPool: Phaser.GameObjects.Image[] = [];
+  private tearUsed = 0;
   private glitchUsed = 0;
   /** 디스플레이 섬광 뒤 어둠: 남은 시간·전체 시간, 플레이어 둘레 구멍 그림과 바깥 검은 판 */
   private darkT = 0;
