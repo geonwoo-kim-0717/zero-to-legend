@@ -6299,7 +6299,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if ((this.bossThinkT -= dt) <= 0) {
         this.bossThinkT = gameData.bossBrain.think;
         this.bossSummoned = this.bossSummoned.filter((e) => e.active && e.id === def.summon);
-        const { act, scores } = pickAndroid({
+        const { act: picked, scores } = pickAndroid({
           d,
           playerHp: Math.max(0, p.hp) / p.maxHp,
           moving: Phaser.Math.Clamp(Math.hypot(this.bossPVel.x, this.bossPVel.y) / PLAYER.speed, 0, 1),
@@ -6314,6 +6314,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           sinceClones: this.elapsed - this.andLastClones,
           sinceFlash: this.elapsed - this.andLastFlash,
         });
+        const act = this.takeDevAct(picked);
         this.bossScores = scores as Partial<Record<BossAct, number>>;
         if (act === 'summon') {
           this.bossLastSummon = this.elapsed;
@@ -7278,6 +7279,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private faceUsed = 0;
   /** 안드로이드 돌진 잔상: 지금 프레임을 푸른빛으로 찍어 두고 스스로 사라지게 함 (돌려 쓰는 그림) */
   private dashGhosts: Phaser.GameObjects.Image[] = [];
+  /** 개발 도구(?debug)에서 다음 보스 행동을 지정 (녹화·시험용, 한 번 쓰면 비움) */
+  devForceAct: string | null = null;
+  private takeDevAct<T extends string>(picked: T): T {
+    const f = this.devForceAct;
+    this.devForceAct = null;
+    return (LOCAL || DEV_TOOLS) && f ? (f as T) : picked;
+  }
   private dashGhostCd = 0;
   private andExpr: FaceExpr = 'normal';
   private andHitT = 0;
@@ -7853,7 +7861,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if ((this.bossThinkT -= dt) <= 0) {
         this.bossThinkT = gameData.bossBrain.think;
         this.bossSummoned = this.bossSummoned.filter((e) => e.active && e.id === def.summon);
-        const { act, scores } = pickGregor({
+        const { act: picked, scores } = pickGregor({
           d,
           playerHp: Math.max(0, p.hp) / p.maxHp,
           moving: Phaser.Math.Clamp(Math.hypot(this.bossPVel.x, this.bossPVel.y) / PLAYER.speed, 0, 1),
@@ -7866,6 +7874,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           current: this.bossAct as GregorAct,
           combo: this.comboNow(),
         });
+        const act = this.takeDevAct(picked);
         this.bossScores = scores as Partial<Record<BossAct, number>>;
         if (act === 'summon') {
           this.bossLastSummon = this.elapsed;
