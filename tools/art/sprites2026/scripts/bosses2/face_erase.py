@@ -6,7 +6,7 @@ from scipy import ndimage
 A=json.load(open('src/data/midboss3_anim.json'))
 dry='--dry' in sys.argv
 before=[];after=[];n_all=0
-for m in ['walk','summon','dash','overhead']:
+for m in ['walk','summon','dash','overhead','flash']:
     for i,(fx,fy) in enumerate(A[m]['face']):
         f=f'src/assets/midboss3_{m}_{i:02d}.png'
         im=np.array(Image.open(f).convert('RGBA'))

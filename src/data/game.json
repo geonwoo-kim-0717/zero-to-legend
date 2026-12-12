@@ -300,10 +300,10 @@
       ],
       "enrage": { "note": "체력이 at 아래로 내려가면 붉게 변하고 이동·돌진 ×mul, 디스플레이 섬광을 쓰기 시작함", "at": 0.5, "mul": 1.2, "tint": "0xffb0b0" },
       "android": {
-        "note": "안드로이드 패턴. dash: 공통 돌진(조준 aimTime초 → chargeSpeed로 플레이어 너머 chargeOver px까지 베며 돌진). tp(순간이동 내려베기): 시작할 때 플레이어 자리를 잡아 반경 radius 빨간 원 예고, out초 동안 도약 자세로 지지직 흐려지다 사라짐 → gap초 안 보임(무적) → 표시 자리 위 lift px에서 지지직 나타나 air초 동안 내려벰 → 착지 반경 radius에 피해 damage, recover초 무릎 착지. clones(홀로그램 분신): cast초 손짓 뒤 count개(분노 countRage) 분신이 주위 spread px에 지지직 나타나 life초 동안 쫓아옴. flash(디스플레이 섬광): warn초 얼굴 예고 → 하얀 섬광 → dark초 동안 화면이 어두워지고 플레이어 주위 hole px만 보임, 그동안 화면 가장자리에서 분신 count개가 달려듦",
+        "note": "안드로이드 패턴. dash: 공통 돌진(조준 aimTime초 → chargeSpeed로 플레이어 너머 chargeOver px까지 베며 돌진). tp(순간이동 내려베기): 시작할 때 플레이어 자리를 잡아 반경 radius 빨간 원 예고, out초 동안 도약 자세로 지지직 흐려지다 사라짐 → gap초 안 보임(무적) → 표시 자리 위 lift px에서 지지직 나타나 air초 동안 내려벰 → 착지 반경 radius에 피해 damage, recover초 무릎 착지. clones(홀로그램 분신): cast초 손짓 뒤 count개(분노 countRage) 분신이 주위 spread px에 지지직 나타나 life초 동안 쫓아옴. flash(디스플레이 섬광): warn초 웅크려 얼굴 예고 → 하얀 섬광(burst초 팔을 젖히는 자세, 그동안 멈춤) → dark초 동안 화면이 어두워지고 플레이어 주위 hole px만 보임, 그동안 화면 가장자리에서 분신 count개가 달려듦",
         "tp": { "out": 0.35, "gap": 0.25, "air": 0.35, "lift": 60, "radius": 46, "damage": 26, "recover": 0.6 },
         "clones": { "cast": 1.0, "count": 3, "countRage": 5, "spread": 70, "life": 7 },
-        "flash": { "warn": 1.0, "dark": 3.0, "hole": 70, "count": 4 },
+        "flash": { "warn": 1.0, "burst": 0.5, "dark": 3.0, "hole": 70, "count": 4 },
         "glitch": { "bands": 7, "shift": 9, "color1": "0xff3cf0", "color2": "0x3cf6ff" }
       },
       "anim": { "note": "동작별 프레임 그림(midboss3_<동작>_NN, src/data/midboss3_anim.json). scale은 bossScale에 곱하는 표시 배율, footY는 판정 중심에서 발까지(px)", "walkFps": 10, "scale": 0.55, "motionScale": {}, "footY": 22, "chargeWind": [0, 0], "chargeFlash": 0, "chargeRun": [0, 0], "chargeFlashTime": 0 }

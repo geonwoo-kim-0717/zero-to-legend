@@ -138,12 +138,12 @@ const SHEETS: Record<string, [number, number, number, number]> = {
   // 레이저가 지나간 바닥 지짐 (pixelfx_zerolegend/laser-scorch, 15fps 한 번). 원점 = 자국 가운데 (14, 26)
   fx_laser_scorch: [28, 34, 25, 6],
   // 안드로이드 얼굴 LED 표정 조각 (face_patch.py, 프레임마다 한 칸)
-  midboss3_face_normal: [32, 48, 39, 10],
-  midboss3_face_attack: [32, 48, 39, 10],
-  midboss3_face_hit: [32, 48, 39, 10],
-  midboss3_face_angry: [32, 48, 39, 10],
-  midboss3_face_warning: [32, 48, 39, 10],
-  midboss3_face_flash: [32, 48, 39, 10],
+  midboss3_face_normal: [32, 48, 51, 10],
+  midboss3_face_attack: [32, 48, 51, 10],
+  midboss3_face_hit: [32, 48, 51, 10],
+  midboss3_face_angry: [32, 48, 51, 10],
+  midboss3_face_warning: [32, 48, 51, 10],
+  midboss3_face_flash: [32, 48, 51, 10],
   fx_sniper_muzzle: [96, 72, 23, 5],
   fx_boss_muzzle: [24, 30, 5, 5],
   fx_boss_stomp: [208, 172, 37, 8],

@@ -14,7 +14,7 @@ from scipy import ndimage
 SRC = 'tools/art/sprites2026/sources/android_face/'
 NAMES = ['normal', 'attack', 'hit', 'angry', 'warning', 'flash']
 FILE = {'normal': 'base'}
-MOTIONS = ['walk', 'summon', 'dash', 'overhead']
+MOTIONS = ['walk', 'summon', 'dash', 'overhead', 'flash']
 ANIM = 'src/data/midboss3_anim.json'
 # 조각 해상도: 몸 그림 1px을 RES×RES로 (사용자 결정 12/11: 디스플레이는 4배)
 RES = 4

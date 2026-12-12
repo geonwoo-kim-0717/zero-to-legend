@@ -133,7 +133,7 @@ const ORBITAL_HIT = 0.3;
 const GREGOR_CALL_TIME = 0.8;
 /** 그레고르 레이저 바닥 지짐 자국 간격 (초) */
 const SCORCH_GAP = 0.012;
-type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn';
+type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
   tank: { ms: [90, 110, 140, 70, 90, 120, 110, 100], size: [54, 48], fxStart: 4, anchor: [47, 27], fx: 'fx_shield_bash', fxN: 8, fxSize: [64, 40], pivot: [32, 18] },
@@ -193,7 +193,7 @@ type GregorDef = { drop: { count: number; countRage: number; spread: number; war
 type AndroidDef = {
   tp: { out: number; gap: number; air: number; lift: number; radius: number; damage: number; recover: number };
   clones: { cast: number; count: number; countRage: number; spread: number; life: number };
-  flash: { warn: number; dark: number; hole: number; count: number };
+  flash: { warn: number; burst?: number; dark: number; hole: number; count: number };
   glitch: { bands: number; shift: number; color1: string; color2: string };
 };
 /** 안드로이드 얼굴 LED 표정 (원본 그림 tools/art/sprites2026/sources/android_face/) */
@@ -259,6 +259,8 @@ interface Station {
 /** 진압대 걷기 루프 재생 속도 (아트: 한 걸음 주기 1초) */
 const WALK_FPS = 12;
 
+/** 그레고르 전자석 버티기 그림 재생 속도 (초당 장) */
+const GREGOR_MAGNET_FPS = 6;
 /** 그레고르 팔 훑기에서 레이저가 나가는 첫 장 (집게가 몸 앞으로 나온 장, midboss2_sweep_05) */
 const SWEEP_FIRST = 5;
 
@@ -6004,7 +6006,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
     else if (ph === 'sweepAim' && gz) idx = span([0, SWEEP_FIRST - 1], 1 - this.bossTimer / (gz.sweep.aim / rage));
     else if (ph === 'sweep' && gz) idx = span([SWEEP_FIRST, last], 1 - this.bossTimer / gz.sweep.swing);
     else if (ph === 'magnetAim' && gz?.magnet) idx = span([6, last], 1 - this.bossTimer / (gz.magnet.aim / rage));
-    else if (ph === 'magnet') idx = last;
+    else if (ph === 'magnet') {
+      // 전자석 버티기: 집게를 뻗은 채 반복 (magnet 그림). 없으면 훑기 마지막 장
+      if (M.magnet) {
+        motion = 'magnet';
+        b.walkPh = (b.walkPh + dt * GREGOR_MAGNET_FPS) % M.magnet.frames;
+        idx = Math.floor(b.walkPh);
+      } else idx = last;
+    }
     else if (ph === 'drop' && M.call) {
       motion = 'call';
       idx = span([0, M.call.frames - 1], 1 - this.bossTimer / GREGOR_CALL_TIME);
@@ -6079,8 +6088,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
       idx = span([0, 9], 1 - this.bossTimer / (az.clones.cast / rage));
       gk = 0.15;
     } else if (ph === 'flashWarn') {
-      motion = 'summon';
-      idx = span([0, 2], 1 - this.bossTimer / az.flash.warn);
+      // 섬광 예고: 웅크려 얼굴을 가림 (flash 0~4). 그림이 없으면 손짓 첫 장들
+      motion = M.flash ? 'flash' : 'summon';
+      idx = span(M.flash ? [0, 4] : [0, 2], 1 - this.bossTimer / az.flash.warn);
+    } else if (ph === 'flashBurst') {
+      // 섬광이 터지는 순간: 팔을 뒤로 젖혔다가 일어섬 (flash 5~11)
+      motion = M.flash ? 'flash' : 'summon';
+      idx = M.flash ? span([5, M.flash.frames - 1], 1 - this.bossTimer / (az.flash.burst ?? 0.5)) : 2;
     } else {
       b.walkPh = (b.walkPh + dt * A.walkFps) % M.walk.frames;
       idx = Math.floor(b.walkPh);
@@ -6338,8 +6352,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.spawnHolo(p.x + Math.cos(a) * 230, p.y + Math.sin(a) * 150, az.flash.dark + 2);
         }
         Sound.play('glitch');
-        toWalk();
+        // 팔을 젖히는 그림을 burst초 보여 준 뒤 걷기로 (걷기로 돌아갈 때 콤보 창이 열린다)
+        this.bossPhase = 'flashBurst';
+        this.bossTimer = az.flash.burst ?? 0.5;
       }
+      return true;
+    }
+    if (ph === 'flashBurst') {
+      if (this.bossTimer <= 0) toWalk();
       return true;
     }
     return false;
@@ -6459,13 +6479,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** 그레고르 집게 손바닥 (월드 좌표): 팔 훑기 그림의 palm 점(레이저·전자석이 나가는 곳). 다른 그림이면 걸음 기준 어림 */
   private gregorPalm(b: Enemy): { x: number; y: number } {
-    const M = BOSS_ANIM.midboss2?.sweep as { frames: number; w: number; h: number; originX: number; palm?: number[][] } | undefined;
+    type PalmArt = { frames: number; w: number; h: number; originX: number; palm?: number[][] };
     const sp = b.sprite;
-    let f = Number(sp.texture.key.match(/^midboss2_sweep_(\d+)$/)?.[1] ?? (M ? M.frames - 1 : 0));
+    // 지금 그림이 팔 훑기(sweep)나 전자석 버티기(magnet)면 그 장의 palm 점
+    const m = sp.texture.key.match(/^midboss2_(sweep|magnet)_(\d+)$/);
+    const M = m ? (BOSS_ANIM.midboss2?.[m[1]] as PalmArt | undefined) : undefined;
+    let f = m ? Number(m[2]) : 0;
     // 레이저는 그림 갱신 전에 그려진다: 훑기 첫 프레임에 아직 예고 그림(집게가 몸 뒤)이면 첫 발사 장의 손바닥을 쓴다
-    if (this.bossPhase === 'sweep') f = Math.max(f, SWEEP_FIRST);
+    if (m?.[1] === 'sweep' && this.bossPhase === 'sweep') f = Math.max(f, SWEEP_FIRST);
     const ce = M?.palm?.[f];
-    if (!M || !ce || !sp.texture.key.startsWith('midboss2_sweep_')) return { x: b.x + this.bossDir.x * 30, y: b.y - 10 };
+    if (!M || !ce) return { x: b.x + this.bossDir.x * 30, y: b.y - 10 };
     const lx = (sp.flipX ? M.w - ce[0] : ce[0]) - sp.originX * M.w;
     const ly = ce[1] - sp.originY * M.h;
     return { x: sp.x + lx * sp.scaleX, y: sp.y + ly * sp.scaleY };
