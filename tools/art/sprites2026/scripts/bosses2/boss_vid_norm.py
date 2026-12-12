@@ -44,6 +44,7 @@ sc=np.array([m[1] for m in M]); conf=[round(m[0],2) for m in M]
 # zoom drifts smoothly: median of neighbours removes single bad matches
 sm=np.array([np.median(sc[max(0,i-1):i+2]) for i in range(len(sc))])
 if "--fixscale" in flags: sm[:]=float(flags["--fixscale"])
+if "--scales" in flags: sm[:]=[float(v) for v in flags["--scales"].split(",")]   # per-frame, e.g. measured from the visor area when the clip zooms
 print("scale",np.round(sm,3).tolist(),"conf",conf)
 # canvas: by default sized from the union of every frame's content (game px, around head x and the ground),
 # with a 2 px margin, so no frame is ever cut at an edge (--cw/--ch/--ax only when --fixed is given)

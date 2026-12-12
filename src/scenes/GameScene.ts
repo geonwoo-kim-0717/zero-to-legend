@@ -969,6 +969,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.holoClones = [];
     this.facePool = [];
     this.faceUsed = 0;
+    this.dashGhosts = [];
+    this.dashGhostCd = 0;
     this.clearContainers();
     this.clearPlasma();
     this.basiliGlow = null;
@@ -6113,6 +6115,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const kick = gk > 0.3 && !Settings.reducedFx && Math.random() < gk * 0.5 ? (Math.random() - 0.5) * az.glitch.shift * gk : 0;
     sp.setPosition(b.x + jitter + kick, b.y + A.footY - lift).setAlpha(alpha);
     if (alpha > 0) this.glitchSprite(sp, gk, az.glitch);
+    if (ph === 'charge') {
+      this.dashGhostCd -= dt;
+      if (this.dashGhostCd <= 0) {
+        this.dashGhostCd = Settings.reducedFx ? 0.06 : 0.03;
+        this.dashGhost(sp);
+      }
+      // 잔상은 스스로 빛나므로 엔진 조명: 몸 뒤쪽에 푸른빛
+      this.glow(sp.x - this.bossDir.x * 14, sp.y - sp.displayHeight * 0.45, 30, 0x5fd8ff, 0.4);
+    } else this.dashGhostCd = 0;
     // 얼굴 LED 표정: 섬광 > 경고 > 공격 > 피격(맞기 시작할 때 잠깐, 1.5초에 한 번) > 분노 > 평상시
     const prevF = this.andPrevFlash;
     this.andPrevFlash = b.flash;
@@ -6140,6 +6151,26 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.glow(hx, hy + 4, 20 + 40 * k, 0xffffff, 0.3 + 0.6 * k);
     }
     return true;
+  }
+
+  /** 돌진 잔상 하나: 지금 모습 그대로 푸른빛(더하기 섞기)으로 찍고 0.22초에 걸쳐 사라짐 (엔진 조명은 돌진 중 부르는 쪽에서) */
+  private dashGhost(sp: Phaser.GameObjects.Image): void {
+    let im = this.dashGhosts.find((g) => !g.visible);
+    if (!im) {
+      im = this.add.image(0, 0, sp.texture.key).setBlendMode(Phaser.BlendModes.ADD);
+      this.dashGhosts.push(im);
+    }
+    this.tweens.killTweensOf(im);
+    im.setTexture(sp.texture.key)
+      .setFlipX(sp.flipX)
+      .setOrigin(sp.originX, sp.originY)
+      .setScale(sp.scaleX, sp.scaleY)
+      .setPosition(sp.x, sp.y)
+      .setDepth(sp.depth - 0.1)
+      .setTintFill(0x5fd8ff)
+      .setAlpha(0.55)
+      .setVisible(true);
+    this.tweens.add({ targets: im, alpha: 0, duration: 220, onComplete: () => im!.setVisible(false) });
   }
 
   /**
@@ -7178,6 +7209,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 안드로이드 얼굴 LED: 그리는 판(매 프레임 지움), 지금 표정, 피격 표정 남은 시간·다시 쓸 때까지, 지난 프레임 피격 틴트, 섬광 표정 남은 시간 */
   private facePool: Phaser.GameObjects.Image[] = [];
   private faceUsed = 0;
+  /** 안드로이드 돌진 잔상: 지금 프레임을 푸른빛으로 찍어 두고 스스로 사라지게 함 (돌려 쓰는 그림) */
+  private dashGhosts: Phaser.GameObjects.Image[] = [];
+  private dashGhostCd = 0;
   private andExpr: FaceExpr = 'normal';
   private andHitT = 0;
   private andHitCd = 0;

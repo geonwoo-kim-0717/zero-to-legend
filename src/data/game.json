@@ -284,7 +284,7 @@
       "final": false,
       "title": "아르코난 경호 안드로이드",
       "brain": "android",
-      "chargeSpeed": 420,
+      "chargeSpeed": 840,
       "chargeOver": 60,
       "summon": "corrupt_cop",
       "summonCount": 4,
