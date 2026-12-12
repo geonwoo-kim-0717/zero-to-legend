@@ -6434,7 +6434,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   /**
-   * 보스 돌진 예고 화살표 (홀로그램): 몸에서 len px 앞까지 반투명 청록 띠 + 끝 화살촉.
+   * 보스 돌진 예고 화살표 (홀로그램): 몸에서 len px 앞까지 반투명 띠 + 끝 화살촉.
    * 띠 안에 끝 쪽으로 흐르는 꺾쇠, 가로 주사선 깜빡임, 가끔 지지직 어긋남. k(0~1)는 예고 진행도(처음 25% 동안 뻗어 나감)
    * 투명도·색·굵기는 game.json bossArrow
    */
