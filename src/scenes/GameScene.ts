@@ -986,6 +986,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.glitchUsed = 0;
     this.tearPool = [];
     this.tearUsed = 0;
+    this.andBurstT = -1;
+    this.andBurstG = undefined;
     this.darkHole = null;
     this.darkRects = [];
     this.darkT = 0;
@@ -6192,6 +6194,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.andExpr = this.andFlashFaceT > 0 ? 'flash' : ph === 'flashWarn' ? 'warning' : attacking ? 'attack' : this.andHitT > 0 ? 'hit' : this.bossEnraged ? 'angry' : 'normal';
     // 경고 표시는 깜빡임
     if (this.andExpr !== 'warning' || Math.sin(this.elapsed * 28) > -0.3) this.androidFace(sp, motion, idx, this.andExpr, alpha);
+    this.drawFaceBurst(sp, motion, idx, dt);
     if (ph === 'flashWarn') {
       // 얼굴 디스플레이가 하얗게 차오르는 예고 (머리 위 경고 표시 + 빛)
       const k = Phaser.Math.Clamp(1 - this.bossTimer / az.flash.warn, 0, 1);
@@ -6205,6 +6208,57 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.glow(hx, hy + 4, 20 + 40 * k, 0xffffff, 0.3 + 0.6 * k);
     }
     return true;
+  }
+
+  /**
+   * 디스플레이 섬광: 안드로이드 얼굴에서 하얀 빛이 0.12초 만에 화면 밖까지 부풀며(빛줄기 함께) 터지고,
+   * 0.1초에 화면 전체 섬광으로 이어진 뒤 0.15초에 걸쳐 걷힌다. 어둠(깊이 96) 위에 그린다
+   */
+  private drawFaceBurst(sp: Phaser.GameObjects.Image, motion: string, idx: number, dt: number): void {
+    const g = this.andBurstG;
+    if (this.andBurstT < 0) {
+      if (g?.visible) g.clear().setVisible(false);
+      return;
+    }
+    if (!g) {
+      this.andBurstG = this.add.graphics().setDepth(141).setBlendMode(Phaser.BlendModes.ADD);
+      return this.drawFaceBurst(sp, motion, idx, dt);
+    }
+    const t = this.andBurstT;
+    this.andBurstT += dt;
+    if (t > 0.27) {
+      this.andBurstT = -1;
+      g.clear().setVisible(false);
+      return;
+    }
+    if (t >= 0.1 && !this.andBurstDone) {
+      this.andBurstDone = true;
+      this.screenFlash(0xffffff, 0.95, 160);
+    }
+    // 얼굴 자리 (그림의 face 점, 없으면 머리 어림)
+    const M = (BOSS_ANIM.midboss3 as Record<string, { w: number; h: number; face?: number[][] }> | undefined)?.[motion];
+    const pt = M?.face?.[idx];
+    const s = sp.scaleX;
+    const fx = pt && M ? sp.x + ((sp.flipX ? M.w - (pt[0] + 0.5) : pt[0] + 0.5) - sp.originX * M.w) * s : sp.x;
+    const fy = pt && M ? sp.y + (pt[1] + 0.5 - sp.originY * M.h) * s : sp.y - sp.displayHeight * 0.85;
+    const u = Math.min(1, t / 0.12);
+    const fade = t < 0.12 ? 1 : Math.max(0, 1 - (t - 0.12) / 0.15);
+    const r = 6 + 720 * u * u;
+    g.clear().setVisible(true);
+    // 빛줄기
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const a = this.andBurstSeed + (i / n) * Math.PI * 2 + (i % 2 ? 0.08 : 0);
+      const L = r * (i % 2 ? 1.6 : 1.25);
+      const w = 0.05 + 0.03 * (i % 3);
+      g.fillStyle(0xffffff, 0.55 * fade).fillTriangle(fx, fy, fx + Math.cos(a - w) * L, fy + Math.sin(a - w) * L, fx + Math.cos(a + w) * L, fy + Math.sin(a + w) * L);
+    }
+    // 부푸는 빛 (바깥은 옅고 안쪽은 진하게)
+    g.fillStyle(0xdff6ff, 0.35 * fade).fillCircle(fx, fy, r);
+    g.fillStyle(0xffffff, 0.6 * fade).fillCircle(fx, fy, r * 0.55);
+    g.fillStyle(0xffffff, fade).fillCircle(fx, fy, 6 + 30 * u);
+    // 스스로 빛나는 섬광이라 엔진 조명
+    this.glow(fx, fy, 60 + 260 * u, 0xffffff, fade);
   }
 
   /** 돌진 잔상 하나: 지금 모습 그대로 푸른빛(더하기 섞기)으로 찍고 0.22초에 걸쳐 사라짐 (엔진 조명은 돌진 중 부르는 쪽에서) */
@@ -6494,8 +6548,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     if (ph === 'flashWarn') {
       if (this.bossTimer <= 0) {
-        // 하얀 섬광 → 어둠 (플레이어 둘레만 보임) + 화면 가장자리에서 분신이 달려듦
-        this.screenFlash(0xffffff, 0.95, 160);
+        // 하얀 섬광(안드로이드 얼굴에서 터져 화면을 덮음, andBurst) → 어둠 (플레이어 둘레만 보임) + 화면 가장자리에서 분신이 달려듦
+        this.andBurstT = 0;
+        this.andBurstDone = false;
+        this.andBurstSeed = Math.random() * Math.PI * 2;
         this.andFlashFaceT = 0.5;
         this.darkTotal = this.darkT = az.flash.dark;
         const a0 = Math.random() * Math.PI * 2;
@@ -7404,6 +7460,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** 지지직 조각 그림 모음 (매 프레임 처음에 감추고 쓴 만큼만 다시 켬) */
   private glitchPool: Phaser.GameObjects.Image[] = [];
   private tearPool: Phaser.GameObjects.Image[] = [];
+  /** 디스플레이 섬광이 터진 뒤 흐른 초 (-1이면 없음), 화면 섬광을 이미 띄웠는지, 빛줄기 각도 */
+  private andBurstT = -1;
+  private andBurstDone = false;
+  private andBurstSeed = 0;
+  private andBurstG?: Phaser.GameObjects.Graphics;
   private tearUsed = 0;
   private glitchUsed = 0;
   /** 디스플레이 섬광 뒤 어둠: 남은 시간·전체 시간, 플레이어 둘레 구멍 그림과 바깥 검은 판 */
