@@ -153,6 +153,11 @@ type SlamDef = { minDist: number; leap: number; air: number; airSwing: number; r
 /** 등장 연출 (game.json bosses[].entrance): 화면 위에서 적이 몰린 곳으로 떨어져 졸개를 처치하고 한마디 */
 /** 보스 착지 예고 원의 불투명도 배율 (game.json bossMarkAlpha) */
 const MARK_A = (gameData as { bossMarkAlpha?: number }).bossMarkAlpha ?? 1;
+/** 보스 돌진 예고 홀로그램 화살표 (game.json bossArrow) */
+const BOSS_ARROW = (() => {
+  const c = (gameData as { bossArrow?: { alpha?: number; color?: string; edge?: string; width?: number; head?: number } }).bossArrow ?? {};
+  return { alpha: c.alpha ?? 0.6, color: Number(c.color ?? 0x3ce8ff), edge: Number(c.edge ?? 0xa8f6ff), width: c.width ?? 10, head: c.head ?? 20 };
+})();
 /** 이송기 엔진 기울기 프레임 (dropship_tilt_00 정지 ~ _05 전진), 프레임당 시간(ms) */
 const SHIP_TILT_N = 5;
 const SHIP_TILT_MS = 80;
@@ -6428,6 +6433,52 @@ export class GameScene extends Phaser.Scene implements GameContext {
     return false;
   }
 
+  /**
+   * 보스 돌진 예고 화살표 (홀로그램): 몸에서 len px 앞까지 반투명 청록 띠 + 끝 화살촉.
+   * 띠 안에 끝 쪽으로 흐르는 꺾쇠, 가로 주사선 깜빡임, 가끔 지지직 어긋남. k(0~1)는 예고 진행도(처음 25% 동안 뻗어 나감)
+   * 투명도·색·굵기는 game.json bossArrow
+   */
+  private drawChargeArrow(x: number, y: number, ang: number, len: number, k: number): void {
+    const C = BOSS_ARROW;
+    const g = this.fx;
+    const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
+    const grow = Phaser.Math.Clamp(k / 0.25, 0, 1);
+    const L = Math.max(C.head + 4, len * (1 - (1 - grow) ** 2));
+    const start = 14;
+    const shaftEnd = L - C.head;
+    // 깜빡임: 아주 가끔 확 어두워지고, 가끔 옆으로 1~2px 어긋남 (모션 줄이기면 끔)
+    const rfx = !Settings.reducedFx;
+    const flick = rfx && Math.random() < 0.08 ? 0.45 : 1;
+    const jit = rfx && Math.random() < 0.1 ? (Math.random() < 0.5 ? -2 : 2) : 0;
+    const a = C.alpha * MARK_A * flick * (0.75 + 0.25 * Math.min(1, k * 1.5));
+    const P = (s: number, w: number) => ({ x: x + ux * s + nx * (w + jit), y: y + uy * s + ny * (w + jit) });
+    const hw = C.width / 2;
+    // 띠 + 화살촉 바탕
+    const body = [P(start, -hw), P(shaftEnd, -hw), P(shaftEnd, -C.head * 0.6), P(L, 0), P(shaftEnd, C.head * 0.6), P(shaftEnd, hw), P(start, hw)];
+    g.fillStyle(C.color, a * 0.28).fillPoints(body, true);
+    g.lineStyle(1, C.edge, a * 0.9).strokePoints(body, true);
+    // 가로 주사선 (띠를 가로지르는 얇은 줄, 천천히 흐름)
+    const scan = (this.elapsed * 40) % 4;
+    for (let s = start + scan; s < shaftEnd; s += 4) {
+      const p0 = P(s, -hw + 1), p1 = P(s, hw - 1);
+      g.lineStyle(1, C.color, a * 0.25).lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    // 끝 쪽으로 흐르는 꺾쇠
+    const gap = 16;
+    const off = (this.elapsed * 120) % gap;
+    for (let s = start + off; s < shaftEnd - 4; s += gap) {
+      const fade = Math.min(1, (s - start) / 30) * Math.min(1, (shaftEnd - s) / 20);
+      const q0 = P(s - 5, -hw + 1), q1 = P(s, 0), q2 = P(s - 5, hw - 1);
+      g.lineStyle(2, C.edge, a * fade).lineBetween(q0.x, q0.y, q1.x, q1.y).lineBetween(q1.x, q1.y, q2.x, q2.y);
+    }
+    // 화살촉 안쪽 밝은 테
+    const h0 = P(shaftEnd + 3, -C.head * 0.32), h1 = P(L - 5, 0), h2 = P(shaftEnd + 3, C.head * 0.32);
+    g.lineStyle(1, 0xffffff, a * 0.8).lineBetween(h0.x, h0.y, h1.x, h1.y).lineBetween(h1.x, h1.y, h2.x, h2.y);
+    // 스스로 빛나는 홀로그램: 엔진 조명 (끝과 가운데)
+    this.glow(x + ux * L, y + uy * L, 40, C.color, 0.5 * flick);
+    this.glow(x + ux * L * 0.5, y + uy * L * 0.5, L * 0.45, C.color, 0.2 * flick);
+  }
+
   /** 홀로그램 분신 하나 (보스 걷기 그림을 청록 반투명으로, life초 뒤 사라짐) */
   private spawnHolo(x: number, y: number, life: number): void {
     const e = this.spawnEnemy('holo_clone', x, y, 1);
@@ -7946,21 +7997,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
         return true;
       }
       // 끌어당김: tick초마다 원뿔 안(대시 중 제외)이면 집게 쪽으로 step px. stopDist 안까지 끌려오면 바로 끝내고 팔 훑기로 이어짐
-      // 보이는 것: 원뿔 안 화면이 집게 쪽으로 울렁임(MagnetWarp 후처리) + 원뿔 가장자리 점선 + 집게 빛
+      // 보이는 것: 원뿔 안 화면이 집게 쪽으로 울렁임(MagnetWarp 후처리) + 집게 빛 (가장자리 점선은 12/12 사용자 요청으로 뺌)
       const cam = this.cameras.main;
       const warp = !Settings.reducedFx && this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer;
       if (warp) {
         MagnetWarp.params = { x: (c.x - cam.scrollX) * cam.zoom, y: this.renderer.height - (c.y - cam.scrollY) * cam.zoom, dir: -a0, half, range: M.range * cam.zoom, amp: 8, t: this.elapsed };
         this.magnetWarpWant = true;
       } else this.fx.fillStyle(0x58a6ff, MARK_A * 0.15).slice(c.x, c.y, M.range, a0 - half, a0 + half, false).fillPath();
-      const dash = (ang: number) => {
-        for (let r = (this.elapsed * 90) % 12; r < M.range; r += 12) {
-          const r1 = Math.min(M.range, r + 6);
-          this.fx.lineStyle(1, 0x9ed8ff, 0.55).lineBetween(c.x + Math.cos(ang) * r, c.y + Math.sin(ang) * r, c.x + Math.cos(ang) * r1, c.y + Math.sin(ang) * r1);
-        }
-      };
-      dash(a0 - half);
-      dash(a0 + half);
       this.fx.fillStyle(0xe4f6ff, 0.9).fillCircle(c.x, c.y, 2 + (Math.floor(this.elapsed * 30) % 2));
       this.glow(c.x, c.y, 70, 0x58a6ff, 0.9);
       this.glow(c.x + Math.cos(a0) * M.range * 0.5, c.y + Math.sin(a0) * M.range * 0.5, 110, 0x58a6ff, 0.35);
@@ -9346,10 +9389,17 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.bossTimer = def.walkTime;
       }
     } else if (this.bossPhase === 'aim') {
-      // 돌진 예고선
-      this.fx.lineStyle(2, 0xff2a3a, 0.4 + Math.sin(this.elapsed * 40) * 0.3);
-      this.fx.lineBetween(b.x, b.y, b.x + (dx / d) * 360, b.y + (dy / d) * 360);
+      // 돌진 예고: 실제로 달려갈 거리만큼의 홀로그램 화살표
       this.bossDir = { x: dx / d, y: dy / d };
+      {
+        const over = (def as { chargeOver?: number }).chargeOver;
+        const spd = (p2 ? p2.chargeSpeed : def.chargeSpeed) * rage;
+        const endT = (def as { chargeEnd?: number }).chargeEnd;
+        // 코박·안드로이드: 플레이어 너머 over px까지 / 나머지: 속도 × 시간 (+ 그레고르 낚아채기 감속 구간 미끄러짐)
+        const len = over !== undefined ? d + over : (p2 ? p2.chargeSpeed : def.chargeSpeed) * (p2 ? p2.chargeTime : def.chargeTime) + (endT ? spd * endT * 0.2 : 0);
+        const aimT = (p2 ? p2.aimTime : def.aimTime) / rage;
+        this.drawChargeArrow(b.x, b.y, Math.atan2(dy, dx), len, 1 - this.bossTimer / aimT);
+      }
       if (this.bossTimer <= 0) {
         this.bossPhase = 'charge';
         Sound.play('bosscharge');
