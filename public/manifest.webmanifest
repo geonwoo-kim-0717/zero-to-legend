@@ -1,7 +1,7 @@
 {
-  "name": "Zero to Legend",
-  "short_name": "Zero to Legend",
-  "description": "이름 없는 용병이 전설이 되기까지. 사이버펑크 자동 전투 로그라이트",
+  "name": "LOWLINE",
+  "short_name": "LOWLINE",
+  "description": "로우라인에서 스카이라인으로, 밑바닥의 복수. 사이버펑크 자동 전투 로그라이트",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

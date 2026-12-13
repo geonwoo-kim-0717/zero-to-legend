@@ -1,6 +1,6 @@
-# Zero to Legend — M2 MVP
+# LOWLINE — M2 MVP
 
-![Zero to Legend 시작 화면](public/og.jpg)
+![LOWLINE 시작 화면](public/og.jpg)
 
 [바로 플레이](https://geonwoo-kim-0717.github.io/zero-to-legend/)
 

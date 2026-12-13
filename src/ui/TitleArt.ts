@@ -82,11 +82,12 @@ function paint(scene: Phaser.Scene, key: string, g: number[][], shift: Record<nu
 export function makeGlitchLogo(scene: Phaser.Scene, lang: 'ko' | 'en'): string {
   const base = `logo_${lang}`;
   if (scene.textures.exists(`${base}_0`)) return base;
-  const lines = lang === 'ko' ? ['제로 투', '레전드'] : ['ZERO TO', 'LEGEND'];
-  const g = textGrid(lines, lang === 'ko' ? 24 : 22, 1);
+  const lines = lang === 'ko' ? ['로우라인'] : ['LOWLINE'];
+  // 한 줄 로고(LOWLINE)는 칸을 키워야 한글 획이 뭉개지지 않는다
+  const g = textGrid(lines, lang === 'ko' ? 34 : 28, 1);
   const H = g.length;
-  // 기본: 줄 몇 개만 살짝 밀림
-  paint(scene, `${base}_0`, g, { [Math.round(H * 0.18)]: 4, [Math.round(H * 0.2)]: 4, [Math.round(H * 0.46)]: -3, [Math.round(H * 0.48)]: -3, [Math.round(H * 0.78)]: 5 }, 2);
+  // 기본: 줄 몇 개만 살짝 밀림 (한 줄 로고라 아래 밀림은 글자 밑(0.9)에 둔다. 0.78이면 '라' 아래 획이 받침처럼 보였다)
+  paint(scene, `${base}_0`, g, { [Math.round(H * 0.18)]: 4, [Math.round(H * 0.2)]: 4, [Math.round(H * 0.46)]: -3, [Math.round(H * 0.48)]: -3, [Math.round(H * 0.9)]: 5 }, 2);
   // 지직거림 프레임: 다른 줄들이 크게 밀리고 색이 더 벌어짐
   const rnd = (seed: number) => () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   for (let f = 1; f <= 3; f++) {

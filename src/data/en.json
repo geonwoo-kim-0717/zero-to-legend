@@ -832,10 +832,10 @@
   "enemies": {
     "drone": {
       "name": "Security Drone",
-      "guide": "Security drones. CENSUS's eyeballs. Weak, but they swarm. Keep moving!",
+      "guide": "Security drones. Arconan's eyeballs. Weak, but they swarm. Keep moving!",
       "lines": {
         "0": "Unregistered mod detected.",
-        "1": "Citizen score 0. Tracking."
+        "1": "Exile identified. Tracking."
       }
     },
     "thug": {
@@ -843,14 +843,14 @@
       "guide": "Basili's goons. They smelled the bounty. They hurt like hell up close, so keep your distance.",
       "lines": {
         "0": "That bounty is mine!",
-        "1": "Let's raise my score!"
+        "1": "This one's my ticket out!"
       }
     },
     "gunner": {
       "name": "Gang Gunner",
       "guide": "Gunners. They pepper you from range. The rounds are slow, so sidestep and take them out first.",
       "lines": {
-        "0": "Hit the zero!",
+        "0": "Hit the exile!",
         "1": "The boss is watching!"
       }
     },
@@ -905,7 +905,7 @@
       "name": "Hologram Clone"
     },
     "boss3": {
-      "name": "CENSUS"
+      "name": "Arconan Core"
     },
     "sniper_turret": {
       "name": "Sniper Turret",
@@ -933,10 +933,10 @@
     },
     "glitch_ghost": {
       "name": "Glitch Ghost AI",
-      "guide": "Huh, a phantom CENSUS projects. It teleports behind you. When it vanishes, look around.",
+      "guide": "Huh, a phantom the Arconan Core projects. It teleports behind you. When it vanishes, look around.",
       "lines": {
         "0": "You're not in the records.",
-        "1": "Recalculating score..."
+        "1": "Erasing records..."
       }
     },
     "rat_bot": {
@@ -949,7 +949,7 @@
     },
     "c_mirror": {
       "name": "Mirror Trooper",
-      "guide": "Damn, a mirror trooper. CENSUS learned your gunplay. Bullets barely work, so beat it with something else.",
+      "guide": "Damn, a mirror trooper. The Arconan Core learned your gunplay. Bullets barely work, so beat it with something else.",
       "lines": {
         "0": "Already learned that round."
       }
@@ -1117,8 +1117,8 @@
         "desc": "Defeat XM-4 Swarmhound, the Zone 2 boss"
       },
       "10": {
-        "name": "Zero to Legend",
-        "desc": "Shut down CENSUS (final clear)"
+        "name": "LOWLINE",
+        "desc": "Destroy the Arconan Core (final clear)"
       },
       "11": {
         "name": "Market Regular",
@@ -1138,41 +1138,41 @@
         "name": "Lower Slums",
         "intro": {
           "0": {
-            "text": "{runner}! Every piece of chrome Doc used to put you back together, I paid for. Don't you dare tell me you forgot. You're paying me back, with interest."
+            "text": "{runner}, you with me? Doc put you back together. Don't worry about the chrome. I took care of it."
           },
           "1": {
-            "text": "Besides, who else would hire a zero-pointer? Nobody. Right?"
+            "text": "Going down doesn't mean it's over. Next to what you lost, this is nothing."
           },
           "2": {
-            "text": "Same job. Basili. That pig squeezing the slums for protection money. This time, finish it."
+            "text": "Same target. Basili. Finish off that pig playing Arconan's lapdog first."
           },
           "3": {
-            "text": "And the debt?"
+            "text": "I'm not going down this time."
           },
           "4": {
-            "text": "See the whole job through and it's wiped clean. I promise. Hold out ten minutes and Basili shows up in person. Don't you flinch this time."
+            "text": "That's the spirit. Hold out ten minutes and Basili shows up in person. Don't flinch this time."
           }
         },
         "introFirst": {
           "0": {
-            "text": "So you're {runner}? Doc told me about you. A zero-pointer wired with a Neural Overclock? Heh. Called you the second I heard."
+            "text": "So you're {runner}? Doc told me about you. Someone who fell all the way down from the Skyline, still wired with a Neural Overclock? Heh. Called you the second I heard."
           },
           "1": {
-            "text": "Citizen score zero. Nobody in this city hires someone like you. ...Nobody but me."
+            "text": "The XM-4 accident at the Zone 2 factory. You're the one who took the fall for it, alone. Arconan took everything to shut you up and dumped you here in the Lowline."
           },
           "2": {
-            "text": "Got a job for you. Carlo Basili, gang boss of the Lower Slums. Took over the blocks CENSUS threw away and bleeds them for protection money. Trash. Take him out."
+            "text": "...I lost the only family I had. I'm going to tear it all down."
           },
           "3": {
-            "text": "What's the pay?"
+            "text": "Then we go in order. First up, Carlo Basili, gang boss of the Lower Slums. A pig who bleeds the Lowline for protection money on an Arconan contract."
           },
           "4": {
-            "text": "Enough to make it worth it. Hold out ten minutes and that pig Basili will crawl out himself."
+            "text": "I'll set the table. Hold out ten minutes and Basili will crawl out himself."
           }
         },
         "introRetry": {
           "0": {
-            "text": "{runner}, you with me? Doc stitched you up again. And yes, I paid for the chrome again. It's all on your tab."
+            "text": "{runner}, you with me? Doc stitched you up again. I covered the chrome again, and don't even think about paying me back."
           },
           "1": {
             "text": "And one piece of shitty news. Basili had a backup clone body. While you were down, he swallowed the slums right back up."
@@ -1189,19 +1189,19 @@
         },
         "introClear": {
           "0": {
-            "text": "{runner}, you hear the news? Northridge owns the council now, and the slums haven't changed one bit. Hilarious."
+            "text": "{runner}, you made it. Half the Skyline is still dark. Other corps and mercs are pouring into the Lowline, going after the empty seat."
           },
           "1": {
-            "text": "Basili crawled back out in a clone body. Now he's running protection for Northridge. Unbelievable."
+            "text": "And Basili crawled back out in a clone body. This time he's latched onto new owners and grabbed the slums again. Unbelievable."
           },
           "2": {
-            "text": "New owners, same jobs. Let's flip the table one more time."
+            "text": "Let's flip the table again before they settle in. Nobody gets to be the next Arconan."
           },
           "3": {
-            "text": "What's the pay?"
+            "text": "How far this time?"
           },
           "4": {
-            "text": "The higher the heat, the fatter the pay. Hold out ten minutes and Basili shows. Let's make it louder this time."
+            "text": "The higher the heat, the nastier they get. Hold out ten minutes and Basili shows. Let's make it louder this time."
           }
         }
       },
@@ -1210,13 +1210,13 @@
         "ruleHint": "Floor conveyors drag you along",
         "intro": {
           "0": {
-            "text": "Ha! Did you see? Basili is DOWN! The headline says \"Slum security vacuum, AI management failure.\" You're tonight's top story!"
+            "text": "Ha! Did you see? Basili is DOWN! The headline says \"Lowline security vacuum, contractor oversight failure.\" You're tonight's top story!"
           },
           "1": {
-            "text": "I grabbed his ledger. ...What? It's a hobby. A hobby."
+            "text": "I grabbed his ledger. Every payment Arconan made is right there. ...What? It's a hobby. A hobby."
           },
           "2": {
-            "text": "Okay, next. The Industrial Zone factory is stamping out XM-4 war mechs for Black Shield. Shut that line down."
+            "text": "Next is the Zone 2 factory. The XM-4 line they framed you for is still running, handing illegally modded war mechs to Black Shield. Shut that line down."
           },
           "3": {
             "text": "Problem is the checkpoint. The second you're in, weapons get confiscated and mods get locked. My inside man will sneak in your main weapon and one piece of gear."
@@ -1234,7 +1234,7 @@
         "ruleHint": "When red lines blink, security lasers sweep through",
         "intro": {
           "0": {
-            "text": "The XM-4 is scrap! This time it's \"Arconan factory accident, AI security failure.\" The council is losing its mind."
+            "text": "The XM-4 is scrap! This time it's \"Another Arconan factory accident.\" Nobody left to frame, so the Skyline is losing its mind."
           },
           "1": {
             "text": "You sure care about headlines."
@@ -1243,13 +1243,13 @@
             "text": "...Occupational habit. Drop it."
           },
           "3": {
-            "text": "This is the last one, {runner}. The city management AI sitting on top of the corporate tower. CENSUS. Shut it down."
+            "text": "This is the last one, {runner}. The top of the Zone 3 corporate tower. The Arconan Core, the heart of the Skyline. Blow it up and the Skyline comes down."
           },
           "4": {
-            "text": "Security Director Nora Vail runs the lobby. The checkpoint is way nastier than the factory's... but heh, my inside man can sneak in two pieces of gear this time. Take them with your main weapon."
+            "text": "An Arconan bodyguard android guards the lobby. It even throws out hologram clones. The checkpoint is way nastier than the factory's... but heh, my inside man can sneak in two pieces of gear this time. Take them with your main weapon."
           },
           "5": {
-            "text": "And... this chip. The moment CENSUS goes dark, plug it in. Don't ask. Please. Just this once, don't ask."
+            "text": "And... come back down alive. If you don't come back, there was no point setting any of this up."
           },
           "6": {
             "text": "Laser grids sweep the tower. When the red lines flash, move. Unless you want to get cooked."
@@ -1268,8 +1268,8 @@
             "name": "Security Officer",
             "guide": "Security officers. Rifles from range. Sidestep and take them out first.",
             "lines": {
-              "0": "What's a zero doing here?",
-              "1": "Report to the Director!"
+              "0": "What's Lowline trash doing up here?",
+              "1": "Alert the security detail!"
             }
           },
           "corrupt_cop": {
@@ -1301,25 +1301,22 @@
     },
     "ending": {
       "0": {
-        "text": "CENSUS is... dark. Ha, holy shit, you actually did it. The chip? You plugged it in? ...Good. GOOD!"
+        "text": "The core is... gone. Ha, holy shit, you actually did it. Half the Skyline just went dark at once!"
       },
       "1": {
-        "text": "What was that chip?"
+        "text": "...Is that the end of it?"
       },
       "2": {
-        "text": "Northridge Holdings' install key for the new AI. Tomorrow morning the council signs an emergency contract, kicking and screaming."
+        "text": "No. The heart is out, and everyone who wants the empty seat is already moving. Other corps, mercs, all of them."
       },
       "3": {
-        "text": "Your debt's wiped, like I promised. ...You did good, {runner}. I mean it."
+        "text": "Somebody has to remember what they pinned on you, and what you lost. That's me. I'm with you to the end, {runner}."
       },
       "4": {
-        "text": "This city always belongs to someone. This time it's my company. That's all."
+        "text": "Then I keep going."
       },
       "5": {
-        "text": "And the slums on the new scoreboard?"
-      },
-      "6": {
-        "text": "......At the bottom. Same as always."
+        "text": "Half the Skyline's lights are out. But the real war starts now. Get down to Dock 9 before the others come down to loot the empty house."
       }
     }
   },
@@ -1358,7 +1355,7 @@
         "title": "Arconan Bodyguard Android"
       },
       "5": {
-        "title": "City Management AI CENSUS"
+        "title": "Heart of the Skyline, Arconan Core"
       }
     },
     "overflow": {

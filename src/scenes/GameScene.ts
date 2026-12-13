@@ -2047,7 +2047,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       ],
     ]);
     // 보스 소환: 그 보스의 구역으로 바꾸고 (있던 보스는 보상 없이 치움) 바로 소환
-    const SHORT: Record<string, string> = { midboss: '코박', boss: '바실리', midboss2: '그레고르', boss2: 'XM-4', midboss3: '안드로이드', boss3: '센서스' };
+    const SHORT: Record<string, string> = { midboss: '코박', boss: '바실리', midboss2: '그레고르', boss2: 'XM-4', midboss3: '안드로이드', boss3: '코어' };
     const items = gameData.bosses.map((d) => [() => SHORT[d.id] ?? d.id, () => this.devSpawnBoss(d as BossDef)] as [() => string, () => void]);
     row(VIEW_H - 44, [[() => '보스 소환 ▶', () => {}], ...items.slice(0, 3)]);
     row(VIEW_H - 26, items.slice(3));
@@ -4120,7 +4120,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         const t = this.add.text(VIEW_W / 2, VIEW_H / 2 - 40, 'ZONE CLEAR', { ...TEXT, fontSize: '24px', color: '#39ff88' }).setOrigin(0.5).setScrollFactor(0).setDepth(120).setShadow(0, 0, '#39ff88', 10, true, true);
         this.tweens.add({ targets: t, alpha: 0, delay: 900, duration: 600, onComplete: () => t.destroy() });
       } else if (def.final) {
-        // 센서스 정지: 주변을 정리하고 진과의 마지막 대화 뒤 결과 화면
+        // 아르코난 코어 파괴: 주변을 정리하고 진과의 마지막 대화 뒤 결과 화면
         this.clearArena();
         this.clearField();
         Sound.music(null, 400);
@@ -5864,7 +5864,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /**
    * 보스 실루엣 그림자: 제로와 같이 그림을 검게 뒤집어 발 줄을 실제 발에 붙이고 광원 반대쪽으로 기울인다.
-   * 발 기준 원점(originY 1) 동작 그림만. XM-4(다리·몸통 겹)와 떠 있는 코어(센서스)는 뺀다. 도약 중엔 바닥에 남아 옅어진다
+   * 발 기준 원점(originY 1) 동작 그림만. XM-4(다리·몸통 겹)와 떠 있는 코어(아르코난 코어)는 뺀다. 도약 중엔 바닥에 남아 옅어진다
    */
   private drawBossShade(b: Enemy, def: BossDef, dt: number): void {
     const sp = b.sprite;
@@ -6323,7 +6323,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   /**
-   * 제목 로고(제로 투 레전드)식 지지직: 그림을 가로 줄(4px)로 잘라 그린다.
+   * 제목 로고(LOWLINE)식 지지직: 그림을 가로 줄(4px)로 잘라 그린다.
    * 55ms마다 바뀌는 몇 묶음의 줄이 옆으로 크게 밀리고, 청록은 왼쪽·자홍은 오른쪽으로 벌어져 더해지며, 줄 사이에 주사선 틈이 생긴다.
    * k(0~1) 세기, gone(0~1) 끊겨 안 보이는 줄 비율 (사라짐·나타남), trail 튀어 나갈 때 줄마다 뒤로 끌리는 길이(월드 px, 부호가 방향)
    */
@@ -8801,7 +8801,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private fixerWarnings(nextBoss: BossDef | undefined, zt: number): void {
     const lead = gameData.fixerWarnLead;
     if (this.transitionT > 0) return;
-    // 1구역 75초: 센서스가 러너에게 현상금을 걸었다 (갱단·부패 경찰이 노리는 이유)
+    // 1구역 75초: 아르코난이 러너에게 현상금을 걸었다 (갱단·부패 경찰이 노리는 이유)
     if (!this.bountySent && this.zoneIdx === 0 && zt >= 75) {
       this.bountySent = true;
       this.phoneText(tr('phone.bounty'));
@@ -8839,23 +8839,25 @@ export class GameScene extends Phaser.Scene implements GameContext {
       return;
     }
     const { msg, tex } = item;
-    const pic = 40; // 적 그림 칸 (그림이 있을 때만)
-    const w = tex ? 226 : 196;
-    const x = VIEW_W - w - 8;
+    // 전투 시야를 덜 가리게 작게, 오른쪽 끝에 바짝 붙인다 (12/13: 폭 196→160, 글자 11→10px)
+    const pic = 32; // 적 그림 칸 (그림이 있을 때만)
+    const w = tex ? 188 : 160;
+    const x = VIEW_W - w - 4;
     const y = VIEW_H - 182;
     const box = this.add.container(x + w + 20, y).setScrollFactor(0).setDepth(125);
-    const tx = tex ? 12 + pic + 6 : 12;
-    const text = this.add.text(tx, 34, msg, { ...TEXT, fontSize: '11px', color: '#e8f7ff', wordWrap: { width: w - tx - 12, useAdvancedWrap: true }, lineSpacing: 2 });
-    const h = Math.max(tex ? pic + 42 : 62, text.height + 46);
+    const tx = tex ? 8 + pic + 5 : 9;
+    const ty = 26;
+    const text = this.add.text(tx, ty, msg, { ...TEXT, fontSize: '10px', color: '#e8f7ff', wordWrap: { width: w - tx - 9, useAdvancedWrap: true }, lineSpacing: 1 });
+    const h = Math.max(tex ? pic + 32 : 48, text.height + 34);
     box.add(this.add.rectangle(0, 0, w, h, 0x0d0820, 0.94).setOrigin(0).setStrokeStyle(2, COLORS.magenta));
-    box.add(this.add.rectangle(4, 4, w - 8, 20, 0x2a1050, 1).setOrigin(0));
-    box.add(this.add.image(16, 14, zonesData.client.texture).setScale(0.5));
-    box.add(this.add.text(30, 7, `✉ ${zonesData.client.name}`, { ...TEXT, fontSize: '11px', color: '#ff2bd6' }));
-    box.add(this.add.text(w - 8, 8, tr('phone.now'), { ...TEXT, fontSize: '9px', color: '#8a7aa8' }).setOrigin(1, 0));
-    box.add(this.add.rectangle(tx - 4, 29, text.width + 8, text.height + 8, 0x1a1040, 1).setOrigin(0).setStrokeStyle(1, 0x3a2466));
+    box.add(this.add.rectangle(3, 3, w - 6, 16, 0x2a1050, 1).setOrigin(0));
+    box.add(this.add.image(12, 11, zonesData.client.texture).setScale(0.4));
+    box.add(this.add.text(23, 5, `✉ ${zonesData.client.name}`, { ...TEXT, fontSize: '10px', color: '#ff2bd6' }));
+    box.add(this.add.text(w - 6, 6, tr('phone.now'), { ...TEXT, fontSize: '8px', color: '#8a7aa8' }).setOrigin(1, 0));
+    box.add(this.add.rectangle(tx - 3, ty - 3, text.width + 6, text.height + 6, 0x1a1040, 1).setOrigin(0).setStrokeStyle(1, 0x3a2466));
     if (tex) {
-      box.add(this.add.rectangle(8, 29, pic, pic, 0x1a1040, 1).setOrigin(0).setStrokeStyle(1, COLORS.magenta));
-      const img = this.add.image(8 + pic / 2, 29 + pic / 2, tex);
+      box.add(this.add.rectangle(6, ty - 3, pic, pic, 0x1a1040, 1).setOrigin(0).setStrokeStyle(1, COLORS.magenta));
+      const img = this.add.image(6 + pic / 2, ty - 3 + pic / 2, tex);
       // 보스 초상(새 그림, 몸 전체)은 칸에 꼭 맞게, 그 밖의 작은 그림은 0.25 단위 배율
       const fit = (pic - 4) / Math.max(img.width, img.height);
       img.setScale(tex.endsWith('_portrait') ? fit : Math.min(3, Math.floor(fit * 4 * ((pic - 6) / (pic - 4))) / 4 || 0.5));
