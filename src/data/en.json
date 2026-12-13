@@ -832,34 +832,34 @@
   "enemies": {
     "drone": {
       "name": "Security Drone",
-      "guide": "Security drones. Arconan's eyeballs. Weak, but they swarm. Keep moving!",
+      "guide": "Security drone. Weak but swarms. Keep moving.",
       "lines": {
-        "0": "Unregistered mod detected.",
-        "1": "Exile identified. Tracking."
+        "0": "[WARN] unregistered bio",
+        "1": "Tracking."
       }
     },
     "thug": {
       "name": "Street Thug",
-      "guide": "Basili's goons. They smelled the bounty. They hurt like hell up close, so keep your distance.",
+      "guide": "Basili's goon. Hurts up close. Keep your distance.",
       "lines": {
-        "0": "That bounty is mine!",
-        "1": "This one's my ticket out!"
+        "0": "There he is! The bounty!",
+        "1": "Move, I'm taking him!"
       }
     },
     "gunner": {
       "name": "Gang Gunner",
-      "guide": "Gunners. They pepper you from range. The rounds are slow, so sidestep and take them out first.",
+      "guide": "Gunner. Shoots from range. Sidestep, kill first.",
       "lines": {
-        "0": "Hit the exile!",
-        "1": "The boss is watching!"
+        "0": "Shoot him! Hit him!",
+        "1": "Hey, tell the boss!"
       }
     },
     "psycho": {
       "name": "Cyberpsycho",
-      "guide": "A psycho. Chrome-crazed, bites anyone. When it pauses it lunges, so dash sideways!",
+      "guide": "Cyberpsycho. Pauses, then charges. Dash sideways.",
       "lines": {
         "0": "Chrome... more...",
-        "1": "My head is so loud!"
+        "1": "Too loud, make it all quiet!"
       }
     },
     "boss": {
@@ -870,26 +870,26 @@
     },
     "trooper_tank": {
       "name": "Riot Tank",
-      "guide": "Black Shield tank. Pushes in behind a shield. Toughest of the squad; save it for last."
+      "guide": "Riot tank. Pushes with a shield. Toughest, save it."
     },
     "trooper_melee": {
       "name": "Riot Striker",
-      "guide": "Squad melee. When the red line shows, it charges. Get off the line."
+      "guide": "Riot striker. Red line, then charge. Get off it."
     },
     "trooper_hacker": {
       "name": "Riot Hacker",
-      "guide": "Squad hacker. Hides behind the tank and slows you down. Cut it off first."
+      "guide": "Hacker. Hides behind the tank and slows you. Cut it first."
     },
     "trooper_sniper": {
       "name": "Riot Sniper",
-      "guide": "Squad sniper. One heavy shot from far away. When the aim line shows, move."
+      "guide": "Sniper. Aim line means move."
     },
     "kamikaze": {
       "name": "Kamikaze Drone",
-      "guide": "Suicide drones! They blink, then boom. When one starts blinking, get away.",
+      "guide": "Suicide drone. Blinks, then leave.",
       "lines": {
-        "0": "Closing on target.",
-        "1": "Arming."
+        "0": "Proximity.",
+        "1": "Detonation 3... 2..."
       }
     },
     "midboss2": {
@@ -902,89 +902,94 @@
       "name": "Bodyguard Android"
     },
     "holo_clone": {
-      "name": "Hologram Clone"
+      "name": "Hologram Clone",
+      "guide": "Hologram clone. Weak but fast. Ignore it and it latches on.",
+      "lines": {
+        "0": "Clone output stable.",
+        "1": "Tracking the original."
+      }
     },
     "boss3": {
       "name": "Arconan Core"
     },
     "sniper_turret": {
       "name": "Sniper Turret",
-      "guide": "Sniper turrets. When the red line shows, a shot's coming. Off the line, now!",
+      "guide": "Sniper turret. Fixed. Off the red line.",
       "lines": {
-        "0": "Target locked.",
-        "1": "Fire authorized."
+        "0": "Lock on.",
+        "1": "Firing."
       }
     },
     "corrupt_cop": {
       "name": "Corrupt Cop",
-      "guide": "Dirty cops. Basili's lapdogs. They spray three shells in a fan. Don't stand in front.",
+      "guide": "Dirty cop. Shotgun fan. Not in front.",
       "lines": {
-        "0": "Cops get the bounty first.",
-        "1": "I'll file it as self-defense."
+        "0": "Bounty is ours first.",
+        "1": "Write it up as self-defense."
       }
     },
     "sec_bot": {
       "name": "Security Bot",
-      "guide": "Factory security bots. Slow, tough, hits hard. Don't get close; whittle them down.",
+      "guide": "Security bot. Slow and tough. Whittle from range.",
       "lines": {
-        "0": "No access.",
-        "1": "Protecting the line."
+        "0": "[WARN] unauthorized access",
+        "1": "Exits sealed."
       }
     },
     "glitch_ghost": {
       "name": "Glitch Ghost AI",
-      "guide": "Huh, a phantom the Arconan Core projects. It teleports behind you. When it vanishes, look around.",
+      "guide": "Glitch ghost. Teleports behind you. Check around.",
       "lines": {
-        "0": "You're not in the records.",
-        "1": "Erasing records..."
+        "0": "Not in records.",
+        "1": "Delete target."
       }
     },
     "rat_bot": {
       "name": "Rat Bot",
-      "guide": "Scrap collectors. Here to rip out your secondhand chrome. Fast but fragile. Stomp them.",
+      "guide": "Rat bot. Fast and fragile. Stomp it.",
       "lines": {
-        "0": "Recovery target found.",
-        "1": "Chrome return overdue."
+        "0": "Chrome recovery—",
+        "1": "Return overdue."
       }
     },
     "c_mirror": {
       "name": "Mirror Trooper",
-      "guide": "Damn, a mirror trooper. The Arconan Core learned your gunplay. Bullets barely work, so beat it with something else.",
+      "guide": "Mirror trooper. Bullets -75%. Use something else.",
       "lines": {
-        "0": "Already learned that round."
+        "0": "Ballistics learned."
       }
     },
     "c_insulator": {
       "name": "Insulator Unit",
-      "guide": "Insulator. Electricity won't pass. Chain lightning dies right there.",
+      "guide": "Insulator. Electric -70%, chains stop.",
       "lines": {
         "0": "Current blocked."
       }
     },
     "c_dampener": {
       "name": "Blast Dampener",
-      "guide": "Dampener. It eats explosions. Stop blowing stuff up and hit it with something else.",
+      "guide": "Dampener. Explosives -75%. Use something else.",
       "lines": {
         "0": "Impact absorbed."
       }
     },
     "c_thorn": {
       "name": "Thorn Knight",
-      "guide": "Thorn trooper. Cut it and you get cut too. Deal with it from range.",
+      "guide": "Thorn trooper. Melee reflects damage.",
       "lines": {
-        "0": "Cut me, bleed."
+        "0": "Reflect active."
       }
     },
     "c_prism": {
       "name": "Refraction Prism",
-      "guide": "Prism. Bends every beam and EMP. Even the railgun stops there.",
+      "guide": "Prism. Beam and EMP -70%.",
       "lines": {
         "0": "Beam deflected."
       }
     },
     "c_firewall": {
       "name": "Firewall Drone",
-      "guide": "Firewall drone! It jams nearby turrets and hack drones. Break that thing first!",
+      "guide": "Firewall drone. Jams turrets and drones. Break it first.",
       "lines": {
         "0": "Link severed."
       }
@@ -1135,7 +1140,7 @@
     },
     "zones": {
       "0": {
-        "name": "Lower Slums",
+        "name": "Lowline Slums",
         "intro": {
           "0": {
             "text": "{runner}, eyes open. The old man pieced you back together again."
@@ -1172,19 +1177,19 @@
         },
         "introRetry": {
           "0": {
-            "text": "{runner}, good morning. Doc glued you back together again. Bill's on me, as usual."
+            "text": "{runner}, sliced up again. Doc swapped out a whole arm for you this time. I paid."
           },
           "1": {
-            "text": "Bad news. Basili had a backup clone body. Crawled out while you were napping and took the slums back."
+            "text": "That pig Basili dug up a backup clone body. You cracked the factory open and dropped right in front of it. Shame."
           },
           "2": {
-            "text": "Factory, tower, all from scratch. Fine by me. I get to watch the show twice."
+            "text": "Whatever. You already opened the factory door. Doc's patched you up, so go back up when you're ready."
           },
           "3": {
-            "text": "Basili again."
+            "text": "I don't drop this time."
           },
           "4": {
-            "text": "Yep, the same pig. Ten minutes and he's out. This time torch the backup too."
+            "text": "You've said that before. ...Fine, fill up on something and go. Make that pig crawl out again."
           }
         },
         "introClear": {
@@ -1227,6 +1232,54 @@
           "5": {
             "text": "That's what makes it fun to watch. Heh. Oh, and mind the floor conveyors. Zone out and the floor will cart you off."
           }
+        },
+        "introHeat": {
+          "0": {
+            "text": "Back here again. The XM-4 line's got double the guards. Arconan still remembers getting bitten."
+          },
+          "1": {
+            "text": "Then I finish it faster."
+          },
+          "2": {
+            "text": "Good. My inside man already killed one checkpoint. He can't hold it long, so move."
+          },
+          "3": {
+            "text": "Enough."
+          }
+        },
+        "skins": {
+          "thug": {
+            "name": "Loading Crew",
+            "guide": "Factory crew. Baton swingers. Keep your distance.",
+            "lines": {
+              "0": "Hey, this floor is off limits.",
+              "1": "Get that guy!"
+            }
+          },
+          "gunner": {
+            "name": "Guard Marksman",
+            "guide": "Guard marksman. Shoots from range. Take it out first.",
+            "lines": {
+              "0": "Intruder! Shoot!",
+              "1": "Hold the line!"
+            }
+          },
+          "corrupt_cop": {
+            "name": "Factory Supervisor",
+            "guide": "Supervisor. Shotgun fan. Stay off the front.",
+            "lines": {
+              "0": "Another damn incident.",
+              "1": "Hey, you, stop!"
+            }
+          },
+          "psycho": {
+            "name": "Modded Worker",
+            "guide": "Modded worker. Pauses, then charges. Dash.",
+            "lines": {
+              "0": "Something is wrong with my body...",
+              "1": "Break it all!"
+            }
+          }
         }
       },
       "2": {
@@ -1258,43 +1311,97 @@
         "skins": {
           "thug": {
             "name": "Tower Guard",
-            "guide": "Tower guards. Arconan wage-earners with batons. Keep your distance.",
+            "guide": "Tower guard. Comes in swinging a baton. Keep away.",
             "lines": {
-              "0": "Not on my shift.",
-              "1": "No lobby access!"
+              "0": "Hey, you again.",
+              "1": "What are you doing up here? Get lost."
             }
           },
           "gunner": {
             "name": "Security Officer",
-            "guide": "Security officers. Rifles from range. Sidestep and take them out first.",
+            "guide": "Security officer. Rifle, long range. Kill it first.",
             "lines": {
-              "0": "What's Lowline trash doing up here?",
-              "1": "Alert the security detail!"
+              "0": "There he is! Bonus on that one!",
+              "1": "Call the detail!"
             }
           },
           "corrupt_cop": {
             "name": "Security Shotgunner",
-            "guide": "Shotgunners. Three shells in a fan. Don't stand in front.",
+            "guide": "Shotgunner. Three-shell fan. Not in front.",
             "lines": {
-              "0": "I'm billing overtime.",
-              "1": "Cleaning the lobby."
+              "0": "Overtime again, great.",
+              "1": "Clear the lobby first."
             }
           },
           "psycho": {
-            "name": "Augmented Security Officer",
-            "guide": "Augmented officers. Lunatics who swapped their whole bodies on company money. When one pauses it charges. Dash sideways!",
+            "name": "Augmented Officer",
+            "guide": "Augmented officer. Pauses, then charges. Dash.",
             "lines": {
-              "0": "The company paid for this body.",
-              "1": "Field test!"
+              "0": "Body better be worth it.",
+              "1": "Let's test it!"
             }
           },
           "rat_bot": {
             "name": "Quadruped Bot",
-            "guide": "Quadruped bots. Tower patrols that come in packs. Fast but fragile. Sweep them.",
+            "guide": "Quadruped patrol bot. Comes in packs. Fragile.",
             "lines": {
               "0": "Patrol deviation.",
-              "1": "Intruder surrounded."
+              "1": "Surround complete."
             }
+          },
+          "sec_bot": {
+            "name": "Tower Security Bot",
+            "guide": "Tower security bot. Slow and tough. Hit from range.",
+            "lines": {
+              "0": "Access denied.",
+              "1": "Sealing exits."
+            }
+          },
+          "sniper_turret": {
+            "name": "Tower Sniper Turret",
+            "guide": "Tower turret. Get off the red line.",
+            "lines": {
+              "0": "Lock on.",
+              "1": "Firing."
+            }
+          },
+          "drone": {
+            "name": "Recon Drone",
+            "guide": "Recon drone. Swarms. Keep moving.",
+            "lines": {
+              "0": "[WARN] unregistered bio",
+              "1": "Tracking."
+            }
+          },
+          "kamikaze": {
+            "name": "Kamikaze Drone",
+            "guide": "Suicide drone. Blinks, then get out.",
+            "lines": {
+              "0": "Proximity.",
+              "1": "Detonation 3... 2..."
+            }
+          },
+          "glitch_ghost": {
+            "name": "Tower Phantom",
+            "guide": "Tower phantom. Vanishes, then check around you.",
+            "lines": {
+              "0": "No record.",
+              "1": "Deleting."
+            }
+          }
+        },
+        "introHeat": {
+          "0": {
+            "text": "Top floor again. Since half the Skyline went dark, Arconan doubled the guards. Guess that hurt their pride."
+          },
+          "1": {
+            "text": "Means there is more to break."
+          },
+          "2": {
+            "text": "There is. The bodyguard android is back in the lobby. This time it'll remember your face."
+          },
+          "3": {
+            "text": "Let it."
           }
         }
       }
@@ -1317,6 +1424,26 @@
       },
       "5": {
         "text": "Thanks for the compliment. Get down to Dock 9 before the others come down to loot the empty house. Let's set the table again."
+      }
+    },
+    "endingHeat": {
+      "0": {
+        "text": "The core blew again. This time the Skyline is at war. The other corps have landed in the Lowline."
+      },
+      "1": {
+        "text": "So this is not the end."
+      },
+      "2": {
+        "text": "End? This is the start. Arconan's leftovers and the new arrivals are all looking for your name."
+      },
+      "3": {
+        "text": "One piece of good news. The Lowline is on your side now. They know what you break."
+      },
+      "4": {
+        "text": "Is that praise or a warning."
+      },
+      "5": {
+        "text": "Both. Get down to Dock 9. Let’s set the table again."
       }
     }
   },

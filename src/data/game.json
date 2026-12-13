@@ -286,6 +286,7 @@
       "final": false,
       "title": "아르코난 경호 안드로이드",
       "brain": "android",
+      "cine": { "note": "클로즈업 연출: 등장 직후 intro(얼굴 클로즈업), 분노(2페이즈) p2. 확대 배율 zoom, 대사 한 줄 lineTime초, 말풍선 높이 lift. 그동안 세상 시간 정지", "intro": ["boss.intro.midboss3.1", "boss.intro.midboss3.2"], "p2": ["boss.p2.midboss3"], "zoom": 1.6, "lineTime": 1.6, "lift": 26 },
       "chargeSpeed": 840,
       "chargeOver": 60,
       "summon": "corrupt_cop",
@@ -326,6 +327,7 @@
       "aimTime": 1.0,
       "chargeTime": 0.6,
       "firstSummon": 5,
+      "cine": { "note": "클로즈업 연출: 꼭대기 코어 등장 intro, 2페이즈 방어벽 전개 뒤 p2. 확대 배율 zoom, 대사 한 줄 lineTime초, 말풍선 높이 lift. 그동안 세상 시간 정지", "intro": ["boss.intro.boss3.1", "boss.intro.boss3.2"], "p2": ["boss.p2.boss3"], "zoom": 1.5, "lineTime": 1.8, "lift": 30 },
       "volley": {
         "volleyEvery": 2.5,
         "volleyCount": 16,
@@ -684,8 +686,8 @@
   },
   "fixerWarnLead": 5,
   "fixerWarnShow": 3.3,
-  "talkOff": true,
-  "talkOffNote": "true면 판 안의 대사를 모두 끈다: 의뢰인 대화(시작·구역 전환·엔딩), 진의 문자·무전, 보스·적 말풍선, 보스 클로즈업 대사 (사용자 결정, 임시). 아지트 튜토리얼 대화는 선택지가 있어 그대로 둔다",
+  "talkOff": false,
+  "talkOffNote": "true면 판 안의 대사를 모두 끈다: 의뢰인 대화(시작·구역 전환·엔딩), 진의 문자·무전, 보스·적 말풍선, 보스 클로즈업 대사. 지금은 false — LOWLINE 대사 리뉴얼과 함께 판 안 대사를 다시 켬 (아지트 튜토리얼 대화는 원래대로)",
   "maxedAbilityChance": 0.15,
   "enemyDamageGrowthPerMin": 0.04,
   "stations": {
