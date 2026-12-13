@@ -78,7 +78,7 @@
       "firstSummon": 6,
       "zone": "slum",
       "brain": true,
-      "cine": { "note": "클로즈업 연출: 등장(착지 뒤 entrance.line 다음에 intro)·분노(p2) 대사, 확대 배율 zoom, 대사 한 줄 lineTime초, 말풍선 높이 lift, 대사 중 서 있는 자세 = 걷기 standFrame번 장. 그동안 세상 시간 정지", "intro": ["boss.intro.midboss"], "p2": ["boss.p2.midboss"], "zoom": 1.6, "lineTime": 1.6, "lift": 10, "standFrame": 6 },
+      "cine": { "note": "클로즈업 연출: 등장(착지 뒤 entrance.line 다음에 intro)·분노(p2) 대사, 확대 배율 zoom, 대사 한 줄 lineTime초, 말풍선 높이 lift, 대사 중 서 있는 자세 = 걷기 standFrame번 장. 그동안 세상 시간 정지", "intro": ["boss.intro.midboss", "boss.intro.midboss.2"], "p2": ["boss.p2.midboss"], "zoom": 1.6, "lineTime": 1.6, "lift": 10, "standFrame": 6 },
       "anim": {
         "note": "동작별 프레임 그림(midboss_<동작>_NN). 프레임 수·허리 위치(originX)는 아트가 주는 src/data/midboss_anim.json을 그대로 읽는다. scale은 bossScale에 곱하는 표시 배율(0.77×1.3≈1이면 그림 원본 크기), chargeWind/chargeFlash/chargeRun은 돌진 그림의 예고·번쩍·돌진 프레임 번호, chargeFlashTime은 번쩍 프레임을 보여줄 시간(초), motionScale은 동작별 추가 배율(그림 배율이 어긋났을 때 임시 보정용), footY는 판정 중심에서 발까지(px)",
         "walkFps": 12,
@@ -203,7 +203,7 @@
       "chargeTime": 1.0,
       "firstSummon": 5,
       "brain": "gregor",
-      "cine": { "note": "클로즈업: 등장 직후 intro, 분노 p2", "intro": ["boss.intro.midboss2.1", "boss.intro.midboss2.2"], "p2": ["boss.p2.midboss2"], "zoom": 1.6, "lineTime": 1.6, "lift": 12 },
+      "cine": { "note": "클로즈업: 등장 직후 intro, 분노 p2", "intro": ["boss.intro.midboss2.1", "boss.intro.midboss2.2"], "p2": ["boss.p2.midboss2", "boss.p2.midboss2.2"], "zoom": 1.6, "lineTime": 1.6, "lift": 12 },
       "enrage": { "note": "체력이 at 아래로 내려가면 붉게 변하고 이동·돌진 ×mul, 공격 준비 1~2초", "at": 0.4, "mul": 1.3, "tint": "0xff7a7a" },
       "gregor": {
         "note": "그레고르 패턴. drop: 컨테이너 count개(분노 countRage)가 플레이어 주변 spread px 안에 떨어짐 — 바닥 그림자 warn초 예고 뒤 반경 radius에 피해 damage. sweep: 집게를 뒤로 뺀 채 aim초 동안 레이저가 쓸 자리를 예고한 뒤, swing초 동안 팔 훑기 그림 전체(뒤 → 몸 아래 → 앞)를 재생하며 손바닥에서 전완부 방향(midboss2_anim.json sweep.arm, 장마다 각도)으로 길이 range px 레이저를 쏨(끝이 닿는 바닥은 지져짐). 빔이 지나갈 때 피해 damage·밀려남 knock px",

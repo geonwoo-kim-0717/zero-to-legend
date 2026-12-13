@@ -842,16 +842,16 @@
       "name": "Street Thug",
       "guide": "Basili's goon. Hurts up close. Keep your distance.",
       "lines": {
-        "0": "That's him. The bounty.",
-        "1": "Move. He's mine."
+        "0": "That's him. F*ck, bounty's mine.",
+        "1": "Move, you sh*t. He's mine."
       }
     },
     "gunner": {
       "name": "Gang Gunner",
       "guide": "Gunner. Shoots from range. Sidestep and take him first.",
       "lines": {
-        "0": "Shoot. Put him down.",
-        "1": "Call it up the chain."
+        "0": "F*ck, shoot! Put him down!",
+        "1": "Call it up the chain. That sh*t's here."
       }
     },
     "psycho": {
@@ -859,7 +859,7 @@
       "guide": "Cyberpsycho. Pauses, then charges. Dash sideways.",
       "lines": {
         "0": "Chrome... more...",
-        "1": "Head... too loud."
+        "1": "F*ck, head... too loud..."
       }
     },
     "boss": {
@@ -924,8 +924,8 @@
       "name": "Corrupt Cop",
       "guide": "Dirty cop. Fires a shotgun fan. Don't stand in front.",
       "lines": {
-        "0": "The bounty is ours first.",
-        "1": "Write it up as self-defense."
+        "0": "Bounty's ours first, f*ck.",
+        "1": "Mark it self-defense. Sh*t hit first."
       }
     },
     "sec_bot": {
@@ -1252,32 +1252,32 @@
             "name": "Loading Crew",
             "guide": "Factory crew. Baton swingers. Keep your distance.",
             "lines": {
-              "0": "Off limits. Turn around.",
-              "1": "Grab him. Before he runs."
+              "0": "No entry here. F*ck off.",
+              "1": "Grab him, you sh*t! Before he runs!"
             }
           },
           "gunner": {
             "name": "Guard Marksman",
             "guide": "Guard marksman. Shoots from range. Take it out first.",
             "lines": {
-              "0": "Intruder. Shoot.",
-              "1": "Hold the line."
+              "0": "Intruder. F*ck, shoot.",
+              "1": "Hold the line, you sh*ts."
             }
           },
           "corrupt_cop": {
             "name": "Factory Supervisor",
             "guide": "Supervisor. Fires a shotgun fan. Don't stand in front.",
             "lines": {
-              "0": "Looks like another incident.",
-              "1": "Stop right there."
+              "0": "F*ck, another one begging for an accident.",
+              "1": "Stop right there, b*stard."
             }
           },
           "psycho": {
             "name": "Modded Worker",
             "guide": "Modded worker. Pauses, then charges. Dash.",
             "lines": {
-              "0": "This body... doesn't fit...",
-              "1": "Break it all."
+              "0": "Body... doesn't fit, f*ck...",
+              "1": "Break it all... you sh*ts..."
             }
           }
         }
@@ -1313,32 +1313,32 @@
             "name": "Tower Guard",
             "guide": "Tower guard. Comes in swinging a baton. Keep away.",
             "lines": {
-              "0": "You again.",
-              "1": "What are you doing up here? Drag him out."
+              "0": "F*ck, another one climbing.",
+              "1": "What're you doing here. Drag him out, b*stard."
             }
           },
           "gunner": {
             "name": "Security Officer",
             "guide": "Security officer. Rifle, long range. Kill it first.",
             "lines": {
-              "0": "Take him. Bonus is on.",
-              "1": "Call the detail."
+              "0": "Take him. F*ck, bonus is on.",
+              "1": "Call the detail, now!"
             }
           },
           "corrupt_cop": {
             "name": "Security Shotgunner",
             "guide": "Shotgunner. Three-shell fan. Not in front.",
             "lines": {
-              "0": "Finish it before the shift ends.",
-              "1": "Clear the lobby first."
+              "0": "Finish before the shift ends, f*ck.",
+              "1": "Clear the lobby first, you sh*t."
             }
           },
           "psycho": {
             "name": "Augmented Officer",
             "guide": "Augmented officer. Pauses, then charges. Dash.",
             "lines": {
-              "0": "These augs better pay for themselves tonight.",
-              "1": "Field test."
+              "0": "This aug pays for itself tonight, b*stard.",
+              "1": "Field test, f*ck."
             }
           },
           "rat_bot": {
