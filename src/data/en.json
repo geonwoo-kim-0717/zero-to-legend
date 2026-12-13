@@ -1138,70 +1138,70 @@
         "name": "Lower Slums",
         "intro": {
           "0": {
-            "text": "{runner}, you with me? Doc put you back together. Don't worry about the chrome. I took care of it."
+            "text": "{runner}, eyes open. The old man pieced you back together again."
           },
           "1": {
-            "text": "Going down doesn't mean it's over. Next to what you lost, this is nothing."
+            "text": "I paid the bill. Skip the thanks. Just come back a little less sliced next time."
           },
           "2": {
-            "text": "Same target. Basili. Finish off that pig playing Arconan's lapdog first."
+            "text": "That pig Basili is still running his mouth in the Lowline."
           },
           "3": {
-            "text": "I'm not going down this time."
+            "text": "Won't take ten minutes this time."
           },
           "4": {
-            "text": "That's the spirit. Hold out ten minutes and Basili shows up in person. Don't flinch this time."
+            "text": "Ooh, I like that look. Let's go."
           }
         },
         "introFirst": {
           "0": {
-            "text": "So you're {runner}? Doc told me about you. Someone who fell all the way down from the Skyline, still wired with a Neural Overclock? Heh. Called you the second I heard."
+            "text": "So you're {runner}. The one who got kicked off the Skyline."
           },
           "1": {
-            "text": "The XM-4 accident at the Zone 2 factory. You're the one who took the fall for it, alone. Arconan took everything to shut you up and dumped you here in the Lowline."
+            "text": "Took the fall for the XM-4 accident and lost your only family too? Gotta hand it to Arconan. They shut mouths clean."
           },
           "2": {
-            "text": "...I lost the only family I had. I'm going to tear it all down."
+            "text": "So. You called me here to laugh."
           },
           "3": {
-            "text": "Then we go in order. First up, Carlo Basili, gang boss of the Lower Slums. A pig who bleeds the Lowline for protection money on an Arconan contract."
+            "text": "No. To watch. First up is Carlo Basili, the Lower Slums' mutt. One of Arconan's errand dogs."
           },
           "4": {
-            "text": "I'll set the table. Hold out ten minutes and Basili will crawl out himself."
+            "text": "Keep your creds for the chrome. Watching the Skyline fall apart is my hobby. Hold out ten minutes and Basili will crawl out."
           }
         },
         "introRetry": {
           "0": {
-            "text": "{runner}, you with me? Doc stitched you up again. I covered the chrome again, and don't even think about paying me back."
+            "text": "{runner}, good morning. Doc glued you back together again. Bill's on me, as usual."
           },
           "1": {
-            "text": "And one piece of shitty news. Basili had a backup clone body. While you were down, he swallowed the slums right back up."
+            "text": "Bad news. Basili had a backup clone body. Crawled out while you were napping and took the slums back."
           },
           "2": {
-            "text": "Factory, tower, all of it, back to square one. This time we go all the way."
+            "text": "Factory, tower, all from scratch. Fine by me. I get to watch the show twice."
           },
           "3": {
             "text": "Basili again."
           },
           "4": {
-            "text": "Yeah, Basili again. Hold out ten minutes and the pig crawls back out. This time, blow up his backup too."
+            "text": "Yep, the same pig. Ten minutes and he's out. This time torch the backup too."
           }
         },
         "introClear": {
           "0": {
-            "text": "{runner}, you made it. Half the Skyline is still dark. Other corps and mercs are pouring into the Lowline, going after the empty seat."
+            "text": "There you are, {runner}. Half the Skyline's still dark. Pretty, huh?"
           },
           "1": {
-            "text": "And Basili crawled back out in a clone body. This time he's latched onto new owners and grabbed the slums again. Unbelievable."
+            "text": "Other corps and merc packs smelled the empty house and came down. Basili crawled back out in a clone, too. Now he's licking his new owners' boots."
           },
           "2": {
-            "text": "Let's flip the table again before they settle in. Nobody gets to be the next Arconan."
+            "text": "Let's flip the table again before the hyenas settle in. A second Arconan would be boring."
           },
           "3": {
-            "text": "How far this time?"
+            "text": "They'll be tougher this time."
           },
           "4": {
-            "text": "The higher the heat, the nastier they get. Hold out ten minutes and Basili shows. Let's make it louder this time."
+            "text": "The higher the heat, the nastier they get. That's what makes it worth watching. Hold out ten minutes and Basili shows."
           }
         }
       },
@@ -1210,22 +1210,22 @@
         "ruleHint": "Floor conveyors drag you along",
         "intro": {
           "0": {
-            "text": "Ha! Did you see? Basili is DOWN! The headline says \"Lowline security vacuum, contractor oversight failure.\" You're tonight's top story!"
+            "text": "Ha! See that? Basili's down! The headline says \"Lowline security vacuum.\" You're tonight's top story."
           },
           "1": {
-            "text": "I grabbed his ledger. Every payment Arconan made is right there. ...What? It's a hobby. A hobby."
+            "text": "Grabbed his ledger too. Arconan payments, page after page. ...What? It's a hobby."
           },
           "2": {
-            "text": "Next is the Zone 2 factory. The XM-4 line they framed you for is still running, handing illegally modded war mechs to Black Shield. Shut that line down."
+            "text": "Next, the factory. That XM-4 line you took the fall for is still humming along. Shut it off."
           },
           "3": {
-            "text": "Problem is the checkpoint. The second you're in, weapons get confiscated and mods get locked. My inside man will sneak in your main weapon and one piece of gear."
+            "text": "The checkpoint takes your weapons and locks your mods. My inside man will slip in your main weapon and one piece of gear."
           },
           "4": {
-            "text": "You want me to walk into a mech factory empty-handed?"
+            "text": "So, nearly empty-handed."
           },
           "5": {
-            "text": "Not empty-handed. Almost empty-handed. Heh. Oh, and watch the floor conveyors. Space out and the floor will haul you off somewhere."
+            "text": "That's what makes it fun to watch. Heh. Oh, and mind the floor conveyors. Zone out and the floor will cart you off."
           }
         }
       },
@@ -1234,25 +1234,25 @@
         "ruleHint": "When red lines blink, security lasers sweep through",
         "intro": {
           "0": {
-            "text": "The XM-4 is scrap! This time it's \"Another Arconan factory accident.\" Nobody left to frame, so the Skyline is losing its mind."
+            "text": "The XM-4 is scrap! Headline: \"Another Arconan factory accident.\" Nobody left to frame this time, so they're all sweating."
           },
           "1": {
-            "text": "You sure care about headlines."
+            "text": "You really love a headline."
           },
           "2": {
             "text": "...Occupational habit. Drop it."
           },
           "3": {
-            "text": "This is the last one, {runner}. The top of the Zone 3 corporate tower. The Arconan Core, the heart of the Skyline. Blow it up and the Skyline comes down."
+            "text": "Last one, {runner}. The Arconan Core sits at the top of the tower. The Skyline's heart. Blow it and the fireworks start."
           },
           "4": {
-            "text": "An Arconan bodyguard android guards the lobby. It even throws out hologram clones. The checkpoint is way nastier than the factory's... but heh, my inside man can sneak in two pieces of gear this time. Take them with your main weapon."
+            "text": "A bodyguard android guards the lobby. A tin can that throws out hologram clones. The checkpoint's nastier than the factory's, but my inside man can sneak in two pieces of gear."
           },
           "5": {
-            "text": "And... come back down alive. If you don't come back, there was no point setting any of this up."
+            "text": "Come back down alive. If you fizzle out here, there goes my entertainment."
           },
           "6": {
-            "text": "Laser grids sweep the tower. When the red lines flash, move. Unless you want to get cooked."
+            "text": "Oh, and when red lines flash, that's the laser grid. Move, unless you want to get cooked."
           }
         },
         "skins": {
@@ -1301,22 +1301,22 @@
     },
     "ending": {
       "0": {
-        "text": "The core is... gone. Ha, holy shit, you actually did it. Half the Skyline just went dark at once!"
+        "text": "The core... actually blew. Wow, half the Skyline went dark in one shot."
       },
       "1": {
-        "text": "...Is that the end of it?"
+        "text": "...So my part's done."
       },
       "2": {
-        "text": "No. The heart is out, and everyone who wants the empty seat is already moving. Other corps, mercs, all of them."
+        "text": "Nope. Now the real show starts. The hyenas are already circling that empty seat."
       },
       "3": {
-        "text": "Somebody has to remember what they pinned on you, and what you lost. That's me. I'm with you to the end, {runner}."
+        "text": "Somebody around here should know what you lost. Don't get the wrong idea, it's not loyalty. Watching you wreck things is just the best show in town."
       },
       "4": {
-        "text": "Then I keep going."
+        "text": "Lousy taste."
       },
       "5": {
-        "text": "Half the Skyline's lights are out. But the real war starts now. Get down to Dock 9 before the others come down to loot the empty house."
+        "text": "Thanks for the compliment. Get down to Dock 9 before the others come down to loot the empty house. Let's set the table again."
       }
     }
   },

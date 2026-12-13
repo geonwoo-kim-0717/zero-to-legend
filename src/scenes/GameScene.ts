@@ -1117,8 +1117,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (Save.data.speedUnlocked) this.makeSpeedBtn();
     if ((AI_SHOW && LOCAL) || DEV_TOOLS) this.makeAiTools();
     // 1챕터 의뢰 브리핑
-    // 첫 판: 진과 처음 만나는 대사 (아직 빚이 없다). 두 번째 판부터: 리퍼닥 수리비를 갚으라는 대사
-    // 첫 판: 진과 첫 만남 · 지난 판 클리어: 새 주인 밑의 하층가 · 지난 판 2챕터 이상에서 쓰러짐: 바실리 백업 의체 · 그 밖: 빚 갚기
+    // 첫 판: 진과 첫 만남 · 지난 판 클리어: 빈자리 노리는 하이에나들(2회차) · 지난 판 2챕터 이상에서 쓰러짐: 바실리 백업 의체 · 그 밖: 쓰러진 뒤 다시 출발
     const z0 = ZONES[0] as Zone & { intro?: Line[]; introFirst?: Line[]; introRetry?: Line[]; introClear?: Line[] };
     const sd = Save.data;
     const lines = sd.stats.runs === 0 ? z0.introFirst : sd.lastWin ? z0.introClear : sd.lastZone >= 1 ? z0.introRetry : z0.intro;
