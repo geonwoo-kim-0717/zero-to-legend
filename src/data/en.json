@@ -1224,13 +1224,13 @@
             "text": "Next, the factory. That XM-4 line you took the fall for is still humming along. Shut it off."
           },
           "3": {
-            "text": "The checkpoint takes your weapons and locks your mods. My inside man will slip in your main weapon and one piece of gear."
+            "text": "You go in with every weapon and mod you've picked up so far. But the factory's interior is a different class from Zone 1."
           },
           "4": {
-            "text": "So, nearly empty-handed."
+            "text": "Doesn't matter."
           },
           "5": {
-            "text": "That's what makes it fun to watch. Heh. Oh, and mind the floor conveyors. Zone out and the floor will cart you off."
+            "text": "Good, that's the guts I want to see. Oh, and mind the floor conveyors. Zone out and the floor will cart you off."
           }
         },
         "introHeat": {
@@ -1241,7 +1241,7 @@
             "text": "Then I finish it faster."
           },
           "2": {
-            "text": "Good. My inside man already killed one checkpoint. He can't hold it long, so move."
+            "text": "Good. I only turned the outer guard line away for a moment. It won't hold long, so move fast."
           },
           "3": {
             "text": "Enough."
@@ -1299,7 +1299,7 @@
             "text": "Last one, {runner}. The Arconan Core sits at the top of the tower. The Skyline's heart. Blow it and the fireworks start."
           },
           "4": {
-            "text": "A bodyguard android guards the lobby. A tin can that throws out hologram clones. The checkpoint's nastier than the factory's, but my inside man can sneak in two pieces of gear."
+            "text": "A bodyguard android guards the lobby. A tin can that throws out hologram clones. Pour everything you've built up so far into it."
           },
           "5": {
             "text": "Come back down alive. If you fizzle out here, there goes my entertainment."
