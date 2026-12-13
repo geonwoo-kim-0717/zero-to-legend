@@ -832,26 +832,26 @@
   "enemies": {
     "drone": {
       "name": "Security Drone",
-      "guide": "Security drone. Weak but swarms. Keep moving.",
+      "guide": "Security drone. Weak, but it swarms. Keep moving.",
       "lines": {
         "0": "[WARN] unregistered bio",
-        "1": "Tracking."
+        "1": "Tracking. No exit."
       }
     },
     "thug": {
       "name": "Street Thug",
       "guide": "Basili's goon. Hurts up close. Keep your distance.",
       "lines": {
-        "0": "There he is! The bounty!",
-        "1": "Move, I'm taking him!"
+        "0": "That's him. The bounty.",
+        "1": "Move. He's mine."
       }
     },
     "gunner": {
       "name": "Gang Gunner",
-      "guide": "Gunner. Shoots from range. Sidestep, kill first.",
+      "guide": "Gunner. Shoots from range. Sidestep and take him first.",
       "lines": {
-        "0": "Shoot him! Hit him!",
-        "1": "Hey, tell the boss!"
+        "0": "Shoot. Put him down.",
+        "1": "Call it up the chain."
       }
     },
     "psycho": {
@@ -859,7 +859,7 @@
       "guide": "Cyberpsycho. Pauses, then charges. Dash sideways.",
       "lines": {
         "0": "Chrome... more...",
-        "1": "Too loud, make it all quiet!"
+        "1": "Head... too loud."
       }
     },
     "boss": {
@@ -870,23 +870,23 @@
     },
     "trooper_tank": {
       "name": "Riot Tank",
-      "guide": "Riot tank. Pushes with a shield. Toughest, save it."
+      "guide": "Riot tank. Pushes with a shield. Toughest. Save it for last."
     },
     "trooper_melee": {
       "name": "Riot Striker",
-      "guide": "Riot striker. Red line, then charge. Get off it."
+      "guide": "Riot striker. Red line, then a charge. Get off it."
     },
     "trooper_hacker": {
       "name": "Riot Hacker",
-      "guide": "Hacker. Hides behind the tank and slows you. Cut it first."
+      "guide": "Hacker. Slow, works from behind the tank. Cut it first."
     },
     "trooper_sniper": {
       "name": "Riot Sniper",
-      "guide": "Sniper. Aim line means move."
+      "guide": "Sniper. If you see the aim line, move."
     },
     "kamikaze": {
       "name": "Kamikaze Drone",
-      "guide": "Suicide drone. Blinks, then leave.",
+      "guide": "Suicide drone. Blinks once. Get out.",
       "lines": {
         "0": "Proximity.",
         "1": "Detonation 3... 2..."
@@ -914,7 +914,7 @@
     },
     "sniper_turret": {
       "name": "Sniper Turret",
-      "guide": "Sniper turret. Fixed. Off the red line.",
+      "guide": "Sniper turret. Fixed. Stay off the red line.",
       "lines": {
         "0": "Lock on.",
         "1": "Firing."
@@ -922,15 +922,15 @@
     },
     "corrupt_cop": {
       "name": "Corrupt Cop",
-      "guide": "Dirty cop. Shotgun fan. Not in front.",
+      "guide": "Dirty cop. Fires a shotgun fan. Don't stand in front.",
       "lines": {
-        "0": "Bounty is ours first.",
+        "0": "The bounty is ours first.",
         "1": "Write it up as self-defense."
       }
     },
     "sec_bot": {
       "name": "Security Bot",
-      "guide": "Security bot. Slow and tough. Whittle from range.",
+      "guide": "Security bot. Slow and tough. Whittle it from range.",
       "lines": {
         "0": "[WARN] unauthorized access",
         "1": "Exits sealed."
@@ -961,7 +961,7 @@
     },
     "c_insulator": {
       "name": "Insulator Unit",
-      "guide": "Insulator. Electric -70%, chains stop.",
+      "guide": "Insulator. Electric -70%, and chains stop here.",
       "lines": {
         "0": "Current blocked."
       }
@@ -975,7 +975,7 @@
     },
     "c_thorn": {
       "name": "Thorn Knight",
-      "guide": "Thorn trooper. Melee reflects damage.",
+      "guide": "Thorn trooper. Melee hits bounce back.",
       "lines": {
         "0": "Reflect active."
       }
@@ -1143,19 +1143,19 @@
         "name": "Lowline Slums",
         "intro": {
           "0": {
-            "text": "{runner}, eyes open. The old man pieced you back together again."
+            "text": "{runner}, eyes open. The old man put you back together again."
           },
           "1": {
-            "text": "I paid the bill. Skip the thanks. Just come back a little less sliced next time."
+            "text": "I paid for the repairs. Skip the thanks. Next time, come back in one piece."
           },
           "2": {
-            "text": "That pig Basili is still running his mouth in the Lowline."
+            "text": "Basili's still talking big all over the Lowline."
           },
           "3": {
-            "text": "Won't take ten minutes this time."
+            "text": "Ten minutes. Maybe less."
           },
           "4": {
-            "text": "Ooh, I like that look. Let's go."
+            "text": "That look. I like it. Let's go."
           }
         },
         "introFirst": {
@@ -1163,50 +1163,50 @@
             "text": "So you're {runner}. The one who got kicked off the Skyline."
           },
           "1": {
-            "text": "Took the fall for the XM-4 accident and lost your only family too? Gotta hand it to Arconan. They shut mouths clean."
+            "text": "Took the fall for the XM-4 accident and lost your family too. Arconan shuts mouths clean."
           },
           "2": {
-            "text": "So. You called me here to laugh."
+            "text": "If you brought me here to laugh, I'll go."
           },
           "3": {
-            "text": "No. To watch. First up is Carlo Basili, the Lower Slums' mutt. One of Arconan's errand dogs."
+            "text": "No. To watch. First up, Carlo Basili. The man who eats Arconan's scraps down in the Lower Slums."
           },
           "4": {
-            "text": "Keep your creds for the chrome. Watching the Skyline fall apart is my hobby. Hold out ten minutes and Basili will crawl out."
+            "text": "Your chrome's on me. Watching the Skyline come apart is my hobby. Hold ten minutes. Basili will crawl out."
           }
         },
         "introRetry": {
           "0": {
-            "text": "{runner}, sliced up again. Doc swapped out a whole arm for you this time. I paid."
+            "text": "{runner}, sliced up again. The old man swapped in a whole arm this time. I paid."
           },
           "1": {
-            "text": "That pig Basili dug up a backup clone body. You cracked the factory open and dropped right in front of it. Shame."
+            "text": "Basili dug up a clone body. Cracked the factory open and dropped right in front of it. Shame."
           },
           "2": {
-            "text": "Whatever. You already opened the factory door. Doc's patched you up, so go back up when you're ready."
+            "text": "The factory door's already open. The old man patched you up, so go back up when you're ready."
           },
           "3": {
-            "text": "I don't drop this time."
+            "text": "Not this time."
           },
           "4": {
-            "text": "You've said that before. ...Fine, fill up on something and go. Make that pig crawl out again."
+            "text": "That's not the first time you've said that. ...Eat something and go. Make Basili crawl out again."
           }
         },
         "introClear": {
           "0": {
-            "text": "There you are, {runner}. Half the Skyline's still dark. Pretty, huh?"
+            "text": "There you are, {runner}. Half the Skyline's still dark. Looks good, doesn't it."
           },
           "1": {
-            "text": "Other corps and merc packs smelled the empty house and came down. Basili crawled back out in a clone, too. Now he's licking his new owners' boots."
+            "text": "Other corps smelled the empty house and came down with their mercs. Basili crawled out in a clone too, licking his new owners' boots."
           },
           "2": {
-            "text": "Let's flip the table again before the hyenas settle in. A second Arconan would be boring."
+            "text": "Let's flip the table once more before the hyenas settle in. A second Arconan would be boring."
           },
           "3": {
-            "text": "They'll be tougher this time."
+            "text": "Then they'll be tougher."
           },
           "4": {
-            "text": "The higher the heat, the nastier they get. That's what makes it worth watching. Hold out ten minutes and Basili shows."
+            "text": "The higher the heat, the nastier they get. That's what makes it worth watching. Ten minutes and Basili shows."
           }
         }
       },
@@ -1215,33 +1215,33 @@
         "ruleHint": "Floor conveyors drag you along",
         "intro": {
           "0": {
-            "text": "Ha! See that? Basili's down! The headline says \"Lowline security vacuum.\" You're tonight's top story."
+            "text": "You see that? Basili's down. The headline reads 'Lowline security vacuum'. Tonight's top story is you."
           },
           "1": {
             "text": "Grabbed his ledger too. Arconan payments, page after page. ...What? It's a hobby."
           },
           "2": {
-            "text": "Next, the factory. That XM-4 line you took the fall for is still humming along. Shut it off."
+            "text": "Next, the factory. That XM-4 line you took the fall for is still running fine. Shut it down."
           },
           "3": {
-            "text": "You go in with every weapon and mod you've picked up so far. But the factory's interior is a different class from Zone 1."
+            "text": "Go in with every weapon and mod you've got. The factory interior is a different class from Zone 1."
           },
           "4": {
             "text": "Doesn't matter."
           },
           "5": {
-            "text": "Good, that's the guts I want to see. Oh, and mind the floor conveyors. Zone out and the floor will cart you off."
+            "text": "That's the spine I want to see. Oh, and mind the floor conveyors. Zone out and the floor carries you off."
           }
         },
         "introHeat": {
           "0": {
-            "text": "Back here again. The XM-4 line's got double the guards. Arconan still remembers getting bitten."
+            "text": "Back again. The XM-4 line's got double the guards. Arconan still remembers getting bitten."
           },
           "1": {
             "text": "Then I finish it faster."
           },
           "2": {
-            "text": "Good. I only turned the outer guard line away for a moment. It won't hold long, so move fast."
+            "text": "Good. I pulled the outer patrol off for a minute. It won't hold long. Move fast."
           },
           "3": {
             "text": "Enough."
@@ -1252,32 +1252,32 @@
             "name": "Loading Crew",
             "guide": "Factory crew. Baton swingers. Keep your distance.",
             "lines": {
-              "0": "Hey, this floor is off limits.",
-              "1": "Get that guy!"
+              "0": "Off limits. Turn around.",
+              "1": "Grab him. Before he runs."
             }
           },
           "gunner": {
             "name": "Guard Marksman",
             "guide": "Guard marksman. Shoots from range. Take it out first.",
             "lines": {
-              "0": "Intruder! Shoot!",
-              "1": "Hold the line!"
+              "0": "Intruder. Shoot.",
+              "1": "Hold the line."
             }
           },
           "corrupt_cop": {
             "name": "Factory Supervisor",
-            "guide": "Supervisor. Shotgun fan. Stay off the front.",
+            "guide": "Supervisor. Fires a shotgun fan. Don't stand in front.",
             "lines": {
-              "0": "Another damn incident.",
-              "1": "Hey, you, stop!"
+              "0": "Looks like another incident.",
+              "1": "Stop right there."
             }
           },
           "psycho": {
             "name": "Modded Worker",
             "guide": "Modded worker. Pauses, then charges. Dash.",
             "lines": {
-              "0": "Something is wrong with my body...",
-              "1": "Break it all!"
+              "0": "This body... doesn't fit...",
+              "1": "Break it all."
             }
           }
         }
@@ -1287,7 +1287,7 @@
         "ruleHint": "When red lines blink, security lasers sweep through",
         "intro": {
           "0": {
-            "text": "The XM-4 is scrap! Headline: \"Another Arconan factory accident.\" Nobody left to frame this time, so they're all sweating."
+            "text": "The XM-4 is scrap. Headline: 'Another Arconan factory accident'. Nobody left to frame, so they're all sweating."
           },
           "1": {
             "text": "You really love a headline."
@@ -1296,16 +1296,16 @@
             "text": "...Occupational habit. Drop it."
           },
           "3": {
-            "text": "Last one, {runner}. The Arconan Core sits at the top of the tower. The Skyline's heart. Blow it and the fireworks start."
+            "text": "Last one, {runner}. The Arconan core sits at the top of the tower. The Skyline's heart. Blow it and the fireworks start."
           },
           "4": {
-            "text": "A bodyguard android guards the lobby. A tin can that throws out hologram clones. Pour everything you've built up so far into it."
+            "text": "A bodyguard android holds the lobby. A tin can that throws holo clones. Pour everything you've built into it."
           },
           "5": {
-            "text": "Come back down alive. If you fizzle out here, there goes my entertainment."
+            "text": "Come back down alive. If you end here, my show ends with you."
           },
           "6": {
-            "text": "Oh, and when red lines flash, that's the laser grid. Move, unless you want to get cooked."
+            "text": "Oh, and when the red lines blink, that's the lasers. Move, unless you want to cook."
           }
         },
         "skins": {
@@ -1313,23 +1313,23 @@
             "name": "Tower Guard",
             "guide": "Tower guard. Comes in swinging a baton. Keep away.",
             "lines": {
-              "0": "Hey, you again.",
-              "1": "What are you doing up here? Get lost."
+              "0": "You again.",
+              "1": "What are you doing up here? Drag him out."
             }
           },
           "gunner": {
             "name": "Security Officer",
             "guide": "Security officer. Rifle, long range. Kill it first.",
             "lines": {
-              "0": "There he is! Bonus on that one!",
-              "1": "Call the detail!"
+              "0": "Take him. Bonus is on.",
+              "1": "Call the detail."
             }
           },
           "corrupt_cop": {
             "name": "Security Shotgunner",
             "guide": "Shotgunner. Three-shell fan. Not in front.",
             "lines": {
-              "0": "Overtime again, great.",
+              "0": "Finish it before the shift ends.",
               "1": "Clear the lobby first."
             }
           },
@@ -1337,8 +1337,8 @@
             "name": "Augmented Officer",
             "guide": "Augmented officer. Pauses, then charges. Dash.",
             "lines": {
-              "0": "Body better be worth it.",
-              "1": "Let's test it!"
+              "0": "These augs better pay for themselves tonight.",
+              "1": "Field test."
             }
           },
           "rat_bot": {
@@ -1392,13 +1392,13 @@
         },
         "introHeat": {
           "0": {
-            "text": "Top floor again. Since half the Skyline went dark, Arconan doubled the guards. Guess that hurt their pride."
+            "text": "Top floor again. Since half the Skyline went dark, Arconan doubled the guards. Guess that stung."
           },
           "1": {
-            "text": "Means there is more to break."
+            "text": "More to break, then."
           },
           "2": {
-            "text": "There is. The bodyguard android is back in the lobby. This time it'll remember your face."
+            "text": "It is. The bodyguard android is back in the lobby. This time it'll know your face."
           },
           "3": {
             "text": "Let it."
@@ -1408,30 +1408,30 @@
     },
     "ending": {
       "0": {
-        "text": "The core... actually blew. Wow, half the Skyline went dark in one shot."
+        "text": "The core... actually went down. Half the Skyline went dark in one hit."
       },
       "1": {
-        "text": "...So my part's done."
+        "text": "...So my part's done?"
       },
       "2": {
-        "text": "Nope. Now the real show starts. The hyenas are already circling that empty seat."
+        "text": "No. The real show starts now. The hyenas are already circling that empty seat."
       },
       "3": {
-        "text": "Somebody around here should know what you lost. Don't get the wrong idea, it's not loyalty. Watching you wreck things is just the best show in town."
+        "text": "Somebody here should know what you lost. Don't get it wrong. It's not loyalty. Watching you break things is the best show in town."
       },
       "4": {
         "text": "Lousy taste."
       },
       "5": {
-        "text": "Thanks for the compliment. Get down to Dock 9 before the others come down to loot the empty house. Let's set the table again."
+        "text": "I'll take that as a compliment. Get down to Dock 9 before the rest come to loot the empty house. Let's set the table again."
       }
     },
     "endingHeat": {
       "0": {
-        "text": "The core blew again. This time the Skyline is at war. The other corps have landed in the Lowline."
+        "text": "The core's gone again. This time the Skyline is at war. The other corps have landed in the Lowline."
       },
       "1": {
-        "text": "So this is not the end."
+        "text": "Then this isn't the end."
       },
       "2": {
         "text": "End? This is the start. Arconan's leftovers and the new arrivals are all looking for your name."
@@ -1440,10 +1440,10 @@
         "text": "One piece of good news. The Lowline is on your side now. They know what you break."
       },
       "4": {
-        "text": "Is that praise or a warning."
+        "text": "Praise or a warning?"
       },
       "5": {
-        "text": "Both. Get down to Dock 9. Let’s set the table again."
+        "text": "Both. Get down to Dock 9. Let's set the table again."
       }
     }
   },
