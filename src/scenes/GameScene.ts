@@ -89,7 +89,7 @@ const MINI_DRONE = { gap: 0.5, range: 180, damage: 12 };
 /** 공격 상태가 없는 접촉형 적: 플레이어에게 붙으면 공격 그림 */
 const CONTACT_POSE = new Set<string>(['trooper_tank', 'thug', 'sec_bot', 'drone', 'rat_bot']);
 
-type State = 'play' | 'levelup' | 'paused' | 'over' | 'dialog' | 'carry';
+type State = 'play' | 'levelup' | 'paused' | 'info' | 'over' | 'dialog' | 'carry';
 /** 이번 판에 얻은 전설·신화 능력 (챕터 이월 후보) */
 type Keep = { kind: 'weapon' | 'passive'; id: string; abilityId: string; rarity: string };
 const CT = gameData.counters;
@@ -820,8 +820,17 @@ export class GameScene extends Phaser.Scene implements GameContext {
     markers: { x: number; y: number }[];
   } | null = null;
   /** 픽서 진의 휴대폰 문자 (보스·진압대 등장 예고): 화면 오른쪽 아래, 한 번에 하나씩 */
-  private phoneQueue: { msg: string; tex?: string }[] = [];
+  private phoneQueue: { msg: string; tex?: string; unit?: EnemyId }[] = [];
   private phoneBox: Phaser.GameObjects.Container | null = null;
+  /** 우측 창 자동 닫힘 타이머 ([i] 상세를 보는 동안 멈춤) */
+  private phoneTimer: Phaser.Time.TimerEvent | null = null;
+  /** [i] 유닛 상세 창 오브젝트 (닫을 때 한 번에 지움) */
+  private infoUi: Phaser.GameObjects.GameObject[] = [];
+  /** 우측 창 [i] 버튼 (창과 함께 사라진다) */
+  private phoneInfoBtn: Phaser.GameObjects.Text | null = null;
+  /** 최종 보스 처치 뒤 엔딩 예약: 레벨업·보급 창이 닫힌 뒤 반드시 이어지게 (soft-lock 방지) */
+  private endingPending = false;
+  private endingAt = 0;
   /** 이미 예고한 보스(구역-순번)와 진압대 습격 시각 */
   private warnedBoss = '';
   private warnedRaid = -1;
@@ -963,6 +972,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.odGauge = this.odTime = this.ghostTimer = 0;
     this.ghosts = [];
     this.phoneQueue = [];
+    this.phoneTimer = null;
+    this.phoneInfoBtn?.destroy();
+    this.phoneInfoBtn = null;
+    this.infoUi = [];
+    this.endingPending = false;
+    this.endingAt = 0;
     // 이전 판의 이펙트·말풍선은 장면이 끝날 때 이미 지워졌으므로 목록도 비운다
     this.fxLive = [];
     this.fxFree = [];
@@ -1852,6 +1867,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   private togglePause(): void {
+    // 유닛 상세를 보는 중이면 먼저 그 창만 닫는다
+    if (this.state === 'info') {
+      this.closeUnitInfo();
+      return;
+    }
     if (this.state !== 'play' && this.state !== 'paused') return;
     this.state = this.state === 'play' ? 'paused' : 'play';
     const playing = this.state === 'play';
@@ -3495,6 +3515,17 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (this.transitionT > 0 && (this.transitionT -= dt) <= 0) this.startZoneDialog();
     else if (this.transitionT <= 0 && this.chestQueue.length && this.state === 'play') this.openChest();
     else if (this.transitionT <= 0 && (this.pendingLevels > 0 || this.bossRewards > 0) && this.state === 'play') this.openLevelUp();
+    // 엔딩은 레벨업·보급 창이 모두 닫힌 뒤에만 시작 (최종 보스 처치 뒤 soft-lock 방지)
+    else if (this.endingPending && this.state === 'play' && this.transitionT <= 0 && this.elapsed >= this.endingAt) this.startEnding();
+  }
+
+  /** 최종 보스 처치 뒤 엔딩 대화 → 결과 화면. 2회차(히트 1+)면 전쟁 엔딩 */
+  private startEnding(): void {
+    if (!this.endingPending) return;
+    this.endingPending = false;
+    const z = zonesData as { ending?: Line[]; endingHeat?: Line[] };
+    const lines = this.heat > 0 && z.endingHeat?.length ? z.endingHeat : (z.ending ?? []);
+    this.startDialog(lines, () => this.endRun(true));
   }
 
   private spawnEnemy(id: EnemyId, x: number, y: number, hpScale: number): Enemy | null {
@@ -3518,7 +3549,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (!guide) return;
     Save.data.seenUnits.push(e.tex);
     Save.write();
-    this.phoneText(guide, e.tex);
+    this.phoneText(guide, e.tex, e.id);
   }
 
   /** 일반 적이 아주 가끔 한마디 (화면 안에 있는 적 중 하나, 12~20초마다) */
@@ -4124,9 +4155,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.clearField();
         Sound.music(null, 400);
         this.time.delayedCall(700, () => Sound.play('victory'));
-        this.time.delayedCall(1600, () => {
-          if (this.state === 'play') this.startDialog((zonesData as { ending?: Line[] }).ending ?? [], () => this.endRun(true));
-        });
+        // 1.6초 뒤 엔딩. 그사이 바닥 칩을 먹어 레벨업·보급 창이 떠도(state='levelup') 창이 닫힌 뒤 반드시 이어진다
+        this.endingPending = true;
+        this.endingAt = this.elapsed + 1.6;
       } else {
         // 중간 보스 보상: 큰 경험치(바로 오름)와 회복
         this.gainXp(def.rewardXp);
@@ -4134,6 +4165,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
         // 엘리트 보스 보상: 전설 이상 보급 상자 + 칩
         this.dropChest(e.x - 14, e.y, gameData.supply.midbossMin);
         this.addChips(gameData.supply.chips.midboss);
+        // 중간 보스 격파: 진이 짧게 한마디 (보스별 문구, 없으면 생략)
+        const dkey = `phone.defeat.${def.id}` as Parameters<typeof tr>[0];
+        const dmsg = tr(dkey);
+        if (dmsg !== dkey) this.phoneText(dmsg);
         Sound.music(this.zoneMusic, 1500);
       }
       return;
@@ -5205,8 +5240,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   private startZoneDialog(): void {
-    const next = ZONES[this.zoneIdx + 1] as Zone & { intro?: Line[] };
-    const lines = [...(next.intro ?? [])];
+    const next = ZONES[this.zoneIdx + 1] as Zone & { intro?: Line[]; introHeat?: Line[] };
+    // 2회차(히트 1+)면 그 구역 전용 분기 대사
+    const lines = [...((this.heat > 0 && next.introHeat?.length ? next.introHeat : next.intro) ?? [])];
     // 2챕터 첫 도달: 픽서가 시공간 가속 모듈 제어 코드를 넘겨 준다
     const gift = this.zoneIdx === 0 && !Save.data.speedUnlocked;
     if (gift) lines.push({ who: 'client', text: tr('speed.gift1') }, { who: 'client', text: tr('speed.gift2') }, { who: 'runner', text: tr('speed.gift3') });
@@ -8812,22 +8848,23 @@ export class GameScene extends Phaser.Scene implements GameContext {
       // 보스마다 스토리에 맞춘 문자 (없으면 공용 문구)
       const own = `phone.boss.${nextBoss.id}` as Parameters<typeof tr>[0];
       const msg = tr(own);
-      this.phoneText(msg !== own ? msg : tr(nextBoss.final ? 'phone.boss' : 'phone.midboss', { name, ga: josa(name, '이', '가') }), this.textures.exists(`${nextBoss.id}_portrait`) ? `${nextBoss.id}_portrait` : `${nextBoss.id}_w1`);
+      this.phoneText(tr(own) !== own ? tr(own) : tr(nextBoss.final ? 'phone.boss' : 'phone.midboss', { name, ga: josa(name, '이', '가') }), this.textures.exists(`${nextBoss.id}_portrait`) ? `${nextBoss.id}_portrait` : `${nextBoss.id}_w1`, nextBoss.id as EnemyId);
     }
     if (!this.raid && !this.boss && this.warnedRaid !== this.nextRaid && this.elapsed >= this.nextRaid - lead) {
       // 보스가 곧 나올 차례면 습격은 미뤄지므로 그때는 알리지 않는다
       const bossSoon = nextBoss && zt >= nextBoss.time - lead;
       if (!bossSoon) {
         this.warnedRaid = this.nextRaid;
-        this.phoneText(tr('phone.raid'));
+        // 첫 블랙 실드 레이드만 전용 무전 (아르코난이 산 진압대 소개)
+        this.phoneText(this.raidsInZone === 0 ? tr('phone.raid.first') : tr('phone.raid'));
       }
     }
   }
 
-  /** tex: 메시지에 붙일 그림 (처음 보는 적 소개 등) */
-  private phoneText(msg: string, tex?: string): void {
+  /** tex: 메시지에 붙일 그림, unit: [i] 버튼으로 열 상세 정보의 적 id (스킨 적용 전 id) */
+  private phoneText(msg: string, tex?: string, unit?: EnemyId): void {
     if (TALK_OFF) return;
-    this.phoneQueue.push({ msg, tex: tex && this.textures.exists(tex) ? tex : undefined });
+    this.phoneQueue.push({ msg, tex: tex && this.textures.exists(tex) ? tex : undefined, unit });
     if (!this.phoneBox) this.showNextPhone();
   }
 
@@ -8837,7 +8874,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.phoneBox = null;
       return;
     }
-    const { msg, tex } = item;
+    // 보스 클로즈업 중에는 창을 띄우지 않고, 연출이 끝난 뒤 다시 시도한다 (UI가 가려지는 문제 방지)
+    if (this.cine) {
+      this.phoneQueue.unshift(item);
+      this.phoneBox = null;
+      this.time.delayedCall(400, () => {
+        if (!this.phoneBox) this.showNextPhone();
+      });
+      return;
+    }
+    const { msg, tex, unit } = item;
     // 전투 시야를 덜 가리게 작게, 오른쪽 끝에 바짝 붙인다 (12/13: 폭 196→160, 글자 11→10px)
     const pic = 32; // 적 그림 칸 (그림이 있을 때만)
     const w = tex ? 188 : 160;
@@ -8865,21 +8911,153 @@ export class GameScene extends Phaser.Scene implements GameContext {
     box.add(text);
     box.setY(y + 62 - h);
     this.phoneBox = box;
+    // [i] 버튼은 입력 판정이 안정적인 바깥 오브젝트로 따로 둔다 (창 이동을 같이 따라간다)
+    this.phoneInfoBtn?.destroy();
+    this.phoneInfoBtn = null;
+    if (unit) {
+      const by = y + 62 - h + 1;
+      const ib = this.add
+        .text(x + w + 20 - 17, by, ' i ', { ...TEXT, fontSize: '9px', color: '#ff2bd6', backgroundColor: '#3a1a5a', padding: { x: 2, y: 1 } })
+        .setOrigin(0)
+        .setScrollFactor(0)
+        .setDepth(126)
+        .setInteractive({ useHandCursor: true });
+      ib.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+        ev.stopPropagation();
+        this.openUnitInfo(unit);
+      });
+      this.phoneInfoBtn = ib;
+      this.tweens.add({ targets: ib, x: x - 17, duration: 260, ease: 'Back.out' });
+    }
     Sound.play('phone');
     this.tweens.add({ targets: box, x, duration: 260, ease: 'Back.out' });
     this.tweens.add({ targets: box, x: x - 2, duration: 40, yoyo: true, repeat: 3, delay: 260 });
-    this.time.delayedCall(gameData.fixerWarnShow * 1000, () => {
+    this.phoneTimer = this.time.delayedCall(gameData.fixerWarnShow * 1000, () => {
       this.tweens.add({
         targets: box,
         x: VIEW_W + 20,
         alpha: 0,
         duration: 260,
         onComplete: () => {
+          this.phoneTimer = null;
+          this.phoneInfoBtn?.destroy();
+          this.phoneInfoBtn = null;
           box.destroy();
           this.showNextPhone();
         },
       });
     });
+  }
+
+  // ───────────────────────────── 유닛 상세 정보 ([i]) ─────────────────────────────
+  /** 우측 창 헤더의 [i]: 게임을 멈추고(state='info') 스킨 이름·일러스트·기본 수치·특징을 보여 준다 */
+  private openUnitInfo(id: EnemyId): void {
+    if (this.state !== 'play' || this.infoUi.length) return;
+    this.state = 'info';
+    // 창 자동 닫힘 타이머 정지 (상세를 보는 동안 우측 창이 사라지지 않게)
+    if (this.phoneTimer) this.phoneTimer.paused = true;
+    this.controls?.setVisible(false);
+    this.hud.center.setVisible(false);
+    Sound.duck(0.5);
+    Sound.play('select');
+    const def = enemiesData[id] as unknown as {
+      name: string;
+      hp: number;
+      speed: number;
+      damage: number;
+      radius: number;
+      xp: number;
+      texture: string;
+      guide?: string;
+      lines?: string[];
+      hackResist?: number;
+      group?: number;
+      blastRadius?: number;
+      fuse?: number;
+    };
+    const sk = this.skin(id);
+    const name = sk?.name ?? def.name;
+    const tex = sk ? sk.texture : def.texture;
+    const guide = sk?.guide ?? def.guide ?? '';
+    const boss = (gameData.bosses as { id: string; title: string; time: number }[]).find((b) => b.id === id);
+    const W = 420;
+    const H = 216;
+    const x0 = (VIEW_W - W) / 2;
+    const y0 = (VIEW_H - H) / 2;
+    const box = this.add.container(0, 0).setScrollFactor(0).setDepth(240);
+    this.infoUi.push(box);
+    // 바탕을 누르면 닫기: 창 밖 사면(위·아래·왼·오른쪽 띠)만 누를 수 있게 따로 깐다
+    // (컨테이너 안 오브젝트는 입력 판정이 화면 좌표와 어긋나므로 바탕·버튼은 모두 바깥에 둔다)
+    const openedAt = this.time.now;
+    const tapClose = () => {
+      if (this.time.now - openedAt < 150) return;
+      this.closeUnitInfo();
+    };
+    const strips: [number, number, number, number][] = [
+      [0, 0, VIEW_W, y0],
+      [0, y0 + H, VIEW_W, VIEW_H - (y0 + H)],
+      [0, y0, x0, H],
+      [x0 + W, y0, VIEW_W - (x0 + W), H],
+    ];
+    for (const [sx, sy, sw, sh] of strips) {
+      const s = this.add.rectangle(sx, sy, sw, sh, 0x05040a, 0.72).setOrigin(0).setScrollFactor(0).setDepth(239).setInteractive();
+      s.on('pointerdown', tapClose);
+      this.infoUi.push(s);
+    }
+    // 창 안쪽
+    const panel = this.add.rectangle(x0, y0, W, H, 0x0d0820, 1).setOrigin(0).setStrokeStyle(2, COLORS.magenta);
+    box.add(panel);
+    box.add(this.add.rectangle(x0, y0, W, 22, 0x2a1050, 1).setOrigin(0));
+    box.add(this.add.text(x0 + 10, y0 + 5, tr('unit.title'), { ...TEXT, fontSize: '11px', color: '#ff2bd6' }));
+    const close = this.add.text(x0 + W - 8, y0 + 2, '×', { ...TEXT, fontSize: '15px', color: '#e8f7ff', strokeThickness: 0 }).setOrigin(1, 0).setScrollFactor(0).setDepth(241).setInteractive({ useHandCursor: true });
+    close.on('pointerdown', () => this.closeUnitInfo());
+    this.infoUi.push(close);
+    // 일러스트
+    box.add(this.add.rectangle(x0 + 12, y0 + 32, 100, 100, 0x1a1040, 1).setOrigin(0).setStrokeStyle(1, COLORS.magenta));
+    if (this.textures.exists(tex)) {
+      const img = this.add.image(x0 + 62, y0 + 82, tex);
+      img.setScale(Math.min(92 / img.width, 92 / img.height));
+      box.add(img);
+    }
+    // 이름·소속
+    const nm = this.add.text(x0 + 122, y0 + 30, name, { ...TEXT, fontSize: '15px', color: '#e8f7ff' });
+    if (nm.width > W - 140) nm.setScale((W - 140) / nm.width);
+    box.add(nm);
+    box.add(this.add.text(x0 + 122, y0 + 50, boss ? boss.title : '', { ...TEXT, fontSize: '9px', color: '#8a7aa8', wordWrap: { width: W - 140, useAdvancedWrap: true } }));
+    // 기본 수치 (구역·시간·히트 배율 전)
+    const stats = [
+      `${tr('unit.hp')}  ${Math.round(def.hp)}`,
+      `${tr('unit.dmg')}  ${Math.round(def.damage)}`,
+      `${tr('unit.spd')}  ${Math.round(def.speed)}`,
+    ];
+    stats.forEach((s, i) => box.add(this.add.text(x0 + 122, y0 + 70 + i * 14, s, { ...TEXT, fontSize: '11px', color: '#00f0ff' })));
+    const extra: string[] = [];
+    if (def.hackResist) extra.push(`HACK ${def.hackResist}`);
+    if (def.group) extra.push(`×${def.group}`);
+    if (def.blastRadius) extra.push(`BLAST ${def.blastRadius}`);
+    if (def.fuse) extra.push(`FUSE ${def.fuse}s`);
+    if (extra.length) box.add(this.add.text(x0 + 122, y0 + 113, extra.join('   '), { ...TEXT, fontSize: '9px', color: '#fff23a' }));
+    box.add(this.add.text(x0 + 12, y0 + 138, tr('unit.base'), { ...TEXT, fontSize: '8px', color: '#6a5a88' }));
+    // 특징(핵심 패턴)
+    box.add(this.add.text(x0 + 12, y0 + 154, tr('unit.pattern'), { ...TEXT, fontSize: '9px', color: '#ff2bd6' }));
+    if (guide) box.add(this.add.text(x0 + 12, y0 + 168, guide, { ...TEXT, fontSize: '10px', color: '#e8f7ff', wordWrap: { width: W - 24, useAdvancedWrap: true }, lineSpacing: 2 }));
+    const btn = this.add
+      .text(x0 + W - 10, y0 + H - 8, tr('unit.close'), { ...TEXT, fontSize: '11px', color: '#07060f', backgroundColor: '#00f0ff', padding: { x: 10, y: 3 }, strokeThickness: 0 })
+      .setOrigin(1, 1)
+      .setScrollFactor(0)
+      .setDepth(241)
+      .setInteractive({ useHandCursor: true });
+    btn.on('pointerdown', () => this.closeUnitInfo());
+    this.infoUi.push(btn);
+  }
+
+  private closeUnitInfo(): void {
+    if (!this.infoUi.length) return;
+    for (const o of this.infoUi) o.destroy();
+    this.infoUi = [];
+    this.state = 'play';
+    if (this.phoneTimer) this.phoneTimer.paused = false;
+    Sound.duck(1);
   }
 
   /** 피격 틴트가 끝나면 원래 색(기절 시안·조종 분홍)으로 되돌린다 */
@@ -9372,6 +9550,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.bossShieldT = (ph as { shield?: number }).shield ?? 0;
       // 바실리: 코트를 찢는 전환 동작 (무적, 하던 공격 취소)
       const bz2 = (def as { basili?: BasiliDef }).basili;
+      const cd2 = (def as { cine?: CineDef }).cine;
+      if (cd2?.p2 && !bz2) this.startCine(b, cd2.p2, 0.5);
       if (bz2) {
         this.bossPhase = 'phaseShift';
         this.bossTimer = bz2.phaseShift;

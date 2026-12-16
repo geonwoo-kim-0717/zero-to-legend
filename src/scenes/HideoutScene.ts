@@ -37,7 +37,7 @@ const progress = (stat: string, cur: number, goal: number) =>
   stat === 'totalTime' || stat === 'bestTime' ? tr('hideout.minutes', { a: Math.min(Math.floor(cur / 60), goal / 60), b: goal / 60 }) : `${fmt(Math.min(cur, goal))}/${fmt(goal)}`;
 
 /** 아지트(로비): 런 사이에 크레딧으로 영구 강화·러너 선택·의뢰 보상 받기 */
-/** 첫 판 뒤 이만큼 이상 벌어 왔으면 '넉넉한' 대사 (모노와이어 600 + 시뮬레이션 칩 600 + 광전사 칩 1,000) */
+/** 첫 판 뒤 이만큼 이상 벌어 왔으면 '넉넉한' 대사 (시뮬레이션 칩 600 + OS 뽑기 300 + 여유) */
 const TUT_RICH = 2200;
 /** 도크9에서 고를 수 있는 러너 (사용자 결정: 제로·여자 제로 두 명만) */
 const PICKABLE: RunnerId[] = ['zero', 'zero_f'];
@@ -224,15 +224,14 @@ export class HideoutScene extends Phaser.Scene {
   }
   private skipQueued = false;
 
-  /** 첫 게임오버 뒤 진·리퍼닥 안내 (모든 저장에 한 번) */
+  /** 아지트 안내: 첫 방문엔 리퍼닥이 손상된 OS 복구를, 첫 귀환엔 진이 OS 뽑기·시뮬레이션 칩을 알려 준다 */
   private tutorial(): void {
-    // 개편판: 예전 튜토리얼(블랙마켓 무기·특수 능력 구매 안내)은 끔
-    if (Save.data.introDone) return;
     const d = Save.data;
     if (this.dlg) return;
+    if (d.tut >= 4) return; // 안내 끝
     const runner = Save.runner().name;
     const L = (who: Who, key: Parameters<typeof tr>[0]): DLine => ({ who, text: tr(key, { runner }) });
-    // 처음 아지트에 왔을 때: 리퍼닥이 뉴럴 오버클럭을 알아보고 사용법을 알려 준다
+    // 처음 아지트에 왔을 때: 리퍼닥이 신경망 OS가 잠긴 걸 알아보고 복구법을 알려 준다
     if (!d.introDone) {
       if (d.stats.runs > 0) {
         d.introDone = true;
@@ -284,73 +283,64 @@ export class HideoutScene extends Phaser.Scene {
       return;
     }
     if (d.tut === 2) {
-      // 시뮬레이션 칩 구매 대기 (못 사면 건너뜀) → 산 걸 확인하면 리퍼닥이 광전사 칩 추천
+      // 시뮬레이션 칩 구매 대기 (못 사면 건너뛴다) → 다음은 OS 칩 복구
       const simCost = meta.clinic.find((c) => c.id === 'startPick')!.costs[0];
       if (Save.clinicLevel('startPick' as ClinicId) === 0) {
-        if (d.credits < simCost) {
+        // 두 번째 판까지 갔는데도 안 샀으면 안내를 접고 OS 쪽으로 넘어간다 (튜토리얼이 영원히 막히지 않게)
+        if (d.credits < simCost || d.stats.runs > 1) {
           d.tut = 3;
           Save.write();
-          this.sendOff();
+          this.tutorialOs();
         }
         return;
       }
-      if (d.specials.includes('berserk')) {
-        d.tut = 3;
-        Save.write();
-        this.sendOff();
-        return;
-      }
-      const cost = meta.specials.berserk.cost;
-      if (d.credits < cost) {
-        d.tut = 3;
-        Save.write();
-        this.sendOff();
-        return;
-      }
-      this.tab = 'clinic';
-      this.refresh();
-      this.talk([L('doc', 'tut.c1'), L('doc', 'tut.c2')], () => undefined, [
-        [
-          tr('tut.c.buy'),
-          () => {
-            const bought = Save.spend(cost);
-            if (bought) {
-              d.specials.push('berserk');
-              Sound.play('levelup');
-            }
-            d.tut = 3;
-            d.tutEquip = bought;
-            Save.write();
-            this.refresh();
-            // 장착은 도크 9에서: 탭을 옮기고 장착할 때까지 안내
-            this.talk([L('doc', 'tut.c.yes')], () => {
-              if (!bought) return this.sendOff();
-              this.tab = 'bar';
-              this.refresh();
-            });
-          },
-        ],
-        [
-          tr('tut.c.no'),
-          () => {
-            d.tut = 3;
-            Save.write();
-            this.talk([L('doc', 'tut.c.no.reply')], () => this.sendOff());
-          },
-        ],
-      ]);
+      d.tut = 3;
+      Save.write();
+      this.tutorialOs();
       return;
     }
-    // 광전사 칩 장착 대기: 장착하면 진이 한마디 하고 출격 안내
-    if (d.tutEquip && Save.special() === 'berserk') {
-      d.tutEquip = false;
-      Save.write();
-      this.refresh();
-      this.talk([L('jin', 'tut.e1')], () => this.sendOff());
-    }
+    if (d.tut === 3) this.tutorialOs();
   }
 
-  /** 블랙마켓 안내 뒤: 진이 리퍼닥으로 보내고, 리퍼닥이 시뮬레이션 칩 팁 */
+  /** 이미 OS 칩을 하나라도 되살렸는지 (기본 OS 제외) */
+  private osRecovered(): boolean {
+    return OS_IDS.some((id) => !OS_DEFS[id].basic && Save.osLevel(id) > 0);
+  }
+
+  /** 시뮬레이션 칩 다음: OS 단말기에서 잠긴 OS 칩을 뽑아 복구하게 안내 (값은 첫 귀환에 진이 한 번 채워 준다) */
+  private tutorialOs(): void {
+    const d = Save.data;
+    const runner = Save.runner().name;
+    const L = (who: Who, key: Parameters<typeof tr>[0]): DLine => ({ who, text: tr(key, { runner }) });
+    if (this.osRecovered()) {
+      d.tut = 4;
+      Save.write();
+      this.tab = 'bar';
+      this.refresh();
+      this.talk([L('doc', 'tut.e1')], () => this.sendOff());
+      return;
+    }
+    if (d.tutOs) return; // 안내는 이미 봤다 (뽑기만 기다림)
+    const price = OS_GACHA.price;
+    if (d.stats.runs === 1 && !d.tutOsTopup && d.credits < price) {
+      d.credits = price;
+      d.tutOsTopup = true;
+    }
+    if (d.credits < price) {
+      // 뽑을 돈이 없으면 안내를 접고 다음 출격으로
+      d.tut = 4;
+      Save.write();
+      this.sendOff();
+      return;
+    }
+    d.tutOs = true;
+    Save.write();
+    this.tab = 'os';
+    this.refresh();
+    this.talk([L('jin', 'tut.c1'), L('doc', 'tut.c2'), L('jin', 'tut.d1'), L('doc', 'tut.d2')], () => undefined);
+  }
+
+  /** OS 탭 안내 뒤: 진이 리퍼닥으로 보내고, 리퍼닥이 시뮬레이션 칩 팁 */
   private tutorialB(): void {
     const runner = Save.runner().name;
     this.talk([{ who: 'jin', text: tr('tut.b1', { runner }) }], () => {
@@ -786,6 +776,7 @@ export class HideoutScene extends Phaser.Scene {
 
   private drawOs(): void {
     // UI: OS 뽑기 탭 (src/ui/OsGachaUI.ts drawOsTab)
+    if (Save.data.tut === 3) this.hint.setText(tr('tut.hint.os'));
     const G = OS_GACHA;
     const w = G.weights as Record<string, number>;
     const pool = Object.keys(w).filter((id) => OS_DEFS[id]?.enabled !== false);
@@ -828,7 +819,11 @@ export class HideoutScene extends Phaser.Scene {
       const copies = r.refund || lv >= cps.length ? null : { have, need };
       return { id: r.id, name: st.name, color: st.def.color, before: r.before, after: r.after, refund: r.refund, copies };
     });
-    this.reveal.show(views, () => this.refresh());
+    this.reveal.show(views, () => {
+      this.refresh();
+      // OS 칩을 되살렸으면 튜토리얼이 이어서 마무리 인사를 한다
+      this.tutorial();
+    });
   }
 
   // ───────────────────────────── 저장 코드 · 출격 ─────────────────────────────

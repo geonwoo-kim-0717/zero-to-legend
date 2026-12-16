@@ -62,8 +62,12 @@ export interface SaveData {
   tutRich: boolean;
   /** 첫 귀환 튜토리얼 끝에 진이 두 번째 출격을 재촉했는지 */
   tutGo: boolean;
-  /** 광전사 칩을 산 뒤 도크 9에서 장착하기를 기다리는 중 */
-  tutEquip: boolean;
+  /** OS 복구 안내(OS 뽑기 탭)를 이미 보여 줬는지 */
+  tutOs: boolean;
+  /** 첫 귀환에 OS 뽑기 값을 진이 채워 줬는지 */
+  tutOsTopup: boolean;
+  /** 튜토리얼 구조 버전: 2 = OS 복구 튜토리얼(지금). 1 이하 = 예전 저장이라 튜토리얼을 건너뛴다 */
+  tutV: number;
   /** 마지막 판: 도달한 챕터(0부터)와 최종 클리어 여부 — 다음 판 시작 대사·첫 귀환 대사가 달라진다 */
   lastZone: number;
   lastWin: boolean;
@@ -129,11 +133,13 @@ function fresh(): SaveData {
     tutTopup: false,
     tutRich: false,
     tutGo: false,
-    tutEquip: false,
+    tutOs: false,
+    tutOsTopup: false,
+    tutV: 2,
     lastZone: 0,
     lastWin: false,
-    // 개편판: 예전 아지트 튜토리얼(블랙마켓·특수 능력 구매)은 건너뜀
-    introDone: true,
+    // 첫 판 전 리퍼닥 소개(신경망 OS 손상 → OS 칩 복구)를 보여 준다
+    introDone: false,
     osCopies: { [osData.gacha.basicOs]: 1 },
     os: osData.gacha.basicOs,
     osPulls: 0,
@@ -149,6 +155,8 @@ function normalize(raw: unknown): SaveData {
   const d = fresh();
   if (!raw || typeof raw !== 'object') return d;
   const r = raw as Partial<SaveData>;
+  // 예전 저장(튜토리얼 구조 1)은 옛 흐름이 남아 있으므로 안내를 건너뛴다
+  const old = (r.tutV ?? 1) < 2;
   return {
     ...d,
     ...r,
@@ -167,9 +175,11 @@ function normalize(raw: unknown): SaveData {
     armory: Array.from(new Set([...d.armory, ...(r.armory ?? [])])).filter((id) => id in WEAPON_SLOT),
     startPrimary: WEAPON_SLOT[r.startPrimary ?? ''] === 'primary' && (r.armory ?? []).concat(d.armory).includes(r.startPrimary!) ? r.startPrimary! : d.startPrimary,
     startSecondary: WEAPON_SLOT[r.startSecondary ?? ''] === 'secondary' && (r.armory ?? []).concat(d.armory).includes(r.startSecondary!) ? r.startSecondary! : d.startSecondary,
-    tut: 3,
-    tutGo: true,
-    tutEquip: false,
+    tut: old ? 3 : (r.tut ?? 0),
+    tutGo: old ? true : !!r.tutGo,
+    tutOs: old ? true : !!r.tutOs,
+    introDone: old ? true : !!r.introDone,
+    tutV: 2,
   };
 }
 
