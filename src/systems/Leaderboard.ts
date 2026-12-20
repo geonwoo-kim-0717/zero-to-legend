@@ -82,7 +82,8 @@ async function api(path: string, init?: RequestInit): Promise<unknown> {
     const res = await fetch(`${URL_}/rest/v1/${path}`, {
       ...init,
       signal: ctl.signal,
-      headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+      // 예전 anon 키(eyJ…, JWT)는 Authorization에도 넣고, 새 publishable 키(sb_publishable_…)는 JWT가 아니라 apikey에만 넣는다
+      headers: { apikey: KEY, ...(KEY.startsWith('eyJ') ? { Authorization: `Bearer ${KEY}` } : {}), 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     });
     if (!res.ok) throw new Error(`leaderboard ${res.status}`);
     const txt = await res.text();

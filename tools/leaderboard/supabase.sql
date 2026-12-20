@@ -1,4 +1,4 @@
--- Zero to Legend 리더보드 (Supabase → SQL Editor에 통째로 붙여 넣고 Run)
+-- LOWLINE 리더보드 (Supabase → SQL Editor에 통째로 붙여 넣고 Run)
 -- 한 기기(player_id)당 최고 점수 한 줄. 브라우저는 표를 읽기만 하고, 쓰기는 submit_score 함수로만 한다.
 
 create table if not exists public.scores (

@@ -2,13 +2,16 @@
 
 1. https://supabase.com 에 가입하고 **New project**를 만든다 (지역: Northeast Asia (Seoul) 추천, DB 비밀번호는 아무거나 저장해 둔다).
 2. 왼쪽 **SQL Editor** → **New query**에 `tools/leaderboard/supabase.sql` 내용을 통째로 붙여 넣고 **Run**.
-3. **Project Settings → API**에서 두 값을 복사한다.
-   - Project URL (예: `https://abcdefgh.supabase.co`)
-   - Project API keys의 **anon public** 키 (`eyJ...`로 시작하는 긴 문자열). service_role 키는 절대 쓰지 않는다.
-4. 저장소 루트의 `.env`에 넣고 빌드한다.
+3. **Project Settings → API Keys**에서 두 값을 복사한다.
+   - Project URL (예: `https://abcdefgh.supabase.co`, Project Settings → Data API 에 있음)
+   - 공개 키: 새 프로젝트는 **Publishable key**(`sb_publishable_...`), 예전 프로젝트는 **anon public**(`eyJ...`). 둘 다 게임 코드에 들어가는 공개용 키다. **Secret key·service_role 키는 절대 쓰지 않는다.**
+4. GitHub 저장소 **Settings → Secrets and variables → Actions → Variables** 탭에 두 변수를 만든다. 다음 main 배포부터 리더보드가 켜진다.
+   - `SUPABASE_URL` = Project URL
+   - `SUPABASE_KEY` = 공개 키
+5. 내 컴퓨터에서 빌드할 때는 저장소 루트의 `.env`에 넣는다.
    ```
    VITE_SUPABASE_URL=https://abcdefgh.supabase.co
-   VITE_SUPABASE_ANON_KEY=eyJ...
+   VITE_SUPABASE_ANON_KEY=sb_publishable_...
    ```
 
 ## 구조

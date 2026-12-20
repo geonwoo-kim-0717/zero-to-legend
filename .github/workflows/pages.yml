@@ -23,6 +23,9 @@ jobs:
         env:
           # 게시자 ID는 .env.web 에 있음. 승인 후 저장소 Variables 에 AD_TEST=0 을 넣으면 실제 광고
           VITE_AD_TEST: ${{ vars.AD_TEST || '1' }}
+          # 리더보드 서버(Supabase). 저장소 Settings → Variables 의 SUPABASE_URL, SUPABASE_KEY. 없으면 이 기기 기록만 보인다
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
   deploy:
