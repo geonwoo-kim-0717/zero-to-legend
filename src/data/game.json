@@ -211,9 +211,10 @@
       "enrage": { "note": "체력이 at 아래로 내려가면 붉게 변하고 이동·돌진 ×mul, 공격 준비 1~2초", "at": 0.4, "mul": 1.3, "tint": "0xff7a7a" },
       "gregor": {
         "note": "그레고르 패턴. drop: 컨테이너 count개(분노 countRage)가 플레이어 주변 spread px 안에 떨어짐 — 바닥 그림자 warn초 예고 뒤 반경 radius에 피해 damage. sweep: 집게를 뒤로 뺀 채 aim초 동안 레이저가 쓸 자리를 예고한 뒤, swing초 동안 팔 훑기 그림 전체(뒤 → 몸 아래 → 앞)를 재생하며 손바닥에서 전완부 방향(midboss2_anim.json sweep.arm, 장마다 각도)으로 길이 range px 레이저를 쏨(끝이 닿는 바닥은 지져짐). 빔이 지나갈 때 피해 damage·밀려남 knock px",
-        "drop": { "count": 3, "countRage": 5, "spread": 110, "warn": 1.0, "radius": 36, "damage": 20, "height": 220, "stagger": 0.15 },
+        "throw": { "note": "컨테이너 던지기(분노): grab px 안에 떨어진 컨테이너(없으면 새로)를 집게로 끌어와 aim초 겨눔(lock초 전에 방향 고정) → swing초 휘두르며 speed로 던짐(최대 range px) → 지나는 길 radius에 피해 damage·밀려남 knock", "aim": 1.0, "lock": 0.25, "range": 380, "speed": 460, "swing": 0.4, "radius": 32, "damage": 22, "knock": 40, "grab": 280 },
+        "drop": { "stay": 5, "count": 3, "countRage": 5, "spread": 110, "warn": 1.0, "radius": 36, "damage": 20, "height": 220, "stagger": 0.15 },
         "sweep": { "range": 220, "aim": 0.7, "swing": 1.0, "damage": 18, "knock": 40 },
-        "magnet": { "note": "전자석 집게: 집게 끝에서 원뿔(angle도, 사거리 range px — 시트 fx_magnet_pull 길이와 같게) 예고 aim초(lockBefore초 전에 방향 고정) 뒤 pull초 동안 tick초마다 원뿔 안 플레이어를 집게 쪽으로 step px 끌어옴(대시 중 제외). stopDist px 안까지 오면 바로 끝나고 팔 훑기 콤보", "angle": 50, "range": 300, "aim": 0.8, "lockBefore": 0.25, "pull": 2.0, "tick": 0.1, "step": 8, "stopDist": 40 }
+        "magnet": { "note": "전자석 집게: 집게 끝에서 원뿔(angle도, 사거리 range px — 시트 fx_magnet_pull 길이와 같게) 예고 aim초(lockBefore초 전에 방향 고정) 뒤 pull초 동안 tick초마다 원뿔 안 플레이어를 집게 쪽으로 step px 끌어옴(대시 중 제외). stopDist px 안까지 오면 바로 끝나고 팔 훑기 콤보", "angle": 50, "range": 300, "aim": 0.8, "lockBefore": 0.25, "pull": 2.0, "tick": 0.1, "step": 8, "stopDist": 40, "box": { "note": "원뿔 안에 떨어져 있는 컨테이너도 speed로 끌려오며, 지나는 길 radius에 있으면 피해 damage", "speed": 230, "radius": 30, "damage": 14 } }
       },
       "anim": { "note": "동작별 프레임 그림(midboss2_<동작>_NN, src/data/midboss2_anim.json). scale은 bossScale에 곱하는 표시 배율, footY는 판정 중심에서 발까지(px)", "walkFps": 10, "scale": 0.77, "motionScale": {}, "footY": 36, "chargeWind": [0, 0], "chargeFlash": 0, "chargeRun": [0, 0], "chargeFlashTime": 0 }
     },
@@ -311,8 +312,8 @@
       "enrage": { "note": "체력이 at 아래로 내려가면 붉게 변하고 이동·돌진 ×mul, 디스플레이 섬광을 쓰기 시작함", "at": 0.5, "mul": 1.2, "tint": "0xffb0b0" },
       "android": {
         "note": "안드로이드 패턴. dash: 공통 돌진(조준 aimTime초 → chargeSpeed로 플레이어 너머 chargeOver px까지 베며 돌진). tp(순간이동 내려베기): 시작할 때 플레이어 자리를 잡아 반경 radius 빨간 원 예고, out초 동안 도약 자세로 지지직 흐려지며 떨어질 자리 쪽으로 dash px 튀어 나가다 사라짐 → gap초 안 보임(무적) → 표시 자리 위 lift px에서 appear초 동안 지지직 나타난 뒤(제목 로고식) air초 동안 내려벰 → 착지 반경 radius에 피해 damage, recover초 무릎 착지. clones(홀로그램 분신): cast초 손짓 뒤 count개(분노 countRage) 분신이 주위 spread px에 지지직 나타나 life초 동안 쫓아옴. flash(디스플레이 섬광): warn초 웅크려 얼굴 예고 → rise초 몸을 일으키며 고개를 듦 → 정면을 보는 장(faceFrame)에서 얼굴이 하얘지며 섬광이 얼굴에서 터짐 → 남은 장을 burst초(그동안 멈춤) → dark초 동안 화면이 어두워지고 플레이어 주위 hole px만 보임, 그동안 화면 가장자리에서 분신 count개가 달려듦",
-        "tp": { "out": 0.35, "dash": 70, "gap": 0.25, "appear": 0.3, "air": 0.35, "lift": 60, "radius": 46, "damage": 26, "recover": 0.6 },
-        "clones": { "cast": 1.0, "count": 3, "countRage": 5, "spread": 70, "life": 7 },
+        "tp": { "out": 0.35, "dash": 70, "gap": 0.25, "appear": 0.3, "air": 0.35, "lift": 60, "radius": 46, "damage": 26, "recover": 0.6, "rage": { "note": "분노: count번 잇는다. 사이 gap초, 2번째부터 시간 ×mul. 끝나면 bossStagger tp3초 빈틈", "count": 3, "gap": 0.15, "mul": 0.8 } },
+        "clones": { "cast": 1.0, "count": 3, "countRage": 5, "spread": 70, "life": 7, "dash": { "note": "본체가 돌진 베기를 하면 가까운 분신 max개도 delay초 간격으로 플레이어 너머 over px까지 돌진, 끝나면 rest초 멈춤", "max": 3, "delay": 0.25, "over": 40, "rest": 0.35 } },
         "flash": { "warn": 1.0, "rise": 0.4, "faceFrame": 10, "burst": 0.5, "dark": 3.0, "hole": 70, "count": 4 },
         "glitch": { "bands": 7, "shift": 9, "color1": "0xff3cf0", "color2": "0x3cf6ff" }
       },
@@ -768,11 +769,11 @@
       "weight": 0.6,
       "weight2": 0.9,
       "walk": 0.5,
-      "range": { "soft": 30, "kovac": { "charge": [0, 190], "slam": [190, 2000], "hook": [80, 260] }, "basili": { "stomp": [0, 160], "gatling": [60, 400] }, "gregor": { "drop": [0, 2000], "sweep": [0, 230] }, "android": { "dash": [0, 260], "tp": [0, 2000] }, "xm4": { "mg": [0, 220], "plasma": [0, 2000], "jump": [60, 2000], "missile": [100, 2000] } },
+      "range": { "soft": 30, "kovac": { "charge": [0, 190], "slam": [190, 2000], "hook": [80, 260] }, "basili": { "stomp": [0, 160], "gatling": [60, 400] }, "gregor": { "drop": [0, 2000], "sweep": [0, 230], "magnet": [70, 300] }, "android": { "dash": [0, 260], "tp": [0, 2000] }, "xm4": { "mg": [0, 220], "plasma": [0, 2000], "jump": [60, 2000], "missile": [100, 2000] } },
       "kovac": { "hookMiss": ["charge", "slam"], "slam": ["hook"] },
       "basili": { "charge": ["stomp"], "stomp": ["gatling"] },
-      "gregor": { "sweepMiss": ["drop"], "charge": ["sweep"], "magnet": ["sweep"] },
-      "android": { "flash": ["dash"], "clones": ["tp"], "tpMiss": ["dash"] },
+      "gregor": { "sweepMiss": ["drop"], "charge": ["sweep"], "magnet": ["sweep"], "drop": ["magnet"] },
+      "android": { "flash": ["dash"], "clones": ["dash", "tp"], "tpMiss": ["dash"] },
       "xm4": { "jump": ["mg", "plasma", "missile"], "mg": ["plasma", "jump", "missile"], "plasma": ["jump", "mg", "missile"], "missile": ["mg", "plasma", "jump"] },
       "maxChain": { "xm4": 3 }
     },
@@ -783,13 +784,13 @@
     "walkIdle": 0.5,
     "w": { "walk": 1, "charge": 0.95, "hook": 0.95, "slam": 0.9, "summon": 0.8 },
     "gregor": {
-      "note": "그레고르 점수 AI: 팔 훑기 0~sweepMax, 무한궤도 돌진 chargeMin~chargeMax, 컨테이너 낙하 dropMin부터(soft만큼 부드럽게), 전자석 magnetMin~magnetMax. 부하 소환은 코박과 같은 규칙(summonMin~summonMax)",
-      "range": { "sweepMax": 150, "chargeMin": 60, "chargeMax": 400, "dropMin": 1, "magnetMin": 150, "magnetMax": 290, "soft": 50 },
-      "w": { "sweep": 0.7, "charge": 0.67, "drop": 0.67, "summon": 0.5, "magnet": 0.7 }
+      "note": "그레고르 점수 AI: 팔 훑기 0~sweepMax, 무한궤도 돌진 chargeMin~chargeMax, 컨테이너 낙하 dropMin부터(soft만큼 부드럽게), 전자석 magnetMin~magnetMax. 컨테이너 던지기 throwMin~throwMax(분노에서만). 부하 소환은 코박과 같은 규칙(summonMin~summonMax)",
+      "range": { "sweepMax": 150, "chargeMin": 60, "chargeMax": 400, "dropMin": 1, "magnetMin": 150, "magnetMax": 290, "throwMin": 100, "throwMax": 380, "soft": 50 },
+      "w": { "sweep": 0.7, "charge": 0.67, "drop": 0.67, "summon": 0.5, "magnet": 0.7, "throw": 0.75 }
     },
     "android": {
       "note": "안드로이드 점수 AI: 돌진 베기 dashMin~dashMax, 순간이동 내려베기 tpMin부터(soft만큼 부드럽게, 도망칠수록 올라감). 분신·섬광은 지난번 뒤 cloneMin~cloneMax / flashMin~flashMax초에 걸쳐 준비됨. 섬광은 분노(체력 enrage.at 아래)에서만",
-      "range": { "dashMin": 60, "dashMax": 230, "tpMin": 150, "soft": 40 },
+      "range": { "dashMin": 0, "dashMax": 230, "tpMin": 150, "soft": 40 },
       "cloneMin": 10, "cloneMax": 16, "flashMin": 14, "flashMax": 22,
       "w": { "dash": 0.95, "tp": 0.8, "clones": 0.85, "flash": 0.9, "summon": 0.5 }
     },
@@ -834,8 +835,8 @@
   "bossStagger": {
     "note": "큰 공격이 빗나가면 빈틈: act[보스 id][공격]초 동안 멈추고 받는 피해 ×mul. 맞혔으면 빈틈 없이 콤보로 이어진다. 빈틈이 난 공격 뒤에는 콤보가 열리지 않음. always에 적은 공격은 맞혔어도 빈틈이 난다",
     "mul": 1.2,
-    "always": ["focus"],
-    "act": { "midboss": { "charge": 0.7, "slam": 1 }, "boss": { "charge": 1, "focus": 1.5 }, "midboss2": { "charge": 0.8 }, "boss2": { "jump": 1 }, "midboss3": { "dash": 0.8 } }
+    "always": ["focus", "tp3"],
+    "act": { "midboss": { "charge": 0.7, "slam": 1 }, "boss": { "charge": 1, "focus": 1.5 }, "midboss2": { "charge": 0.8, "throw": 0.9 }, "boss2": { "jump": 1 }, "midboss3": { "dash": 0.8, "tp3": 1.5 } }
   },
   "bossArrow": { "note": "보스 돌진 예고 홀로그램 화살표: 길이는 실제 돌진 거리. alpha(여기에 bossMarkAlpha를 곱함), color 바탕·edge 테두리 색, width 띠 굵기, head 화살촉 길이(px)", "alpha": 0.6, "color": "0xff2a3a", "edge": "0xffa8b0", "width": 10, "head": 20 },
   "cityNote": "1챕터 도시 시안 (사용자 결정): 도로망·구조물 배치 규칙(src/systems/CityMap.ts), 구조물이 플레이어·적·탄을 막음. 엔진 조명(노멀맵)은 바닥·도로·구조물에만, 빛은 총·미사일·폭발·간판. ambient = 빛이 없는 곳의 밝기 (사용자 결정: 너무 어두워 바닥 빛과 끊겨 보여 #5c5a78 → #7c7a96), stationTint = 가게 컨테이너 몸체 밝기 (조명을 안 받으므로 앞 바닥 빛과 어울리게 바탕보다 조금 밝게)",

@@ -136,7 +136,7 @@ export function pickBasili(s: BasiliSense): { act: BasiliAct; scores: Record<Bas
 }
 
 // ─── 그레고르(2챕터 중간보스) ───
-export type GregorAct = 'walk' | 'charge' | 'sweep' | 'drop' | 'summon' | 'magnet';
+export type GregorAct = 'walk' | 'charge' | 'sweep' | 'drop' | 'summon' | 'magnet' | 'throw';
 
 export interface GregorSense {
   d: number;
@@ -175,7 +175,7 @@ function pickMixed<A extends string>(scores: Record<A, number>, current: A, last
   if (!M || combo || !attacks.includes(act)) return act;
   const walk = scores['walk' as A];
   const top = Math.max(...attacks.map((a) => scores[a]));
-  const lastAtk = last?.replace(/Miss$/, '');
+  const lastAtk = last?.replace(/(Miss|3)$/, '');
   const cands = attacks.filter((a) => scores[a] > walk && scores[a] >= top * M.ratio).map((a) => ({ a, w: scores[a] * (a === lastAtk ? M.repeat : 1) }));
   const sum = cands.reduce((s, c) => s + c.w, 0);
   if (sum <= 0) return act;
@@ -199,13 +199,15 @@ export function pickGregor(s: GregorSense): { act: GregorAct; scores: Record<Gre
   const summon = ramp(s.sinceSummon, B.summonMin, B.summonMax) * (1 - s.minions) ** 1.5 * Z.w.summon;
   // 전자석 집게: 팔 훑기에 안 닿는 중간~먼 거리, 도망칠수록 올라감 (끌어온 뒤 팔 훑기 콤보)
   const magnet = band(s.d, R.magnetMin, R.magnetMax, R.soft) * ready * (0.7 + 0.3 * s.fleeing) * Z.w.magnet;
+  // 컨테이너 던지기: 분노에서만, 중간~먼 거리
+  const toss = s.p2 ? band(s.d, R.throwMin, R.throwMax, R.soft) * ready * (0.8 + 0.2 * opening) * Z.w.throw : 0;
   const cb = s.combo ?? [];
   const walk = (cb.length ? B.combo.walk : B.walkBase + B.walkIdle * (1 - ready)) * B.w.walk;
-  const scores: Record<GregorAct, number> = { walk: clamp01(walk), charge: clamp01(charge), sweep: clamp01(sweep), drop: clamp01(drop), summon: clamp01(summon), magnet: clamp01(magnet) };
+  const scores: Record<GregorAct, number> = { walk: clamp01(walk), charge: clamp01(charge), sweep: clamp01(sweep), drop: clamp01(drop), summon: clamp01(summon), magnet: clamp01(magnet), throw: clamp01(toss) };
   const C = s.p2 ? B.combo.weight2 : B.combo.weight;
   const CR = B.combo.range.gregor as Record<string, number[]>;
   for (const a of cb as GregorAct[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C));
-  const act = pickMixed(scores, s.current, s.last, cb.length > 0, ['sweep', 'charge', 'drop', 'magnet'] as const);
+  const act = pickMixed(scores, s.current, s.last, cb.length > 0, ['sweep', 'charge', 'drop', 'magnet', 'throw'] as const);
   return { act, scores };
 }
 
