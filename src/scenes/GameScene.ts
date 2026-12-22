@@ -7566,7 +7566,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** XM-4 플라즈마 탄: 착탄점, 예고 남은 시간, 날아가는 중(포구에서 출발점), 터졌는지 */
   private plasmaShells: { x: number; y: number; t: number; fx: number; fy: number; hit: boolean; warn?: Phaser.GameObjects.Image; bolt?: Phaser.GameObjects.Image }[] = [];
   /** XM-4 그림 겹 (아래·뒷다리·앞다리·기관총 반사광). 몸통은 보스 스프라이트 */
-  private xmLayers: { under: Phaser.GameObjects.Image; back: Phaser.GameObjects.Image; front: Phaser.GameObjects.Image; leg: Phaser.GameObjects.Image; lit: Phaser.GameObjects.Image } | null = null;
+  private xmLayers: { under: Phaser.GameObjects.Image; back: Phaser.GameObjects.Image; front: Phaser.GameObjects.Image; leg: Phaser.GameObjects.Image; foot: Phaser.GameObjects.Image; lit: Phaser.GameObjects.Image } | null = null;
   private xmWalkPh = 0;
   /** XM-4 몸통 동작: 포탑 상승(rise)·하강(lower)·2페이즈 전개(deploy) 재생 시간, 재생 fps, 02 방향으로 돌리는 중인지, 등장 상승·전개를 했는지 */
   private xmAnimT = 0;
@@ -7786,23 +7786,26 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const bx = b.x + sx;
     if (!this.xmLayers) {
       const mk = (depth: number) => this.add.image(0, 0, 'boss2_under_00').setDepth(depth);
-      this.xmLayers = { under: mk(11.96), back: mk(11.97), front: mk(12.02), leg: mk(12.03).setTexture('boss2_stab_leg').setVisible(false), lit: mk(12.01).setVisible(false) };
+      this.xmLayers = { under: mk(11.96), back: mk(11.97), front: mk(12.02), leg: mk(12.03).setTexture('boss2_stab_leg').setVisible(false), foot: mk(12.025).setTexture('boss2_stab_foot').setVisible(false), lit: mk(12.01).setVisible(false) };
     }
     const L = this.xmLayers;
     // 하체: 늘 왼쪽을 봄(좌우 반전). 점프 중(내리기·도약·공중·착지·다시 올리기)엔 뛰는 방향
     // 몸통: 등장 중, 1페이즈 점프의 뚜껑 닫힌·상승 그림은 하체와 같이 반전. 포탑 방향 그림은 반전하지 않음 (방향 그림이 따로 있음)
     const entering = ph === 'walkIn' || (ph === 'rise' && this.xmEntering);
     const jumping = ph === 'lower' || ph === 'leap' || ph === 'air' || ph === 'slam' || (ph === 'rise' && this.xmJumpRise);
-    const legFlip = entering ? true : jumping ? this.xmJumpFlip : true;
+    // 다리 찍기: 찍는 다리가 목표 쪽에 오도록 하체를 그쪽으로
+    const legFlip = entering ? true : jumping ? this.xmJumpFlip : ph === 'stab' ? this.bossDir.x >= 0 : true;
     const ox0 = art.origin.legsCanvas[0] / art.canvas.legs[0];
     const ox = legFlip ? 1 - ox0 : ox0;
     const oy = art.origin.legsCanvas[1] / art.canvas.legs[1];
     L.under.setTexture(`boss2_under_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx, foot).setVisible(true);
     L.back.setTexture(`boss2_legs_back_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx, foot).setVisible(true);
-    // 다리 찍기: 맨 앞 다리 하나만(boss2_stab_leg, 걷기 0번 장에서 떼어 냄) 고관절을 축으로 들었다가 찍는 자리로 내리꽂는다
+    // 다리 찍기: 맨 앞 다리 하나만(걷기 0번 장에서 떼어 냄) 들었다가 찍는 자리로 내리꽂는다.
+    // 다리(boss2_stab_leg)는 고관절을 축으로 조금만 기울고, 발(boss2_stab_foot)은 발목에 붙어 늘 수평
     const stab = ph === 'stab' && this.textures.exists('boss2_stab_leg');
     L.front.setTexture(stab ? 'boss2_stab_rest' : `boss2_legs_front_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx, foot).setVisible(true);
     L.leg.setVisible(stab);
+    L.foot.setVisible(stab);
     if (stab) {
       const S = xz.stab;
       const HIP = [60, 80];
@@ -7812,17 +7815,27 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const hy = foot + HIP[1] - art.origin.legsCanvas[1];
       const left = this.bossTimer - S.recover;
       const sd = Math.sign(this.xmStab.x - hx) || 1;
-      // 찍는 각도: 고관절에서 찍는 자리까지 (최대 50도), 모자란 거리는 다리를 조금 밀어 채운다
-      const hit = Math.min(0.87, Math.abs(Math.atan2(this.xmStab.x - hx, Math.max(20, this.xmStab.y - hy)))) * sd;
-      const push = Phaser.Math.Clamp(this.xmStab.x - hx - Math.sin(hit) * 43, -16, 16);
+      const ANKLE = [57, 111];
+      const len = ANKLE[1] - HIP[1];
+      const TILT = 0.3;
+      // 발이 갈 거리: 기울기(최대 TILT)와 다리를 미는 거리(최대 22px)로 나눠 채운다
+      const reach = Math.abs(this.xmStab.x - hx);
+      const hit = Math.min(TILT, Math.asin(Math.min(1, reach / 2 / len)));
+      const push = Math.min(22, Math.max(0, reach - Math.sin(hit) * len));
       // 들기(예고) → 내리꽂기(마지막 0.08초) → 버팀 → 제자리
       const up = Phaser.Math.Clamp((1 - left / S.aim) * 1.8, 0, 1);
       const dn = Phaser.Math.Clamp(1 - left / 0.08, 0, 1);
       const back = Phaser.Math.Clamp(1 - this.bossTimer / 0.15, 0, 1);
-      const rot = Phaser.Math.Linear(-0.35 * sd * up, hit, dn) * (1 - back);
-      const px = push * dn * (1 - back);
-      const py = Phaser.Math.Linear(-20 * up, 0, dn);
-      L.leg.setOrigin((legFlip ? cw - HIP[0] : HIP[0]) / cw, HIP[1] / ch).setFlipX(legFlip).setPosition(hx + px, hy + py).setRotation(-rot);
+      const rot = -sd * hit * (0.4 * up * (1 - dn) + dn) * (1 - back);
+      const px = hx + sd * push * (0.35 * up * (1 - dn) + dn) * (1 - back);
+      const py = hy - 22 * up * (1 - dn);
+      L.leg.setOrigin((legFlip ? cw - HIP[0] : HIP[0]) / cw, HIP[1] / ch).setFlipX(legFlip).setPosition(px, py).setRotation(rot);
+      // 발목 자리 = 고관절에서 다리 축을 돌린 끝
+      const ax = (ANKLE[0] - HIP[0]) * m;
+      L.foot
+        .setOrigin((legFlip ? cw - ANKLE[0] : ANKLE[0]) / cw, ANKLE[1] / ch)
+        .setFlipX(legFlip)
+        .setPosition(px + ax * Math.cos(rot) - len * Math.sin(rot), py + ax * Math.sin(rot) + len * Math.cos(rot));
     }
     // 몸통: 포탑 상승·하강(1페이즈 점프 앞뒤, 등장)·2페이즈 전개 동작, 1페이즈 점프 중엔 뚜껑 닫힘, 그 밖엔 포탑 방향 그림
     const dir = String(this.xmDir()).padStart(2, '0');
@@ -7860,7 +7873,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     } else L.lit.setVisible(false);
     // 피격 번쩍임 등 몸통 색을 다리에도
     const tint = b.sprite.isTinted ? b.sprite.tintTopLeft : null;
-    for (const o of [L.under, L.back, L.front, L.leg]) {
+    for (const o of [L.under, L.back, L.front, L.leg, L.foot]) {
       if (tint !== null) o.setTint(tint);
       else o.clearTint();
       o.setAlpha(b.sprite.alpha);
