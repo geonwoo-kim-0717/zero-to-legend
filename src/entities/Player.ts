@@ -46,6 +46,8 @@ const AIM_HOLD = 0.6;
 /** 이 속도 비율(기본 이동 속도 = 1)부터 전력 질주 자세, 출발 뒤 이만큼(초)은 중간 달리기 */
 const SPRINT_AT = 0.85;
 const SPRINT_WAIT = 0.25;
+/** 조작 세기가 이 아래면 걷기. 걷는 보폭으로는 이보다 빠르면 종종걸음이 된다 */
+const WALK_BELOW = 0.35;
 
 /** 8방향 이름: 화면 각도 45도 단위 (0 = 동쪽, 시계 방향) */
 const DIR8_NAMES = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
@@ -234,9 +236,9 @@ export class Player {
     if (!go) return this.gait;
     let want: Gait = 'jog';
     if (this.dashing || this.runFast) want = 'run';
-    else if (this.moveMag <= (this.anim!.walkBelow ?? 0.5)) want = 'walk';
+    else if (this.moveMag <= WALK_BELOW) want = 'walk';
     else if (speedMul >= SPRINT_AT - (this.gait === 'run' ? 0.07 : 0) && this.goT > SPRINT_WAIT) want = 'run';
-    const air = this.runPhase % 0.5 > 0.34;
+    const air = this.runPhase % 0.5 > 0.37;
     if (first || air || this.dashing || want === 'walk' || this.gait === 'walk') this.gait = want;
     return this.gait;
   }

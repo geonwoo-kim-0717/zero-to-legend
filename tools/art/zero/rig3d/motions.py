@@ -40,41 +40,63 @@ def cyc(keys, t):   # 주기 보간 (Catmull-Rom)
 # 달리기·걷기: 디딘 발은 앞꿈치를 바닥에 붙여 두고(바닥은 몸 속도와 똑같이 뒤로 흐른다) IK로 다리를 푼다.
 # st 딛는 비율, T 딛는 동안 바닥 이동(그림 px), y0 앞에 딛는 자리, hip (평균 높이, 출렁임), sw 공중 구간 발목 열쇠 자세 [(u, 앞뒤 더하기, 높이, 각도)]
 GAIT = {
- 'run': dict(n=24, st=.22, T=30, y0=-14, hip=(-3.4, 2.0), hy=11, wid=.52, kh=.05, lw=.92 if G else .96, off=62),
- 'jog': dict(n=24, st=.33, T=28, y0=-12.5, hip=(-2.9, 1.4), hy=9, wid=.52, kh=.05, lw=.92 if G else .96, off=54),
- 'walk': dict(n=24, st=.54, T=28, y0=-12.5, hip=(-3.2, .7), hy=6, wid=.75, kh=.12, lw=.97, off=46)}
+ 'run': dict(n=24, fwd=6, st=.33, T=32, y0=-14, hip=(-3.4, .8), hy=11, wid=.52, kh=.05, lw=.92 if G else .96, off=62, heel=6),
+ 'jog': dict(n=24, fwd=4, st=.36, T=29, y0=-13, hip=(-2.9, 1.0), hy=9, wid=.52, kh=.05, lw=.92 if G else .96, off=58, heel=10),
+ 'walk': dict(n=24, fwd=2, st=.58, T=34, y0=-14.5, hip=None, hy=7, wid=.75, kh=.12, lw=.97, off=40, heel=20, shear=.5)}
 STRIDE = {k: g['T']/g['st'] for k, g in GAIT.items()}   # 한 바퀴에 몸이 가는 거리 (그림 px)
 SHEAR = (1-math.sin(TILT))/math.cos(TILT)/ZS            # 게임 바닥은 위에서 본 평면: 화면 위아래로도 1:1로 움직이게 발 높이를 옮긴다
 sm = lambda x: max(0, min(1, x))**2*(3-2*max(0, min(1, x)))
 def ankle(g, u, m):
-    """딛는 동안(u 0~1)의 발목: 앞꿈치는 정확히 T만큼 뒤로 간다 -> (앞뒤, 높이, 각도, 앞꿈치 앞뒤)"""
-    ball = g['y0']+m-5+g['T']*u; a = g['off']*sm((u-.5)/.5)-9*(1-sm(u/.25)); th = math.radians(40+max(a, 0)); return ball+6.5*math.cos(th), .82+6.5*math.sin(th), a, ball
-def legs(kind, t, d):
+    """딛는 동안(u 0~1)의 발목 -> (앞뒤, 높이, 각도, 앞꿈치 앞뒤, 뒤꿈치로만 딛는지). 뒤꿈치로 받고(heel) 발바닥을 붙였다가 앞꿈치로 민다(off). 바닥에 닿은 점은 정확히 T만큼 뒤로 간다"""
+    ball = g['y0']+m-5+g['T']*u; b = g['heel']*(1-sm(u/.17)); a = g['off']*sm((u-.55)/.45)
+    if b > 0: h = math.radians(b); return ball+4.98+3.6-(3.6*math.cos(h)-5*math.sin(h)), 5*math.cos(h)+3.6*math.sin(h), -b, ball, b > 3
+    th = math.radians(40+a); return ball+6.5*math.cos(th), .82+6.5*math.sin(th), a, ball, False
+def legs(kind, t, d, hip=None):
     g = GAIT[kind]; c = math.cos(math.radians(YAW[d])); st = g['st']; run = kind != 'walk'; jog = kind == 'jog'
-    m = (10 if c > 0 else 8)*c if run else (9 if c > 0 else 4)*c; p = dict(kh=g['kh'], lw=g['lw'], ct={})
+    m = (10 if c > 0 else 8)*c if run else (4.5 if c > 0 else 2)*c; m += g['fwd']*(1-c*c);   # fwd: 디디는 자리를 뒤로 옮겨 무게를 앞에 싣는다
+    p = dict(kh=g['kh'], lw=g['lw'], ct={})
     for k, o in (('R', 0), ('L', .5)):
         ph = (t+o) % 1; s = -1 if k == 'R' else 1; an = J['an'+k]
-        if ph < st: y, zz, a, ball = ankle(g, ph/st, m); zz += ball*c*SHEAR; p['ct'][k] = ball
+        if ph < st: y, zz, a, ball, hl = ankle(g, ph/st, m); zz += ball*c*SHEAR*g.get('shear', 1); p['ct'].update({} if hl else {k: ball}); p['tb'+k] = max(0, a)
         else:
-            u = (ph-st)/(1-st); e = .012; P0, P1 = ankle(g, 1, m), ankle(g, 0, m); v = g['T']/st*(1-st)
-            K = ([(0, P0[0], P0[1], P0[2]), (.22, P0[0]+5-max(0, m)*.6, 15, 76), (.45, 6+m*.3, 19, 76), (.7, -5+m*.5, 14.5, 26), (.88, P1[0]-2.5, 9, -6), (1, P1[0], P1[1], P1[2])] if jog else [(0, P0[0], P0[1], P0[2]), (.2, P0[0]+9-max(0, m)*.9, 19, 96), (.42, 9+m*.25, 24.5, 98), (.66, -7+m*.4, 19, 38), (.87, P1[0]-4.5, 10.5, -6), (1, P1[0], P1[1], P1[2])] if run else
-                 [(0, P0[0], P0[1], P0[2]), (.25, P0[0]+2, 11.5, 52), (.5, 1+m*.5, 10, 26), (.78, P1[0]-1, 7.5, -8), (1, P1[0], P1[1], P1[2])])
+            u = (ph-st)/(1-st); p['tb'+k] = g['off']*(1-sm(u/.2)); P0, P1 = ankle(g, 1, m), ankle(g, 0, m); v = g['T']/st*(1-st)
+            K = ([(0, P0[0], P0[1], P0[2]), (.2, P0[0]+2.5-max(0, m)*.4, 12.5, 76), (.42, 8+m*.3, 19.5, 84), (.7, -6+m*.5, 14, 26), (.86, P1[0]-4.5, 9, -16), (1, P1[0], P1[1], P1[2])] if jog else [(0, P0[0], P0[1], P0[2]), (.18, P0[0]+3-max(0, m)*.4, 15, 90), (.42, 8+m*.25, 23, 98), (.68, -9+m*.3, 18.5, 36), (.87, P1[0]-4.5, 9.5, -10), (1, P1[0], P1[1], P1[2])] if run else
+                 [(0, P0[0], P0[1], P0[2]), (.22, P0[0]-1.5, 9.4, 40), (.5, m*.5, 7.4, 10), (.8, P1[0]-1.2, 6.8, -16), (1, P1[0], P1[1], P1[2])])
             i = next(q for q in range(len(K)-1) if u <= K[q+1][0]); q0, q1 = K[i], K[i+1]; w = (u-q0[0])/(q1[0]-q0[0]); out = []
             for q in (1, 2, 3):
                 def tg(n_):   # 끝점 기울기: 딛고 떼는 순간은 바닥 속도에 맞춰 튀지 않게
                     if n_ in (0, len(K)-1): return v*.5 if q == 1 else 0
                     return (K[n_+1][q]-K[n_-1][q])/(K[n_+1][0]-K[n_-1][0])
                 h = q1[0]-q0[0]; out.append((2*w**3-3*w*w+1)*q0[q]+(w**3-2*w*w+w)*h*tg(i)+(-2*w**3+3*w*w)*q1[q]+(w**3-w*w)*h*tg(i+1))
-            y, zz, a = out; sh = 1-.75*math.sin(math.pi*u) if run else 1-.4*math.sin(math.pi*u); zz += (y-5)*c*SHEAR*sh
+            y, zz, a = out; sh = 1-.75*math.sin(math.pi*u) if run else 1-.4*math.sin(math.pi*u); zz += (y-5)*c*SHEAR*sh*g.get('shear', 1)
         p['f'+k] = (-s*abs(an.x)*(1-g['wid']), y-an.y, zz-an.z); p['fp'+k] = a; p['fy'+k] = -s*6
+    if not run and hip is None: return p
+    if not run: p['hip'] = (0, 0, hip); p['hy'] = hyaw(g, t); return p
     p['hip'] = (0, 0, g['hip'][0] - 2.4*max(0, c) - g['hip'][1]*math.cos(4*math.pi*(t-st/2))); p['hy'] = -g['hy']*math.cos(2*math.pi*(t-.03)); return p
+hyaw = lambda g, t: -g['hy']*math.cos(2*math.pi*(t-.03))
+def flex(u):   # 걷기: 디딘 다리의 무릎 굽힘(도). 닿을 때 거의 펴고, 살짝 받아 준 뒤 다시 펴고, 뗄 때만 굽힌다
+    pts = [(0, 4), (.18, 12), (.5, 5), (.75, 6), (1, 30)]; i = next(i for i in range(4) if u <= pts[i+1][0]); a, b = pts[i], pts[i+1]; return a[1]+(b[1]-a[1])*sm((u-a[0])/(b[0]-a[0]))
+def walk(d, n=24):
+    """골반 높이를 정해 두지 않고, 디딘 다리가 flex만큼만 굽는 높이로 매 순간 맞춘다 (가운데에서 높고 두 발이 닿을 때 낮다)"""
+    g = GAIT['walk']; N = 96; need = []
+    for i in range(N):
+        t = i/N; p = legs('walk', t, d); top = 99; Rh = rot(hyaw(g, t))
+        for k, o in (('R', 0), ('L', .5)):
+            ph = (t+o) % 1; th = J['hips'] + Rh @ (J['th'+k]-J['hips']); an = J['an'+k]+V(p['f'+k]); A, B = (J['kn'+k]-J['th'+k]).length, (J['an'+k]-J['kn'+k]).length
+            if ph < g['st']: f = flex(ph/g['st'])
+            elif ph > .9: f = 8   # 닿기 직전에도 무릎을 편다
+            else: continue
+            D = math.sqrt(A*A+B*B+2*A*B*math.cos(math.radians(f))); h = D*D-(th.x-an.x)**2-(th.y-an.y)**2; top = min(top, an.z+math.sqrt(max(1, h))-th.z)
+        need.append(top)
+    G_ = [math.exp(-(j/5)**2/2) for j in range(-14, 15)]; W = sum(G_); z = [sum(need[(i+j-14) % N]*G_[j] for j in range(29))/W for i in range(N)]
+    return [legs('walk', i/n, d, z[i*N//n]) for i in range(n)]
 def arms(t, run, jog=False):
     c = math.cos(2*math.pi*(t+.02)); q = {}   # c=1: 오른발 앞 -> 오른팔 뒤, 왼팔 앞
     for k, s, w in (('R', -1, -c), ('L', 1, c)):
         f = (w+1)/2
-        a, b = (V((s*11.4, 7.5, 42)), V((s*5.5, -13, 49.5))) if jog else (V((s*11.4, 8.5, 45)), V((s*5.5, -14.5, 53))) if run else (V((s*13.6, 5.5, 37.5)), V((s*11.5, -8, 40)))
+        a, b = (V((s*11.4, 7.5, 42)), V((s*5.5, -13, 49.5))) if jog else (V((s*11.4, 8.5, 45)), V((s*5.5, -14.5, 53))) if run else (V((s*13.2, 7, 38)), V((s*10.8, -12, 41)))
         q[k] = a.lerp(b, f) + V((0, 0, -math.sin(math.pi*f)*(2 if run else 1))); q['e'+k] = (s*(.3 if run else .55), 1, -.35)
-    q['cy'] = (-13 if run else -6)*c; q['cp'] = (11 if jog else 21) if run else 3; return q
+    q['cy'] = (-13 if run else -6)*c; q['cp'] = (11 if jog else 21) if run else 5; return q
 def U(w, p, **k): d = dict(p); d.update(k); d['wp'] = w; return d
 # 무기별 상체 자세 (엉덩이 고정). wp: [(무기, 손, 방향, 손 기준 이동)]
 F = V((0, -1, .02))
@@ -103,5 +125,5 @@ def leaned(p):
         if k in p: q[k] = o + rot(0, LEAN) @ (V(p[k])-o) + V((0, 0, 2.5))
     return q
 for k_ in ('smartPistol', 'shotgun', 'railgun', 'mantisBlade', 'monowire', 'arcCoil', 'throw', 'device'): UP[k_+'R'] = [leaned(p) for p in UP[k_]]
-LO = {'run': lambda d: [legs('run', i/24, d) for i in range(24)], 'jog': lambda d: [legs('jog', i/24, d) for i in range(24)], 'walk': lambda d: [legs('walk', i/24, d) for i in range(24)],
+LO = {'run': lambda d: [legs('run', i/24, d) for i in range(24)], 'jog': lambda d: [legs('jog', i/24, d) for i in range(24)], 'walk': lambda d: walk(d),
       'stand': [dict(hip=(0, .3, -2), fR=(-1.2, 4, 0), fL=(1.2, -4, 0), fyR=-22)]}

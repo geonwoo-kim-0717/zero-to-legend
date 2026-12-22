@@ -24,8 +24,9 @@ J = dict(hips=V((0, 0, 37)), spine=V((0, 0, 42)), chest=V((0, 0, 49)), neck=V((0
 for s, k in ((-1, 'R'), (1, 'L')):          # 정면(-Y)을 볼 때 캐릭터의 오른손 = 화면 왼쪽(-X)
     J['sh'+k] = V((s*sx, S['sy']+S['by'], S['sz'])); J['el'+k] = V((s*(sx+2.6), 1.2, 46)); J['wr'+k] = V((s*(sx+4), -.6, 36.5)); J['ha'+k] = V((s*(sx+4.4), -1.2, 32))
     J['th'+k] = V((s*4.6, 0, 36)); J['kn'+k] = V((s*S['kx'], -.8, 21)); J['an'+k] = V((s*S['ax'], .8, 5)); J['to'+k] = V((s*8.4, -6, 2))
+for k in 'RL': d_ = J['to'+k]-J['an'+k]; d_.z = 0; J['ba'+k] = V((J['an'+k].x, J['an'+k].y, .8)) + d_.normalized()*4.9   # 중족골(앞꿈치) 관절: 뒤꿈치가 들려도 발가락은 바닥에 남는다
 BN = [('hips', 'hips', 'spine', None), ('spine', 'spine', 'chest', 'hips'), ('chest', 'chest', 'neck', 'spine'), ('neck', 'neck', 'headt', 'chest')]
-for k in 'RL': BN += [('ua'+k, 'sh'+k, 'el'+k, 'chest'), ('fa'+k, 'el'+k, 'wr'+k, 'ua'+k), ('hd'+k, 'wr'+k, 'ha'+k, 'fa'+k), ('ut'+k, 'th'+k, 'kn'+k, 'hips'), ('sn'+k, 'kn'+k, 'an'+k, 'ut'+k), ('ft'+k, 'an'+k, 'to'+k, 'sn'+k)]
+for k in 'RL': BN += [('ua'+k, 'sh'+k, 'el'+k, 'chest'), ('fa'+k, 'el'+k, 'wr'+k, 'ua'+k), ('hd'+k, 'wr'+k, 'ha'+k, 'fa'+k), ('ut'+k, 'th'+k, 'kn'+k, 'hips'), ('sn'+k, 'kn'+k, 'an'+k, 'ut'+k), ('ft'+k, 'an'+k, 'to'+k, 'sn'+k), ('tb'+k, 'ba'+k, 'to'+k, 'ft'+k)]
 ad = bpy.data.armatures.new('rig'); arm = bpy.data.objects.new('rig', ad); sc.collection.objects.link(arm)
 bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
 for n, a, b, p in BN:
@@ -143,9 +144,11 @@ mesh('logo', [b(x, zc+y) for x, y in out3] + [b(x*.42, zc+(y-.27)*.42) for x, y 
 for s, k in ((-1, 'R'), (1, 'L')):
     A, K, N = J['th'+k], J['kn'+k], J['an'+k]; L = lambda a, b, t: a.lerp(b, t); r = .95 if G else 1.0; t, n, f = 'ut'+k, 'sn'+k, 'ft'+k
     strap = lambda a, s=s: 'logo' if 60 < a*s < 100 else 'pants'
-    loft('leg'+k, [(L(A, K, -.12), 3.6*S['rt'], 4.4*S['rt'], 'pants', {'hips': .7, t: .3}), (L(A, K, .1), 5.1*S['rt'], 6.0*S['rt'], 'pants', {'hips': .3, t: .7}), (L(A, K, .42), 5.2*S['rt'], 6.0*S['rt'], 'pants', {t: 1}), (L(A, K, .5), 5.1*S['rt'], 5.2*S['rt'], strap, {t: 1}), (L(A, K, .62), 5.1*S['rt'], 5.2*S['rt'], strap, {t: 1}), (L(A, K, .7), 4.8*S['rt'], 4.9*S['rt'], 'pants2', {t: 1}), (L(A, K, .88), 4.5*S['rt'], 4.6*S['rt'], 'pants', {t: .8, n: .2}), (K, 4.4*S['rn'], 4.6*S['rn'], 'pants2', {t: .5, n: .5}), (L(K, N, .14), 4.8*S['rn'], 5.2*S['rn'], 'pants', {t: .2, n: .8}), (L(K, N, .4), 5.3*S['rn'], 5.7*S['rn'], 'pants', {n: 1}), (L(K, N, .58), 5.0*S['rn']*S['an'], 5.3*S['rn']*S['an'], 'pants2', {n: 1}), (L(K, N, .68), 3.4*S['rn']*S['an'], 3.5*S['rn']*S['an'], 'belt', {n: 1}), (L(K, N, .72), 3.6*S['rn']*S['an'], 3.8*S['rn']*S['an'], 'boot', {n: 1}), (L(K, N, .95), 3.6*S['rn']*S['an'], 4.0*S['rn']*S['an'], 'boot', {n: .6, f: .4}), (N+V((0, 0, -2)), 3.6*S['rn']*S['an'], 4.2*S['rn']*S['an'], 'boot', {f: 1})], seg=20)
+    loft('leg'+k, [(L(A, K, -.12), 3.6*S['rt'], 4.4*S['rt'], 'pants', {'hips': .7, t: .3}), (L(A, K, .1), 5.1*S['rt'], 6.0*S['rt'], 'pants', {'hips': .3, t: .7}), (L(A, K, .42), 5.2*S['rt'], 6.0*S['rt'], 'pants', {t: 1}), (L(A, K, .5), 5.1*S['rt'], 5.2*S['rt'], strap, {t: 1}), (L(A, K, .62), 5.1*S['rt'], 5.2*S['rt'], strap, {t: 1}), (L(A, K, .7), 4.8*S['rt'], 4.9*S['rt'], 'pants2', {t: 1}), (L(A, K, .88), 4.5*S['rt'], 4.6*S['rt'], 'pants', {t: .8, n: .2}), (K, 4.4*S['rn'], 4.6*S['rn'], 'pants2', {t: .5, n: .5}), (L(K, N, .14), 4.8*S['rn'], 5.2*S['rn'], 'pants', {t: .2, n: .8}), (L(K, N, .4), 5.3*S['rn'], 5.7*S['rn'], 'pants', {n: 1}), (L(K, N, .5), 5.0*S['rn']*S['an'], 5.3*S['rn']*S['an'], 'pants2', {n: 1}), (L(K, N, .6), 3.6*S['rn']*S['an'], 3.7*S['rn']*S['an'], 'belt', {n: 1}), (L(K, N, .7), 2.9*S['rn']*S['an'], 3.0*S['rn']*S['an'], 'belt', {n: 1}), (L(K, N, .84), 2.7*S['rn']*S['an'], 2.8*S['rn']*S['an'], 'belt', {n: 1})], seg=20)
     d = (J['to'+k]-N); d.z = 0; d.normalize(); c0 = V((N.x, N.y, 0))
-    loft('boot'+k, [(c0-d*3.6+V((0, 0, 2.6)), 2.4, 2.4, 'boot', {f: 1}, V((0, -1, 0))), (c0-d*2.5+V((0, 0, 2.9)), 3.5, 2.9, 'boot', {f: 1}, V((0, -1, 0))), (c0+d*1.5+V((0, 0, 2.9)), 3.7, 2.9, 'boot', {f: 1}, V((0, -1, 0))), (c0+d*5.5+V((0, 0, 2.2)), 3.9, 2.2, 'boot', {f: 1}, V((0, -1, 0))), (c0+d*9+V((0, 0, 1.5)), 2.6, 1.5, 'boot', {f: 1}, V((0, -1, 0)))], seg=16, pw=2.8)
+    # 부츠 (원본: 발목 위까지 올라오는 목 + 앞코로 갈수록 낮아지는 쐐기). bootsh = 목, boot = 발
+    loft('bootsh'+k, [(L(K, N, .76), 2.75, 2.9, 'boot', {n: 1}), (L(K, N, .79), 3.05, 3.25, 'boot', {n: 1}), (L(K, N, .84), 2.9, 3.1, 'boot', {n: .85, f: .15}), (L(K, N, .97), 2.9, 3.3, 'boot', {n: .4, f: .6}), (N+V((0, -.3, -1.6)), 3.0, 3.6, 'boot', {f: 1}), (N+V((0, -.4, -3)), 3.0, 3.6, 'boot', {f: 1})], seg=20)
+    Bf = V((0, -1, 0)); loft('boot'+k, [(c0+d*a_+V((0, 0, h_/2)), w_, h_/2, 'boot', {f: 1-tb_, 'tb'+k: tb_} if 0 < tb_ < 1 else {'tb'+k: 1} if tb_ else {f: 1}, Bf) for a_, w_, h_, tb_ in ((-3.5, 2.0, 3.6, 0), (-2.6, 2.9, 4.8, 0), (0, 3.1, 5.8, 0), (2.2, 3.3, 5.0, 0), (3.8, 3.5, 4.0, 0), (5.4, 3.4, 3.3, .7), (6.6, 3.1, 2.9, 1), (8.0, 2.5, 2.5, 1), (8.9, 1.4, 1.9, 1))], seg=16, pw=2.5)
 # 무기 (원점 = 손, 앞 = -Y)
 def box(name, bs):
     vs, fs, cs = [], [], []
@@ -186,6 +189,8 @@ def pose(p):
         if 'lw' in p:   # 달릴 때 바지통을 가늘게
             for bn in ('ut'+k, 'sn'+k): arm.pose.bones[bn].matrix = arm.pose.bones[bn].matrix @ M.Diagonal((p['lw'], 1, p['lw'], 1)); bpy.context.view_layer.update()
             setb('ft'+k, a2, rot(p.get('fy'+k, 0), p.get('fp'+k, 0)))
+    for k in 'RL':
+        b_ = arm.pose.bones['ft'+k].matrix @ REST['ft'+k].inverted(); setb('tb'+k, b_ @ J['ba'+k], b_.to_3x3() @ rot(0, -p.get('tb'+k, 0)))   # tb: 발가락이 발등에 대해 꺾인 각도
     return info
 def place(o, pos, d, up=V((0, 0, 1))):
     y = -d.normalized(); x = y.cross(up).normalized(); zz = x.cross(y); m = M((x, y, zz)).transposed().to_4x4(); m.translation = pos; o.matrix_world = m

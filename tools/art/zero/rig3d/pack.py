@@ -6,9 +6,13 @@ for w in (sys.argv[3:] or ('zero','girl')):
     meta={}
     for f in glob.glob(f'f_{w}_*/meta_*.json'): meta.update(json.load(open(f)))
     stride={}   # 한 바퀴에 가는 거리 (게임 px): 재생을 이동 거리에 묶어 발이 안 미끄러진다
+    src={}
     for fj in glob.glob(f'[flk]_{w}_*/feet_*.json'):
-        for k,v in json.load(open(fj))['D'].items():
-            v=round(v*.5,3); assert stride.setdefault(k,v)==v,(fj,k,v)   # 묶음마다 보폭이 다르면 섞인 그림이다
+        J=json.load(open(fj))
+        for n in J['f']:   # 방향마다 가장 최근에 뽑은 그림의 보폭
+            _,m,d=n.split('_'); t=os.path.getmtime(fj)
+            if t>src.get((m,d),(0,))[0]: src[m,d]=(t,round(J['D'][m]*.5,3))
+    for (m,d),(t,v) in src.items(): assert stride.setdefault(m,v)==v,(m,d,v)   # 방향마다 보폭이 다르면 예전 그림이 섞인 것이다
     assert set(stride)=={'walk','jog','run'},stride
     it=[]; touch=[]
     for n,mt in meta.items():
