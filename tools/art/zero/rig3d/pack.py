@@ -5,6 +5,11 @@ D,S=sys.argv[1:3]; W,H,FX,FY=112,120,56,104; os.makedirs(f'{S}/assets/rig',exist
 for w in (sys.argv[3:] or ('zero','girl')):
     meta={}
     for f in glob.glob(f'f_{w}_*/meta_*.json'): meta.update(json.load(open(f)))
+    stride={}   # 한 바퀴에 가는 거리 (게임 px): 재생을 이동 거리에 묶어 발이 안 미끄러진다
+    for fj in glob.glob(f'[flk]_{w}_*/feet_*.json'):
+        for k,v in json.load(open(fj))['D'].items():
+            v=round(v*.5,3); assert stride.setdefault(k,v)==v,(fj,k,v)   # 묶음마다 보폭이 다르면 섞인 그림이다
+    assert set(stride)=={'walk','jog','run'},stride
     it=[]; touch=[]
     for n,mt in meta.items():
         a=np.array(Image.open(f'{D}/{n}.png')); b=np.array(Image.open(f'{D}/{n}_n.png')); ys,xs=np.nonzero(a[...,3]); y0,y1,x0,x1=ys.min(),ys.max()+1,xs.min(),xs.max()+1
@@ -19,5 +24,5 @@ for w in (sys.argv[3:] or ('zero','girl')):
         X,Y,_,_=at[n]; A[Y:Y+h,X:X+ww]=a; m=b[...,3]>0; N[Y:Y+h,X:X+ww][m]=b[m]
         _,lay,mo,d,i=n.split('_'); v=[int(ox),int(oy)]+([round(mt[2]),round(mt[3])] if lay=='lo' else []); F.setdefault(f'{lay}_{mo}_{d}',{})[int(i)]=v
     tex=f'{w}_rig'; Image.fromarray(A).save(f'{S}/assets/rig/{tex}.png',optimize=True); Image.fromarray(N[...,:3]).save(f'{S}/assets/rig/{tex}_n.png',optimize=True)
-    json.dump(dict(_note='Made by tools/art/zero/rig3d (3D rigged body textured with the original 8-direction sprites, original head). Do not edit by hand.',tex=tex,scale=.5,f={k:[v[i] for i in sorted(v)] for k,v in sorted(F.items())},at={k.split('_',1)[1]:v for k,v in sorted(at.items())}),open(f'{S}/data/{tex}.json','w'),separators=(',',':'),default=int)
+    json.dump(dict(_note='Made by tools/art/zero/rig3d (3D rigged body textured with the original 8-direction sprites, original head). Do not edit by hand.',tex=tex,scale=.5,stride=stride,f={k:[v[i] for i in sorted(v)] for k,v in sorted(F.items())},at={k.split('_',1)[1]:v for k,v in sorted(at.items())}),open(f'{S}/data/{tex}.json','w'),separators=(',',':'),default=int)
     print(w,len(it),(TW,TH),'edge',touch,[os.path.getsize(f'{S}/assets/rig/{tex}{e}.png')//1024 for e in ('','_n')],'KB')

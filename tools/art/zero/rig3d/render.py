@@ -46,11 +46,11 @@ def setw(o, t):
 def shot(path, kind, smp):
     for o in objs: o.data.materials[0] = (MT if o in TX else MCOL) if kind == 'c' else MNRM if kind == 'n' else (MFR if o['arm'] else MBLK)
     sc.view_settings.view_transform = 'Standard' if kind == 'c' else 'Raw'; sc.cycles.samples = smp; sc.render.filepath = path; bpy.ops.render.render(write_still=True)
-meta = {}
+meta = {}; FEET = {}
 for d in DS:
     yi = D8.index(d); R3 = rootm(d).to_3x3()
     for mo in MO:
-        lay, m = mo.split('.'); fr = [bindp(d)] if m == 'idle' else (UP if lay == 'up' else LO)[m]
+        lay, m = mo.split('.'); fr = [bindp(d)] if m == 'idle' else (UP if lay == 'up' else LO)[m]; fr = fr(d) if callable(fr) else fr
         for o in objs: o.hide_render = not (o in (UPR if lay == 'up' else LOW))
         for i, p in enumerate(fr):
             root.matrix_world = M.Identity(4); f = pose(p); on = p.get('wp', [])
@@ -65,9 +65,15 @@ for d in DS:
                 place(o, pos, dv, V((0, 0, 1)) if abs(dv.normalized().z) < .9 else V((0, 1, 0)))
             root.matrix_world = rootm(d); bpy.context.view_layer.update()
             nk = R3 @ f['neck']; a, b = proj(nk), proj(R3 @ J['neck']); hp = proj(R3 @ (J['hips']+V(p.get('hip', (0, 0, 0))))); h0 = proj(R3 @ J['hips'])
+            if p.get('ct') is not None:   # 디딘 앞꿈치의 화면 자리 (미끄럼 검사용)
+                for k, ball in p['ct'].items():
+                    ft = arm.pose.bones['ft'+k]; bs = R3 @ (ft.matrix @ REST['ft'+k].inverted() @ (J['an'+k]+V((0, -5, -4.18)))); FEET.setdefault(f'{who}_{m}_{d}', []).append([i, k, *proj(bs)])
             HEADZ[0].inputs[1].default_value = (nk + V((0, 0, 8)) - cam.matrix_world.translation).dot(fwd) - 3.5
             n = f'{who}_{lay}_{m}_{d}_{i:02d}'; meta[n] = [a[0]-b[0], a[1]-b[1], hp[0]-h0[0], hp[1]-h0[1]]
+            if os.environ.get('NOSHOT'): continue
             shot(f'{out}/{n}_c.png', 'c', 4)
             if not os.environ.get('CONLY'): shot(f'{out}/{n}_n.png', 'n', 2)
             if lay == 'up': shot(f'{out}/{n}_f.png', 'f', 1)
 json.dump(meta, open(f'{out}/meta_{who}_{DS[0]}.json', 'w'))
+
+json.dump(dict(f=FEET, D=STRIDE), open(f'{out}/feet_{who}_{DS[0]}.json', 'w'))

@@ -22,9 +22,10 @@ for n,mt in sorted(meta.items()):
         fr=np.array(Image.open(f'{R}/{n}_f.png').convert('RGBA')).astype(float); fr=box(fr[...,:1]*(fr[...,3:]/255))[...,0]>110
         if (w,d) not in HD: HD[w,d]=head(w,d)
         him,hnm,ox,oy=HD[w,d]
-        if w=='girl' and mo in ('run','walk'):
-            if mo not in HD: HD[mo]=runheads(w,mo)
-            him,hnm,ox,oy,_=HD[mo][d][int(i)]
+        if w=='girl' and mo in ('run','jog','walk'):
+            hk='walk' if mo=='walk' else 'run'   # 중간 달리기도 달리기 원본의 머리(흔들리는 꼬리)를 쓴다
+            if hk not in HD: HD[hk]=runheads(w,hk)
+            him,hnm,ox,oy,_=HD[hk][d][int(i)]
         dx,dy=(0,0) if mo=='idle' else mt[:2]; x0=FX-ox+round(dx); y0=FY-oy+round(dy); h,ww=him.shape[:2]
         lay_=np.zeros_like(o); ln=np.zeros_like(o); lay_[y0:y0+h,x0:x0+ww]=him; ln[y0:y0+h,x0:x0+ww]=hnm
         hm=(lay_[...,3]>0)&~(fr&al); o[hm]=lay_[hm]; no[hm]=ln[hm]

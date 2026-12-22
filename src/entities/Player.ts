@@ -16,9 +16,12 @@ const ANIM_SETS: Record<string, AnimSet> = {
 };
 /**
  * 3D 뼈대로 뽑은 상체·하체 그림 묶음 (src/data/<캐릭터>_rig.json, 만드는 법은 tools/art/zero/rig3d/README.md).
+ * stride[<걸음>] = 한 바퀴(다리 24장, 상체 12장)에 가는 거리(px). 이 거리에 재생을 묶어야 디딘 발이 안 미끄러진다.
  * f[<up|lo>_<동작>_<방향>] = 장마다 [원점 x, 원점 y](발 기준, px). lo는 뒤에 엉덩이가 움직인 만큼 [dx, dy]가 붙고, 상체를 그만큼 옮겨 그린다
  */
-type RigSet = { tex: string; scale: number; f: Record<string, number[][]> };
+/** 걸음 세 단계: 걷기 / 중간 속도 달리기 / 최고 속도 전력 질주 */
+type Gait = 'walk' | 'jog' | 'run';
+type RigSet = { tex: string; scale: number; stride: Record<Gait, number>; f: Record<string, number[][]> };
 const RIG_SETS: Record<string, RigSet> = {
   player: zeroRig as unknown as RigSet,
   runner_girl: girlRig as unknown as RigSet,
@@ -40,8 +43,9 @@ const RIG_ATTACKS: Record<string, { m: string; fps: number; rest: number }> = {
 };
 /** 마지막 공격 뒤 이만큼은 겨눈 자세를 유지한다 (초). 그동안 다리는 움직이는 쪽, 상체는 겨눈 쪽 */
 const AIM_HOLD = 0.6;
-/** 다리 그림 재생 속도 (초당 장) */
-const RIG_FPS = 14.4;
+/** 이 속도 비율(기본 이동 속도 = 1)부터 전력 질주 자세, 출발 뒤 이만큼(초)은 중간 달리기 */
+const SPRINT_AT = 0.85;
+const SPRINT_WAIT = 0.25;
 
 /** 8방향 이름: 화면 각도 45도 단위 (0 = 동쪽, 시계 방향) */
 const DIR8_NAMES = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
@@ -95,6 +99,12 @@ export class Player {
   private hipX = 0;
   private hipY = 0;
   private runPhase = 0;
+  /** 직전 프레임에 그린 자리: 실제로 간 거리만큼 다리를 돌린다 */
+  private rigX = 0;
+  private rigY = 0;
+  private gait: Gait = 'jog';
+  /** 멈췄다 움직이기 시작한 뒤 지난 시간 (초) */
+  private goT = 0;
   /** 뉴럴 오버클럭 중: 달리기 그림을 제 속도로 재생 (GameScene이 매 프레임 넣음) */
   runFast = false;
   /**
@@ -182,8 +192,7 @@ export class Player {
       if (!go) this.dir8 = sw.dir;
     }
     const aim = this.swing;
-    const slow = !this.runFast && !this.dashing && this.moveMag <= (this.anim!.walkBelow ?? 0.5);
-    const gait = slow ? 'walk' : 'run';
+    const gait = this.pickGait(go, dt, speedMul);
     let legs = this.dir8;
     let back = false;
     if (aim) {
@@ -194,16 +203,42 @@ export class Player {
         back = true;
       }
     }
-    if (go) this.runPhase = (this.runPhase + dt * RIG_FPS * (this.dashing ? 2 : slow ? 1 : Math.min(1.5, speedMul)) * (back ? -1 : 1) + 12) % 12;
-    const f = Math.floor(this.runPhase) % 12;
+    // 재생은 시간이 아니라 실제로 간 거리를 따른다: 디딘 발이 바닥에서 미끄러지지 않는다. 벽에 막히면 제자리걸음, 대시는 두 발이 뜬 도약 자세
+    let gone = Math.hypot(this.x - this.rigX, this.y - this.rigY);
+    this.rigX = this.x;
+    this.rigY = this.y;
+    if (gone > 60) gone = 0;
+    if (this.dashing) this.runPhase = this.runPhase < 0.17 || this.runPhase >= 0.67 ? 0.917 : 0.417;
+    else if (go) this.runPhase = (this.runPhase + (Math.max(gone, PLAYER.speed * speedMul * dt * 0.35) / this.rig!.stride[gait]) * (back ? -1 : 1) + 1) % 1;
+    const f = Math.round(this.runPhase * 24) % 24;
     this.rigFrame(this.sprite, 'lo', go ? gait : aim ? 'stand' : 'idle', DIR8_NAMES[legs], go ? f : 0);
     if (aim) {
       const n = this.rig!.f[`up_${aim.m}_s`].length;
       const i = Math.floor(aim.t * aim.fps);
-      this.rigFrame(up, 'up', aim.m, DIR8_NAMES[aim.dir], i < n ? i : aim.rest);
-    } else this.rigFrame(up, 'up', go ? gait : 'idle', DIR8_NAMES[this.dir8], go ? f : 0);
+      // 앞(45도 안)으로 달리며 공격하면 상체를 숙인 그림(<동작>R), 옆·뒤로 움직이면 세운 그림
+      const front = Math.abs(((aim.dir - this.dir8 + 12) % 8) - 4) <= 1;
+      const m = go && gait === 'run' && front ? `${aim.m}R` : aim.m;
+      this.rigFrame(up, 'up', this.rig!.f[`up_${m}_s`] ? m : aim.m, DIR8_NAMES[aim.dir], i < n ? i : aim.rest);
+    } else this.rigFrame(up, 'up', go ? gait : 'idle', DIR8_NAMES[this.dir8], go ? f >> 1 : 0);
     this.sprite.setFlipX(false);
     this.syncUpper();
+  }
+
+  /**
+   * 속도에 맞는 걸음: 조작이 약하면 걷기, 기본 속도의 SPRINT_AT 이상이면 전력 질주, 그 사이는 중간 달리기.
+   * 출발 직후 SPRINT_WAIT초는 중간 달리기로 속도를 붙인다. 달리기끼리는 두 발이 떠 있을 때만 바꿔 디딘 발이 튀지 않는다
+   */
+  private pickGait(go: boolean, dt: number, speedMul: number): Gait {
+    const first = go && this.goT === 0;
+    this.goT = go ? this.goT + dt : 0;
+    if (!go) return this.gait;
+    let want: Gait = 'jog';
+    if (this.dashing || this.runFast) want = 'run';
+    else if (this.moveMag <= (this.anim!.walkBelow ?? 0.5)) want = 'walk';
+    else if (speedMul >= SPRINT_AT - (this.gait === 'run' ? 0.07 : 0) && this.goT > SPRINT_WAIT) want = 'run';
+    const air = this.runPhase % 0.5 > 0.34;
+    if (first || air || this.dashing || want === 'walk' || this.gait === 'walk') this.gait = want;
+    return this.gait;
   }
 
   /** 엔진 조명(Light2D) 켜기·끄기: 조명이 켜진 도시 구역에서만 제로 그림이 노멀맵으로 빛을 받는다 */
