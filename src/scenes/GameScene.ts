@@ -181,8 +181,8 @@ type BasiliDef = {
   call: { gesture: number; id: string; count: number; radius: number; orbit: number };
   stomp: { lift: number; radius: number; time: number; band: number; damage: number };
   p2: { gatlingRate: number; gatlingSpeed: number; guards: number; stompRings: number; ringGap: number; spin: { aim: number; time: number; rate: number; turns: number; speed: number } };
-  /** 총알 꼬리 길이(px) */
-  tracer: number;
+  /** 총알 그림 늘이기 [날아가는 방향, 두께] */
+  bulletShape: number[];
   glow: { from: string; color: string; core: string; x: number; y: number; size: number; alpha: number };
   /** 동작별 프레임 그림 재생 (boss_walk/gatling/slam_NN, 프레임 정보는 boss_anim.json) */
   anim: { walkFps: number; ready: number; windupFps: number; fireFps: number; flashTime: number; kickTime: number; stompRecover: number; footY: number; recoil: number; shadow: { w: number; h: number; alpha: number }; flash: { size: number; color: string }; reflect: { color: string; alpha: number }; squash: number };
@@ -7307,7 +7307,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
           const a = this.gatAim + Math.sin(this.elapsed * 9) * Phaser.Math.DegToRad(G.fan / 2) + (this.gatSpin ? 0 : (Math.random() - 0.5) * 0.06);
           const shot = this.eShot(b.id);
           shot.fire(mx, my, a, speed, G.damage, G.life);
-          shot.tracer = bz.tracer;
+          // 날아가는 쪽으로 살짝 긴 타원 총알 (판정 크기는 그대로)
+          shot.sprite.setScale(bz.bulletShape[0], bz.bulletShape[1]);
           const pf = SH?.perFrame[String(frame)];
           this.basiliFlashT = SH ? SH.flashHoldMs / 1000 : bz.anim.flashTime;
           this.basiliFlashF = pf ? pf.flash : Math.floor(Math.random() * 5);
@@ -8993,7 +8994,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private updateEnemyBullets(dt: number): void {
     const p = this.player;
     const slow = this.odSlowMul;
-    let tracerN = 0;
     for (const b of this.enemyBullets.items) {
       if (!b.active) continue;
       if (b.homeDist > 0) {
@@ -9007,16 +9007,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
         b.trailT = 0.05;
         const sp = Math.hypot(b.vx, b.vy) || 1;
         this.playSheet('fx_boss2_missile_smoke', 6, b.x - (b.vx / sp) * 8, b.y - (b.vy / sp) * 8, 0.5, 0.5, 20, 15.5);
-      }
-      // 바실리 개틀링: 총알 뒤로 긴 빛 꼬리 (날아온 거리까지만). 엔진 조명은 세 발에 하나
-      if (b.tracer > 0 && b.active) {
-        const sp = Math.hypot(b.vx, b.vy) || 1;
-        const len = Math.min(b.tracer, b.flown);
-        const ux = b.vx / sp;
-        const uy = b.vy / sp;
-        this.fx.lineStyle(3, 0xff6a1a, 0.3).lineBetween(b.x - ux * len, b.y - uy * len, b.x, b.y);
-        this.fx.lineStyle(1.5, 0xffd070, 0.85).lineBetween(b.x - ux * len * 0.6, b.y - uy * len * 0.6, b.x, b.y);
-        if (tracerN++ % 3 === 0) this.glow(b.x, b.y, 26, 0xff9a3a, 0.35);
       }
       if (!b.active) {
         if (xmMis) this.playSheet('fx_boss2_missile_hit', 8, b.x, b.y, 0.5, 0.5, 20, 16);
