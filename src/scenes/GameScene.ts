@@ -180,13 +180,16 @@ type BasiliDef = {
   gatling: { spin: number; time: number; rate: number; fan: number; turn: number; speed: number; damage: number; life: number };
   call: { gesture: number; id: string; count: number; radius: number; orbit: number };
   stomp: { lift: number; radius: number; time: number; band: number; damage: number };
-  p2: { gatlingRate: number; gatlingSpeed: number; guards: number; stompRings: number; ringGap: number; spin: { aim: number; time: number; rate: number; turns: number; speed: number } };
+  p2: { gatlingRate: number; gatlingSpeed: number; guards: number; stompRings: number; ringGap: number; focus: { aim: number; time: number; rate: number; fan: number; turn: number; speed: number } };
   /** 총알 그림 늘이기 [날아가는 방향, 두께] */
   bulletShape: number[];
   glow: { from: string; color: string; core: string; x: number; y: number; size: number; alpha: number };
   /** 동작별 프레임 그림 재생 (boss_walk/gatling/slam_NN, 프레임 정보는 boss_anim.json) */
   anim: { walkFps: number; ready: number; windupFps: number; fireFps: number; flashTime: number; kickTime: number; stompRecover: number; footY: number; recoil: number; shadow: { w: number; h: number; alpha: number }; flash: { size: number; color: string }; reflect: { color: string; alpha: number }; squash: number };
 };
+/** 바실리 기관총 그림: 돌리는 축(팔꿈치, 그림 안 px)과 최대 기울기 */
+const GUN_PIVOT = [28, 42];
+const GUN_TILT = Phaser.Math.DegToRad(35);
 /** 바실리 동작 중 조준 그림(_aim)을 쓰는 단계 (새 그림이 오기 전 임시) */
 const BASILI_AIM = new Set(['gatling', 'call', 'stomp', 'stompRec', 'phaseShift', 'drop', 'sweepAim', 'sweep', 'mgAim', 'mg', 'plasma', 'missileFire']);
 /** 그레고르 패턴 (game.json bosses[].gregor) */
@@ -620,10 +623,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private staggerFx = 0;
   private slamChain = 1;
   private bossFires: BossFire[] = [];
-  /** 바실리 회전 개틀링: 지금 개틀링이 회전 사격인지, 도는 방향(±1), 지난 회전 사격 시각 */
-  private gatSpin = false;
-  private gatSpinDir = 1;
-  private basiliLastSpin = -99;
+  /** 바실리 집중 사격(2페이즈): 지금 개틀링이 집중 사격인지, 지난 집중 사격 시각. 기관총 그림과 기울기(라디안, 아래가 +) */
+  private gatFocus = false;
+  private basiliLastFocus = -99;
+  private basiliGun: Phaser.GameObjects.Image | null = null;
+  private gunTilt = 0;
   /** XM-4: 다리 찍기 자리·찍었는지, 길막기 지난 시각, 드론 돌진 차례 */
   private xmStab = { x: 0, y: 0, hit: false };
   private xmLastBlock = -99;
@@ -1058,6 +1062,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.basiliFlash = null;
     this.basiliReflect = null;
     this.basiliHalo = null;
+    this.basiliGun = null;
     this.bossDef = null;
     this.bossesSpawned = 0;
     this.god = false;
@@ -2128,6 +2133,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.basiliFlash?.setVisible(false);
       this.basiliReflect?.setVisible(false);
       this.basiliHalo?.setVisible(false);
+      this.basiliGun?.setVisible(false);
       this.stompRings = [];
       this.clearContainers();
       this.clearBossFires();
@@ -4158,6 +4164,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.basiliFlash?.setVisible(false);
       this.basiliReflect?.setVisible(false);
       this.basiliHalo?.setVisible(false);
+      this.basiliGun?.setVisible(false);
       this.stompRings = [];
       this.clearContainers();
       this.clearBossFires();
@@ -7231,7 +7238,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           sinceCall: this.elapsed - this.basiliLastCall,
           guards: this.basiliGuards.length,
           p2: !!p2,
-          sinceSpin: this.elapsed - this.basiliLastSpin,
+          sinceFocus: this.elapsed - this.basiliLastFocus,
           last: this.basiliLast,
           current: this.bossAct as BasiliAct,
           combo: this.comboNow(),
@@ -7249,18 +7256,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.bossPhase = 'aim';
             this.bossTimer = p2 ? p2.aimTime : def.aimTime;
             this.bossCharges = p2 ? p2.chargeCount : 1;
-          } else if (act === 'gatling' || act === 'spin') {
+          } else if (act === 'gatling' || act === 'focus') {
             this.bossLastAttack = this.elapsed;
             this.bossPhase = 'gatling';
-            this.gatSpin = act === 'spin';
+            this.gatFocus = act === 'focus';
             const G = this.gatSpec(bz);
             this.bossTimer = G.spin + G.time;
-            // 회전 사격은 플레이어 쪽에서 시작해 한 바퀴
             this.gatAim = Math.atan2(dy, dx);
-            if (this.gatSpin) {
-              this.gatSpinDir = Math.random() < 0.5 ? -1 : 1;
-              this.basiliLastSpin = this.elapsed;
-            }
+            if (this.gatFocus) this.basiliLastFocus = this.elapsed;
             this.gatAcc = 0;
             this.gatShotFrame = -1;
             Sound.play('lungewarn');
@@ -7284,10 +7287,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
       // 플레이어 쪽으로 천천히 돈다 (초당 turn도)
       const want = Math.atan2(dy, dx);
       const turn = Phaser.Math.DegToRad(G.turn) * dt;
-      // 회전 사격: 예고 동안 플레이어를 겨누다가 0.3초 전에 방향을 정하고, 사격하는 동안 일정하게 turns바퀴
-      if (this.gatSpin) {
-        if (this.bossTimer < G.time) this.gatAim += (this.gatSpinDir * bz.p2.spin.turns * Math.PI * 2 * dt) / G.time;
-        else if (this.bossTimer > G.time + 0.3) this.gatAim = want;
+      // 집중 사격 예고 동안은 플레이어를 바로 겨누다가 0.3초 전에 멈춘다 (비켜설 틈)
+      if (this.gatFocus && this.bossTimer > G.time) {
+        if (this.bossTimer > G.time + 0.3) this.gatAim = want;
       } else this.gatAim = Phaser.Math.Angle.RotateTo(this.gatAim, want, turn);
       if (this.bossTimer < G.time) {
         const rate = G.rate;
@@ -7305,7 +7307,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.gatAcc++;
           this.gatShotFrame = frame;
           // 부채꼴로 흔들며 연사
-          const a = this.gatAim + Math.sin(this.elapsed * 9) * Phaser.Math.DegToRad(G.fan / 2) + (this.gatSpin ? 0 : (Math.random() - 0.5) * 0.06);
+          const a = this.gatAim + Math.sin(this.elapsed * 9) * Phaser.Math.DegToRad(G.fan / 2) + (Math.random() - 0.5) * 0.06;
           const shot = this.eShot(b.id);
           shot.fire(mx, my, a, speed, G.damage, G.life);
           // 날아가는 쪽으로 살짝 긴 타원 총알 (판정 크기는 그대로)
@@ -7321,13 +7323,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
         }
         // 총구 불꽃 (화염 그림이 없을 때만 도형으로)
         if (!this.textures.exists('fx_boss_muzzle')) this.fx.fillStyle(0xfff23a, 0.5 + Math.random() * 0.4).fillCircle(mx, my, 3 + Math.random() * 2);
-      } else if (this.gatSpin) {
-        // 회전 사격 예고: 둘레 원이 차오르고, 쏘기 시작할 방향을 선으로 보인다
+      } else if (this.gatFocus) {
+        // 집중 사격 예고: 쏠 방향으로 좁은 빨간 부채꼴이 차오른다
         const k = Phaser.Math.Clamp(1 - (this.bossTimer - G.time) / G.spin, 0, 1);
-        const R = 110;
-        this.fx.fillStyle(0xff2a3a, MARK_A * 0.18 * k).fillEllipse(b.x, b.y, R * 2 * k, R * 1.2 * k);
-        this.fx.lineStyle(2, 0xff2a3a, MARK_A * (0.5 + Math.sin(this.elapsed * 30) * 0.3)).strokeEllipse(b.x, b.y, R * 2, R * 1.2);
-        this.fx.lineStyle(2, 0xff2a3a, MARK_A).lineBetween(b.x, b.y, b.x + Math.cos(this.gatAim) * 200, b.y + Math.sin(this.gatAim) * 200);
+        const half = Phaser.Math.DegToRad(G.fan / 2 + 3);
+        const R = 280;
+        this.fx.fillStyle(0xff2a3a, MARK_A * (0.12 + 0.1 * k)).slice(b.x, b.y, R, this.gatAim - half, this.gatAim + half, false).fillPath();
+        this.fx.fillStyle(0xff2a3a, MARK_A * 0.3).slice(b.x, b.y, R * k, this.gatAim - half, this.gatAim + half, false).fillPath();
+        this.fx.lineStyle(1.5, 0xff2a3a, MARK_A * (0.5 + Math.sin(this.elapsed * 30) * 0.3)).slice(b.x, b.y, R, this.gatAim - half, this.gatAim + half, false).strokePath();
       } else {
         // 돌아가기 시작: 총구 쪽 예고선
         this.fx.lineStyle(1.5, 0xff2a3a, MARK_A * 0.6).lineBetween(b.x, b.y, b.x + Math.cos(this.gatAim) * 200, b.y + Math.sin(this.gatAim) * 200);
@@ -7415,11 +7418,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
     return false;
   }
 
-  /** 지금 개틀링 값: 보통(2페이즈 배율 포함) 또는 회전 사격 */
+  /** 지금 개틀링 값: 보통(2페이즈 배율 포함) 또는 집중 사격 */
   private gatSpec(bz: BasiliDef): BasiliDef['gatling'] {
     const G = bz.gatling;
-    const S = bz.p2.spin;
-    if (this.gatSpin) return { ...G, spin: S.aim, time: S.time, rate: S.rate, fan: 0, turn: 0, speed: S.speed };
+    const S = bz.p2.focus;
+    if (this.gatFocus) return { ...G, spin: S.aim, time: S.time, rate: S.rate, fan: S.fan, turn: S.turn, speed: S.speed };
     return this.bossPhase2 ? { ...G, rate: bz.p2.gatlingRate, speed: G.speed * bz.p2.gatlingSpeed } : G;
   }
 
@@ -8548,13 +8551,21 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   /** 바실리 지금 그림 안의 점(발전기·총구)을 월드 좌표로. 그림이 없거나 점 정보가 없으면 undefined, 그 프레임에서 가려졌으면 null */
   private basiliPoint(b: Enemy, kind: 'generator' | 'muzzle' | 'port'): { x: number; y: number } | null | undefined {
-    const m = b.sprite.texture.key.match(/^boss_(walk|gatling|slam|stomp|phase|call|p2_walk|p2_gatling|p2_stomp)_(?:lit_)?(\d+)$/);
+    const m = b.sprite.texture.key.match(/^boss_(walk|gatling|slam|stomp|phase|call|p2_walk|p2_gatling|p2_stomp)_(?:lit_)?(\d+)(_b)?$/);
     if (!m) return undefined;
     const M = (BOSS_ANIM.boss as Record<string, { w: number; h: number; generator?: FramePts; muzzle?: FramePts; port?: FramePts }>)[m[1]];
     const list = M?.[kind];
     if (!M || !list) return undefined;
-    const pt = list[Number(m[2])];
+    let pt = list[Number(m[2])];
     if (!pt) return null;
+    // 기울인 기관총 위의 점(총구·탄피 배출구)은 총과 같이 돈다
+    if (m[3] && kind !== 'generator') {
+      const c = Math.cos(this.gunTilt);
+      const sn = Math.sin(this.gunTilt);
+      const ux = pt[0] - GUN_PIVOT[0];
+      const uy = pt[1] - GUN_PIVOT[1];
+      pt = [GUN_PIVOT[0] + ux * c - uy * sn, GUN_PIVOT[1] + ux * sn + uy * c];
+    }
     const sp = b.sprite;
     const lx = (sp.flipX ? M.w - pt[0] : pt[0]) - sp.originX * M.w;
     const ly = pt[1] - sp.originY * M.h;
@@ -8625,7 +8636,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const G = this.gatSpec(bz);
       // 2페이즈 개틀링 그림이 있으면 2페이즈에선 그걸로
       motion = this.bossPhase2 && this.textures.exists('boss_p2_gatling_00') ? 'p2_gatling' : 'gatling';
-      if (this.bossTimer > G.time) idx = span(gatP.raise, (G.spin + G.time - this.bossTimer) / G.spin);
+      const raiseT = Math.min(G.spin, bz.gatling.spin);
+      const el = G.spin + G.time - this.bossTimer;
+      if (el < raiseT) idx = span(gatP.raise, el / raiseT);
+      else if (this.bossTimer > G.time) idx = gatP.fireLoop[0];
       else {
         // 사격 그림은 발사와 1대1: 마지막 발사의 장을 보여 준다
         idx = this.gatShotFrame >= 0 ? this.gatShotFrame : gatP.fireLoop[0];
@@ -8636,8 +8650,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 총구 화염이 보이는 동안은 빛을 미리 칠한 프레임(boss_gatling_lit_NN)으로
     const litKey = `boss_${motion}_lit_${String(idx).padStart(2, '0')}`;
     const lit = firing && this.basiliFlashT > 0 && this.textures.exists(litKey);
-    const key = lit ? litKey : `boss_${motion}_${String(idx).padStart(2, '0')}`;
+    let key = lit ? litKey : `boss_${motion}_${String(idx).padStart(2, '0')}`;
     if (!this.textures.exists(key)) return false;
+    // 사격 장(5~8)은 몸(_b)과 기관총(_g)이 나뉘어 있어 총만 총알 방향으로 기울인다 (최대 35도)
+    const gunKey = `${key}_g`;
+    const gun = ph === 'gatling' && this.textures.exists(gunKey);
+    if (gun) key += '_b';
+    const tiltTo = gun ? Phaser.Math.Clamp(Math.atan2(Math.sin(this.gatAim), Math.abs(Math.cos(this.gatAim))), -GUN_TILT, GUN_TILT) : 0;
+    this.gunTilt = gun ? Phaser.Math.Linear(this.gunTilt, tiltTo, Math.min(1, dt * 14)) : 0;
     if (b.sprite.texture.key !== key) b.sprite.setTexture(key);
     const flip = ph === 'charge' || ph === 'aim' ? this.bossDir.x < 0 : ph === 'gatling' ? Math.cos(this.gatAim) < 0 : this.player.x < b.x;
     const ox = M[motion].originX;
@@ -8658,6 +8678,26 @@ export class GameScene extends Phaser.Scene implements GameContext {
       jy -= Math.sin(this.gatAim) * r * 0.5;
     }
     b.sprite.setPosition(b.x + jx, b.y + A.footY + jy);
+    if (gun) {
+      const sp = b.sprite;
+      const G0 = M[motion];
+      const lx = (flip ? G0.w - GUN_PIVOT[0] : GUN_PIVOT[0]) - sp.originX * G0.w;
+      this.basiliGun ??= this.add.image(0, 0, gunKey);
+      this.basiliGun
+        .setTexture(gunKey)
+        .setVisible(true)
+        .setFlipX(flip)
+        .setOrigin((flip ? G0.w - GUN_PIVOT[0] : GUN_PIVOT[0]) / G0.w, GUN_PIVOT[1] / G0.h)
+        .setPosition(sp.x + lx * sp.scaleX, sp.y + (GUN_PIVOT[1] - G0.h) * sp.scaleY)
+        .setScale(sp.scaleX, sp.scaleY)
+        .setRotation(flip ? -this.gunTilt : this.gunTilt)
+        .setDepth(sp.depth + 0.04)
+        .setAlpha(sp.alpha);
+      if (sp.isTinted) {
+        this.basiliGun.setTint(sp.tintTopLeft);
+        this.basiliGun.tintFill = sp.tintFill;
+      } else this.basiliGun.clearTint();
+    } else this.basiliGun?.setVisible(false);
     // 발밑 그림자: 다른 보스와 같은 실루엣 그림자(drawBossShade)로 바꿈
     // 총구 화염 그림 + 후광 (그림이 있으면). 없으면 빛번짐 원 + 몸 반사광
     const mp = firing ? this.basiliPoint(b, 'muzzle') : null;
@@ -8679,6 +8719,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           .setOrigin(flip ? 1 : 0, 12 / 30)
           .setScale(s)
           .setAlpha(1)
+          .setRotation(flip ? -this.gunTilt : this.gunTilt)
           .setPosition(mp.x, mp.y);
         this.basiliHalo.setVisible(true).setPosition(mp.x, mp.y).setScale(s).setAlpha(0.8);
       } else {
@@ -9828,8 +9869,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.bossGait = 1;
     this.bossAtkHit = false;
     this.slamChain = 1;
-    this.gatSpin = false;
-    this.basiliLastSpin = -99;
+    this.gatFocus = false;
+    this.basiliLastFocus = -99;
     this.xmLastBlock = -99;
     this.xmDiver = null;
     this.bossAct = 'walk';
