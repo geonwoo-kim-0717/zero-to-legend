@@ -82,7 +82,7 @@ export function pickBoss(s: BossSense): { act: BossAct; scores: Record<BossAct, 
 }
 
 // ─── 바실리(최종 보스) ───
-export type BasiliAct = 'walk' | 'gatling' | 'charge' | 'call' | 'stomp';
+export type BasiliAct = 'walk' | 'gatling' | 'charge' | 'call' | 'stomp' | 'spin';
 
 export interface BasiliSense {
   d: number;
@@ -93,6 +93,8 @@ export interface BasiliSense {
   sinceAttack: number;
   /** 지난 호출 뒤 지난 시간 (초) */
   sinceCall: number;
+  /** 지난 회전 사격 뒤 지난 시간 (초) */
+  sinceSpin: number;
   /** 살아 있는 호위 수 */
   guards: number;
   /** 2페이즈인지 (공격 준비가 maxGap2초에 다 참) */
@@ -116,10 +118,12 @@ export function pickBasili(s: BasiliSense): { act: BasiliAct; scores: Record<Bas
   const charge = band(s.d, 0, R.chargeMax, R.soft) * ready * (1 - 0.6 * s.fleeing) * (0.8 + 0.2 * finish) * Z.w.charge;
   // 발구르기: 아주 가까이 붙었을 때 (밀어내기)
   const stomp = band(s.d, 0, R.stompMax, R.soft) * ready * (0.8 + 0.2 * finish) * Z.w.stomp;
+  // 회전 사격(2페이즈): 어느 거리든 가끔, 끝나면 큰 빈틈
+  const spin = s.p2 ? band(s.d, 0, R.spinMax, R.soft) * ready * ramp(s.sinceSpin, Z.spinMin, Z.spinMax) * Z.w.spin : 0;
   // 호출: 호위가 모두 죽었고 지난 호출 뒤 충분히 지났을 때
   const call = s.guards > 0 ? 0 : ramp(s.sinceCall, Z.callMin, Z.callMax) * Z.w.call;
   const walk = ((s.combo ?? []).length ? B.combo.walk : B.walkBase + B.walkIdle * (1 - ready)) * B.w.walk;
-  const scores: Record<BasiliAct, number> = { walk: clamp01(walk), gatling: clamp01(gatling), charge: clamp01(charge), call: clamp01(call), stomp: clamp01(stomp) };
+  const scores: Record<BasiliAct, number> = { walk: clamp01(walk), gatling: clamp01(gatling), charge: clamp01(charge), call: clamp01(call), stomp: clamp01(stomp), spin: clamp01(spin) };
   if (s.last !== 'walk' && s.last !== 'call') scores[s.last] *= Z.repeat;
   // 콤보: 방금 끝난 공격에 이어 쓸 공격은 준비도·연속 억제 대신 거리만 보고 콤보 가중치로
   const cb = s.combo ?? [];
@@ -127,7 +131,7 @@ export function pickBasili(s: BasiliSense): { act: BasiliAct; scores: Record<Bas
   const CR = B.combo.range.basili as Record<string, number[]>;
   for (const a of cb as BasiliAct[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C));
   // 연속 억제(repeat)는 위 점수에 이미 들어 있어 직전 공격은 넘기지 않는다
-  const act = pickMixed(scores, s.current, undefined, cb.length > 0, ['gatling', 'charge', 'stomp'] as const);
+  const act = pickMixed(scores, s.current, undefined, cb.length > 0, ['gatling', 'charge', 'stomp', 'spin'] as const);
   return { act, scores };
 }
 
@@ -239,7 +243,7 @@ export function pickAndroid(s: AndroidSense): { act: AndroidAct; scores: Record<
 }
 
 // ─── XM-4 스웜하운드(2챕터 최종 보스) ───
-export type Xm4Act = 'walk' | 'mg' | 'missile' | 'plasma' | 'jump' | 'summon';
+export type Xm4Act = 'walk' | 'mg' | 'missile' | 'plasma' | 'jump' | 'summon' | 'stab' | 'block';
 
 export interface Xm4Sense {
   d: number;
@@ -253,6 +257,8 @@ export interface Xm4Sense {
   minions: number;
   /** 2페이즈인지 (공격 준비가 maxGap2초에 다 참, 콤보 가중치 weight2) */
   p2: boolean;
+  /** 지난 미사일 길막기 뒤 지난 시간 (초) */
+  sinceBlock: number;
   /** 지난번에 쓴 공격 (같은 공격 연속 억제) */
   last: Xm4Act;
   current: Xm4Act;
@@ -271,12 +277,16 @@ export function pickXm4(s: Xm4Sense): { act: Xm4Act; scores: Record<Xm4Act, numb
   const plasma = band(s.d, s.p2 ? R.plasmaMin : R.plasmaMinP1, R.plasmaMax, R.soft) * ready * (0.6 + 0.4 * opening) * Z.w.plasma;
   // 유도 미사일: 멀거나 도망칠 때
   const missile = ramp(s.d, R.missileMin, R.missileMin + R.soft * 2) * ready * (0.6 + 0.4 * s.fleeing) * Z.w.missile;
+  // 다리 찍기: 바짝 붙었을 때
+  const stab = band(s.d, 0, R.stabMax, R.soft) * ready * (0.8 + 0.2 * finish) * Z.w.stab;
+  // 미사일 길막기 + 플라즈마(2페이즈): 중간 거리에서 가끔
+  const block = s.p2 ? band(s.d, R.blockMin, R.blockMax, R.soft) * ready * ramp(s.sinceBlock, Z.blockMin, Z.blockMax) * Z.w.block : 0;
   // 점프 낙하: 아주 멀리 벌어졌을 때 거리 좁히기 (도망치거나 멈춰 있으면 더)
   const jump = ramp(s.d, R.jumpMin, R.jumpMin + R.soft * 2) * ready * (0.6 + 0.4 * Math.max(s.fleeing, opening)) * (0.8 + 0.2 * finish) * Z.w.jump;
   const summon = ramp(s.sinceSummon, B.summonMin, B.summonMax) * (1 - s.minions) ** 1.5 * Z.w.summon;
   const cb = s.combo ?? [];
   const walk = (cb.length ? B.combo.walk : B.walkBase + B.walkIdle * (1 - ready)) * B.w.walk;
-  const scores: Record<Xm4Act, number> = { walk: clamp01(walk), mg: clamp01(mg), missile: clamp01(missile), plasma: clamp01(plasma), jump: clamp01(jump), summon: clamp01(summon) };
+  const scores: Record<Xm4Act, number> = { walk: clamp01(walk), mg: clamp01(mg), missile: clamp01(missile), plasma: clamp01(plasma), jump: clamp01(jump), summon: clamp01(summon), stab: clamp01(stab), block: clamp01(block) };
   // 같은 공격 연속 억제 (소환 포함: 콤보가 골고루 섞이게)
   if (s.last !== 'walk') scores[s.last] *= Z.repeat;
   const C = s.p2 ? B.combo.weight2 : B.combo.weight;
@@ -285,6 +295,6 @@ export function pickXm4(s: Xm4Sense): { act: Xm4Act; scores: Record<Xm4Act, numb
   for (const a of cb as Xm4Act[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C * (a === 'summon' ? (1 - s.minions) ** 1.5 : 1)));
   // 1페이즈 몸통엔 기관총·미사일 포드가 없음 (콤보로도 못 씀)
   if (!s.p2) scores.mg = scores.missile = 0;
-  const act = pickMixed(scores, s.current, undefined, cb.length > 0, ['mg', 'plasma', 'missile', 'jump'] as const);
+  const act = pickMixed(scores, s.current, undefined, cb.length > 0, ['mg', 'plasma', 'missile', 'jump', 'stab', 'block'] as const);
   return { act, scores };
 }

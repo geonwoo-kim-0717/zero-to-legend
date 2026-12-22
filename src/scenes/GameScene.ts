@@ -135,7 +135,7 @@ const GREGOR_CALL_TIME = 0.8;
 const SCORCH_GAP = 0.012;
 /** 그레고르 돌진 달리기 반복(dash 4~11) 초당 장 수 */
 const GREGOR_RUN_FPS = 8;
-type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpIn' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst' | 'chargeEnd' | 'stagger';
+type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpIn' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst' | 'chargeEnd' | 'stagger' | 'stab' | 'block';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
   tank: { ms: [90, 110, 140, 70, 90, 120, 110, 100], size: [54, 48], fxStart: 4, anchor: [47, 27], fx: 'fx_shield_bash', fxN: 8, fxSize: [64, 40], pivot: [32, 18] },
@@ -158,9 +158,9 @@ const MARK_A = (gameData as { bossMarkAlpha?: number }).bossMarkAlpha ?? 1;
 type BossMoveDef = { near: number; far: number; press: number; back: number; strafe: number; mul: number; flip: number[]; guard?: { near: number; press: number; back: number; strafe: number } };
 const BOSS_MOVE = (gameData as unknown as { bossMove?: Record<string, BossMoveDef> }).bossMove ?? {};
 /** 큰 공격이 빗나간 뒤의 빈틈 (game.json bossStagger): 그동안 멈추고 받는 피해 ×mul */
-const BOSS_STAGGER = (gameData as unknown as { bossStagger?: { mul: number; act: Record<string, Record<string, number>> } }).bossStagger;
+const BOSS_STAGGER = (gameData as unknown as { bossStagger?: { mul: number; always?: string[]; act: Record<string, Record<string, number>> } }).bossStagger;
 /** 보스가 남긴 바닥 불길 하나: delay초 예고 뒤 솟아 life초 동안 타며, 한 번만 피해 */
-type BossFire = { x: number; y: number; r: number; delay: number; warn: number; life: number; dmg: number; hit: boolean; img: Phaser.GameObjects.Image | null };
+type BossFire = { x: number; y: number; r: number; delay: number; warn: number; life: number; dmg: number; hit: boolean; img: Phaser.GameObjects.Image | null; missile?: Phaser.GameObjects.Image | null };
 type SlamFire = { r: number; life: number; damage: number };
 type SlamRage = { count: number; gap: number; leapMul: number; line: { n: number; gap: number; warn: number; step: number; r: number; life: number; damage: number } };
 const BOSS_ARROW = (() => {
@@ -180,7 +180,9 @@ type BasiliDef = {
   gatling: { spin: number; time: number; rate: number; fan: number; turn: number; speed: number; damage: number; life: number };
   call: { gesture: number; id: string; count: number; radius: number; orbit: number };
   stomp: { lift: number; radius: number; time: number; band: number; damage: number };
-  p2: { gatlingRate: number; gatlingSpeed: number; guards: number; stompRings: number; ringGap: number };
+  p2: { gatlingRate: number; gatlingSpeed: number; guards: number; stompRings: number; ringGap: number; spin: { aim: number; time: number; rate: number; turns: number; speed: number } };
+  /** 총알 꼬리 길이(px) */
+  tracer: number;
   glow: { from: string; color: string; core: string; x: number; y: number; size: number; alpha: number };
   /** 동작별 프레임 그림 재생 (boss_walk/gatling/slam_NN, 프레임 정보는 boss_anim.json) */
   anim: { walkFps: number; ready: number; windupFps: number; fireFps: number; flashTime: number; kickTime: number; stompRecover: number; footY: number; recoil: number; shadow: { w: number; h: number; alpha: number }; flash: { size: number; color: string }; reflect: { color: string; alpha: number }; squash: number };
@@ -202,6 +204,9 @@ type Xm4Def = {
   hitShake: number;
   walkInSpeed: number;
   p2: { plasmaShots: number; plasmaWarn: number; missileCount: number };
+  stab: { aim: number; lock: number; reach: number; radius: number; damage: number; knock: number; recover: number };
+  drones: { id: string; count: number; gap: number };
+  block: { side: number; rows: number; rowGap: number; r: number; warn: number; step: number; life: number; damage: number; time: number; shots: number };
 };
 type GregorDef = { drop: { count: number; countRage: number; spread: number; warn: number; radius: number; damage: number; height: number; stagger: number }; sweep: { range: number; aim: number; swing: number; damage: number; knock: number }; magnet?: MagnetDef };
 /** 그레고르 전자석 집게 (game.json bosses[].gregor.magnet) */
@@ -615,6 +620,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private staggerFx = 0;
   private slamChain = 1;
   private bossFires: BossFire[] = [];
+  /** 바실리 회전 개틀링: 지금 개틀링이 회전 사격인지, 도는 방향(±1), 지난 회전 사격 시각 */
+  private gatSpin = false;
+  private gatSpinDir = 1;
+  private basiliLastSpin = -99;
+  /** XM-4: 다리 찍기 자리·찍었는지, 길막기 지난 시각, 드론 돌진 차례 */
+  private xmStab = { x: 0, y: 0, hit: false };
+  private xmLastBlock = -99;
+  private xmDiver: Enemy | null = null;
+  private xmDiveT = 0;
   private bossTrailT = 0;
   private bossAct: BossAct = 'walk';
   private bossScores: Partial<Record<BossAct, number>> = {};
@@ -7217,6 +7231,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           sinceCall: this.elapsed - this.basiliLastCall,
           guards: this.basiliGuards.length,
           p2: !!p2,
+          sinceSpin: this.elapsed - this.basiliLastSpin,
           last: this.basiliLast,
           current: this.bossAct as BasiliAct,
           combo: this.comboNow(),
@@ -7234,11 +7249,18 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.bossPhase = 'aim';
             this.bossTimer = p2 ? p2.aimTime : def.aimTime;
             this.bossCharges = p2 ? p2.chargeCount : 1;
-          } else if (act === 'gatling') {
+          } else if (act === 'gatling' || act === 'spin') {
             this.bossLastAttack = this.elapsed;
             this.bossPhase = 'gatling';
-            this.bossTimer = bz.gatling.spin + bz.gatling.time;
-            this.gatAim = Math.atan2(dy, dx);
+            this.gatSpin = act === 'spin';
+            const G = this.gatSpec(bz);
+            this.bossTimer = G.spin + G.time;
+            // 회전 사격은 플레이어 반대쪽에서 시작해 한 바퀴 (피할 시간)
+            this.gatAim = Math.atan2(dy, dx) + (this.gatSpin ? Math.PI : 0);
+            if (this.gatSpin) {
+              this.gatSpinDir = Math.random() < 0.5 ? -1 : 1;
+              this.basiliLastSpin = this.elapsed;
+            }
             this.gatAcc = 0;
             this.gatShotFrame = -1;
             Sound.play('lungewarn');
@@ -7258,14 +7280,17 @@ export class GameScene extends Phaser.Scene implements GameContext {
       return true;
     }
     if (ph === 'gatling') {
-      const G = bz.gatling;
+      const G = this.gatSpec(bz);
       // 플레이어 쪽으로 천천히 돈다 (초당 turn도)
       const want = Math.atan2(dy, dx);
       const turn = Phaser.Math.DegToRad(G.turn) * dt;
-      this.gatAim = Phaser.Math.Angle.RotateTo(this.gatAim, want, turn);
+      // 회전 사격: 예고 동안은 멈춰 있다가 사격하는 동안 일정하게 turns바퀴
+      if (this.gatSpin) {
+        if (this.bossTimer < G.time) this.gatAim += (this.gatSpinDir * bz.p2.spin.turns * Math.PI * 2 * dt) / G.time;
+      } else this.gatAim = Phaser.Math.Angle.RotateTo(this.gatAim, want, turn);
       if (this.bossTimer < G.time) {
-        const rate = p2 ? bz.p2.gatlingRate : G.rate;
-        const speed = G.speed * (p2 ? bz.p2.gatlingSpeed : 1);
+        const rate = G.rate;
+        const speed = G.speed;
         // 총구: 그림이 있으면 프레임별 총구 위치(boss_anim.json muzzle), 없으면 몸 앞
         const mp = this.basiliPoint(b, 'muzzle');
         const mx = mp ? mp.x : b.x + Math.cos(this.gatAim) * b.radius * 1.1;
@@ -7279,8 +7304,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.gatAcc++;
           this.gatShotFrame = frame;
           // 부채꼴로 흔들며 연사
-          const a = this.gatAim + Math.sin(this.elapsed * 9) * Phaser.Math.DegToRad(G.fan / 2) + (Math.random() - 0.5) * 0.06;
-          this.eShot(b.id).fire(mx, my, a, speed, G.damage, G.life);
+          const a = this.gatAim + Math.sin(this.elapsed * 9) * Phaser.Math.DegToRad(G.fan / 2) + (this.gatSpin ? 0 : (Math.random() - 0.5) * 0.06);
+          const shot = this.eShot(b.id);
+          shot.fire(mx, my, a, speed, G.damage, G.life);
+          shot.tracer = bz.tracer;
           const pf = SH?.perFrame[String(frame)];
           this.basiliFlashT = SH ? SH.flashHoldMs / 1000 : bz.anim.flashTime;
           this.basiliFlashF = pf ? pf.flash : Math.floor(Math.random() * 5);
@@ -7292,6 +7319,21 @@ export class GameScene extends Phaser.Scene implements GameContext {
         }
         // 총구 불꽃 (화염 그림이 없을 때만 도형으로)
         if (!this.textures.exists('fx_boss_muzzle')) this.fx.fillStyle(0xfff23a, 0.5 + Math.random() * 0.4).fillCircle(mx, my, 3 + Math.random() * 2);
+      } else if (this.gatSpin) {
+        // 회전 사격 예고: 둘레 원이 차오르고, 도는 방향으로 화살 셋이 앞서 돈다
+        const k = Phaser.Math.Clamp(1 - (this.bossTimer - G.time) / G.spin, 0, 1);
+        const R = 110;
+        this.fx.fillStyle(0xff2a3a, MARK_A * 0.18 * k).fillEllipse(b.x, b.y, R * 2 * k, R * 1.2 * k);
+        this.fx.lineStyle(2, 0xff2a3a, MARK_A * (0.5 + Math.sin(this.elapsed * 30) * 0.3)).strokeEllipse(b.x, b.y, R * 2, R * 1.2);
+        for (let i = 0; i < 3; i++) {
+          const a = this.gatAim + this.gatSpinDir * this.elapsed * 5 + (i * Math.PI * 2) / 3;
+          const at = (q: number, m: number) => ({ x: b.x + Math.cos(q) * R * m, y: b.y + Math.sin(q) * R * 0.6 * m });
+          const tip = at(a + this.gatSpinDir * 0.22, 1);
+          const u = at(a, 0.88);
+          const v = at(a, 1.12);
+          this.fx.fillStyle(0xff2a3a, MARK_A * 1.6).fillTriangle(tip.x, tip.y, u.x, u.y, v.x, v.y);
+        }
+        this.fx.lineStyle(2, 0xff2a3a, MARK_A).lineBetween(b.x, b.y, b.x + Math.cos(this.gatAim) * 200, b.y + Math.sin(this.gatAim) * 200);
       } else {
         // 돌아가기 시작: 총구 쪽 예고선
         this.fx.lineStyle(1.5, 0xff2a3a, MARK_A * 0.6).lineBetween(b.x, b.y, b.x + Math.cos(this.gatAim) * 200, b.y + Math.sin(this.gatAim) * 200);
@@ -7377,6 +7419,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
       return true;
     }
     return false;
+  }
+
+  /** 지금 개틀링 값: 보통(2페이즈 배율 포함) 또는 회전 사격 */
+  private gatSpec(bz: BasiliDef): BasiliDef['gatling'] {
+    const G = bz.gatling;
+    const S = bz.p2.spin;
+    if (this.gatSpin) return { ...G, spin: S.aim, time: S.time, rate: S.rate, fan: 0, turn: 0, speed: S.speed };
+    return this.bossPhase2 ? { ...G, rate: bz.p2.gatlingRate, speed: G.speed * bz.p2.gatlingSpeed } : G;
   }
 
   /** 발구르기에서 내려찍는 앞발 아래 바닥점 (boss_anim.json stomp.footImpact), 그림이 없으면 발밑 가운데 */
@@ -7753,7 +7803,24 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const oy = art.origin.legsCanvas[1] / art.canvas.legs[1];
     L.under.setTexture(`boss2_under_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx, foot).setVisible(true);
     L.back.setTexture(`boss2_legs_back_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx, foot).setVisible(true);
-    L.front.setTexture(`boss2_legs_front_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx, foot).setVisible(true);
+    // 다리 찍기: 앞다리 겹을 들어 올렸다가 찍는 자리 쪽으로 내리꽂는다
+    let lx = 0;
+    let ly = 0;
+    if (ph === 'stab') {
+      const S = xz.stab;
+      const left = this.bossTimer - S.recover;
+      const sd = Math.sign(this.xmStab.x - b.x) || 1;
+      if (left > 0) {
+        const k = Math.min(1, (1 - left / S.aim) * 1.6);
+        ly = -16 * k;
+        lx = -4 * sd * k;
+      } else {
+        const k = Phaser.Math.Clamp(this.bossTimer / S.recover, 0, 1);
+        ly = 4 * k;
+        lx = 8 * sd * k;
+      }
+    }
+    L.front.setTexture(`boss2_legs_front_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx + lx, foot + ly).setVisible(true);
     // 몸통: 포탑 상승·하강(1페이즈 점프 앞뒤, 등장)·2페이즈 전개 동작, 1페이즈 점프 중엔 뚜껑 닫힘, 그 밖엔 포탑 방향 그림
     const dir = String(this.xmDir()).padStart(2, '0');
     const RN = art.turretRise.frames;
@@ -7897,6 +7964,42 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
   }
 
+  /** XM-4 미사일 길막기: 플레이어 양옆에 미사일이 줄지어 떨어지고 그 자리가 잠깐 탄다 (보스 바닥 불길) */
+  private xmWall(b: Enemy, xz: Xm4Def): void {
+    const p = this.player;
+    const W = xz.block;
+    const pod = this.xmPoint(b, 'pod', 0);
+    const a = this.arena;
+    for (let i = 0; i < W.rows * 2; i++) {
+      const sx = i % 2 ? 1 : -1;
+      const row = Math.floor(i / 2) - (W.rows - 1) / 2;
+      const y = p.y + 8 + row * W.rowGap;
+      if (a && (y < a.y || y > a.y + a.h)) continue;
+      this.addBossFire(p.x + sx * W.side, y, W.r, W.warn + i * W.step, W.life, W.damage);
+      if (!this.textures.exists('fx_boss2_missile')) continue;
+      this.bossFires[this.bossFires.length - 1].missile = this.add.image(0, 0, 'fx_boss2_missile', '4').setDepth(16).setVisible(false);
+      // 포드에서 하늘로 솟는 미사일
+      const up = this.add.image(pod.x, pod.y, 'fx_boss2_missile', '12').setDepth(16).setVisible(false);
+      this.tweens.add({ targets: up, x: pod.x + sx * 30, y: pod.y - 230, duration: 380, delay: i * 50, ease: 'Quad.easeIn', onStart: () => up.setVisible(true), onUpdate: () => this.glow(up.x, up.y, 30, 0xff9a3a, 0.5), onComplete: () => up.destroy() });
+    }
+    Sound.play('enemyshot');
+    Sound.play('lungewarn');
+  }
+
+  /** XM-4 드론 부대: 모두 플레이어 둘레를 돌다가 gap초마다 한 대씩 차례로 돌진 (droneAi의 돌진 대기 시간을 여기서 잡아 둔다) */
+  private xmDroneTurns(xz: Xm4Def, dt: number): void {
+    const ds = this.bossSummoned.filter((e) => e.active && e.id === xz.drones.id);
+    if (!ds.length) return;
+    this.xmDiveT -= dt;
+    if (this.xmDiveT <= 0) {
+      this.xmDiveT = xz.drones.gap;
+      const cur = this.xmDiver ? ds.indexOf(this.xmDiver) : -1;
+      this.xmDiver = ds[(cur + 1) % ds.length];
+      if (this.xmDiver.state === 'walk') this.xmDiver.t = 0;
+    }
+    for (const e of ds) if (e !== this.xmDiver && e.state === 'walk') e.t = Math.max(e.t, 0.5);
+  }
+
   /** XM-4 전용 단계: 걷기 판단·기관총·플라즈마 포격·미사일. 점프 낙하(leap·air·slam)는 false로 공통 코드에 맡김 */
   private updateXm4(b: Enemy, def: BossDef, xz: Xm4Def, dt: number, dx: number, dy: number, d: number): boolean {
     const ph = this.bossPhase;
@@ -7908,6 +8011,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.bossTimer = def.walkTime;
     };
     if (this.xmFlashT > 0) this.xmFlashT -= dt;
+    this.xmDroneTurns(xz, dt);
     // 포탑: 늘 플레이어 쪽으로 천천히 돈다 (포탑 기준점에서 플레이어까지 화면 각도)
     const tc = this.xmArt() ? { x: b.x, y: this.xmFoot(b) - 90 } : { x: b.x, y: b.y - b.radius * 0.7 };
     // 포탑 02 방향(오른쪽 아래)의 화면 각도: 상승·하강·전개 그림은 이 방향에서만
@@ -7947,7 +8051,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       }
     }
     // 2페이즈: 하던 공격(점프 제외)을 끊고 포탑을 02로 돌린 뒤 기관총·미사일 포드 전개
-    if (p2 && !this.xmDeployed && (ph === 'walk' || ph === 'mgAim' || ph === 'mg' || ph === 'plasma' || ph === 'missileFire')) {
+    if (p2 && !this.xmDeployed && (ph === 'walk' || ph === 'mgAim' || ph === 'mg' || ph === 'plasma' || ph === 'missileFire' || ph === 'stab')) {
       if (art) {
         this.bossPhase = 'deploy';
         this.xmAnimT = 0;
@@ -8008,8 +8112,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.bossRoam(b, def, dt, dx, dy, d, slow);
       if ((this.bossThinkT -= dt) <= 0) {
         this.bossThinkT = gameData.bossBrain.think;
-        this.bossSummoned = this.bossSummoned.filter((e) => e.active && e.id === def.summon);
-        const { act, scores } = pickXm4({
+        this.bossSummoned = this.bossSummoned.filter((e) => e.active && (e.id === def.summon || e.id === xz.drones.id));
+        const { act: picked, scores } = pickXm4({
           d,
           playerHp: Math.max(0, p.hp) / p.maxHp,
           moving: Phaser.Math.Clamp(Math.hypot(this.bossPVel.x, this.bossPVel.y) / PLAYER.speed, 0, 1),
@@ -8017,12 +8121,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
           dashSpent: p.dashCd > 0,
           sinceAttack: this.elapsed - this.bossLastAttack,
           sinceSummon: this.elapsed - this.bossLastSummon,
-          minions: Phaser.Math.Clamp(this.bossSummoned.length / Math.max(1, def.summonCount), 0, 1),
+          minions: Phaser.Math.Clamp(this.bossSummoned.length / Math.max(1, p2 ? def.summonCount : xz.drones.count), 0, 1),
           p2,
           last: this.xmLast,
+          sinceBlock: this.elapsed - this.xmLastBlock,
           current: this.bossAct as Xm4Act,
           combo: this.comboNow(),
         });
+        const act = this.takeDevAct(picked);
         this.bossScores = scores as Partial<Record<BossAct, number>>;
         if (act === 'summon') {
           this.bossLastSummon = this.elapsed;
@@ -8054,6 +8160,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.xmPlasmaLeft = p2 ? xz.p2.plasmaShots : xz.plasma.shots;
             this.xmPlasmaNext = 0;
             this.bossTimer = 99;
+          } else if (act === 'stab') {
+            this.bossPhase = 'stab';
+            this.bossTimer = xz.stab.aim + xz.stab.recover;
+            this.xmStab = { x: p.x, y: p.y, hit: false };
+            Sound.play('lungewarn');
+          } else if (act === 'block') {
+            this.xmLastBlock = this.elapsed;
+            this.bossPhase = 'block';
+            this.bossTimer = xz.block.time;
+            this.xmWall(b, xz);
           } else if (act === 'missile') {
             // 공통 미사일 발사 코드에 맡김 (다음 프레임에 포드에서 발사)
             this.bossMissile = 0;
@@ -8077,6 +8193,47 @@ export class GameScene extends Phaser.Scene implements GameContext {
             }
           }
         }
+      }
+      return true;
+    }
+    if (ph === 'stab') {
+      // 앞다리 찍기: 자리를 따라가다 lock초 전에 멈추고(비켜설 틈) 찍은 뒤 recover초 버틴다
+      const S = xz.stab;
+      const st = this.xmStab;
+      const left = this.bossTimer - S.recover;
+      if (left > S.lock) {
+        const k = Math.min(1, S.reach / d);
+        st.x = b.x + dx * k;
+        st.y = b.y + dy * k + 8;
+      }
+      if (left > 0) {
+        const k = Phaser.Math.Clamp(1 - left / S.aim, 0, 1);
+        this.fx.fillStyle(0xff2a3a, MARK_A * (0.12 + 0.3 * k)).fillEllipse(st.x, st.y, S.radius * 2 * k, S.radius * 1.2 * k);
+        this.fx.lineStyle(2, 0xff2a3a, MARK_A * (0.5 + Math.sin(this.elapsed * 30) * 0.3)).strokeEllipse(st.x, st.y, S.radius * 2, S.radius * 1.2);
+      } else if (!st.hit) {
+        st.hit = true;
+        const nx = (p.x - st.x) / S.radius;
+        const ny = (p.y + 8 - st.y) / (S.radius * 0.6);
+        if (p.invuln <= 0 && !p.dashing && nx * nx + ny * ny <= 1) {
+          this.hurtPlayer(S.damage, { kind: 'boss', id: b.id });
+          p.x += (dx / d) * S.knock;
+          p.y += (dy / d) * S.knock;
+        }
+        this.playSheet('fx_boss_stomp_p2', 37, st.x, st.y, 0.5, 74 / 99, 20, 12.1);
+        this.burst(st.x, st.y, 0xffa040, 10);
+        this.shake(140, 0.01);
+        Sound.play('trooperland');
+      }
+      if (this.bossTimer <= 0) toWalk();
+      return true;
+    }
+    if (ph === 'block') {
+      // 미사일 벽이 떨어지는 동안 바로 플라즈마로 이어진다
+      if (this.bossTimer <= 0) {
+        this.bossPhase = 'plasma';
+        this.xmPlasmaLeft = xz.block.shots;
+        this.xmPlasmaNext = 0;
+        this.bossTimer = 99;
       }
       return true;
     }
@@ -8449,7 +8606,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       motion = walkM;
       idx = 0;
     } else if (ph === 'gatling') {
-      const G = bz.gatling;
+      const G = this.gatSpec(bz);
       // 2페이즈 개틀링 그림이 있으면 2페이즈에선 그걸로
       motion = this.bossPhase2 && this.textures.exists('boss_p2_gatling_00') ? 'p2_gatling' : 'gatling';
       if (this.bossTimer > G.time) idx = span(gatP.raise, (G.spin + G.time - this.bossTimer) / G.spin);
@@ -8619,7 +8776,19 @@ export class GameScene extends Phaser.Scene implements GameContext {
         const k = Phaser.Math.Clamp(1 - f.delay / f.warn, 0, 1);
         this.fx.fillStyle(0xff2a3a, MARK_A * (0.12 + 0.25 * k)).fillEllipse(f.x, f.y, f.r * 2, f.r * 1.2);
         this.fx.lineStyle(1.5, 0xff2a3a, MARK_A * 0.8).strokeEllipse(f.x, f.y, f.r * 2, f.r * 1.2);
+        if (f.missile) {
+          // 마지막 0.3초 동안 하늘에서 떨어진다
+          const h = Phaser.Math.Clamp(f.delay / 0.3, 0, 1);
+          f.missile.setVisible(f.delay < 0.3).setPosition(f.x, f.y - 8 - 190 * h).setFrame(String((Math.floor(this.elapsed * 16) % 3) * 16 + 4));
+          if (f.delay < 0.3) this.glow(f.missile.x, f.missile.y, 30, 0xff9a3a, 0.5);
+        }
         if (f.delay > 0) continue;
+        if (f.missile) {
+          f.missile.destroy();
+          f.missile = null;
+          this.playSheet('fx_boss2_missile_hit', 8, f.x, f.y - 6, 0.5, 0.5, 20, 16);
+          this.shake(80, 0.005);
+        }
         this.burst(f.x, f.y - 4, 0xffa040, 8);
         Sound.play('lunge');
       }
@@ -8648,7 +8817,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   private clearBossFires(): void {
-    for (const f of this.bossFires) f.img?.destroy();
+    for (const f of this.bossFires) {
+      f.img?.destroy();
+      f.missile?.destroy();
+    }
     this.bossFires = [];
   }
 
@@ -8715,7 +8887,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const t = BOSS_STAGGER?.act[def.id]?.[this.bossLastKind];
     // 등장·전환 연출이 끝나고 걷기로 돌아온 것은 빗나감이 아니다
     const from = this.bossPrevPhase;
-    if (!t || this.bossAtkHit || from === 'phaseShift' || from === 'deploy' || from === 'enter' || from === 'taunt' || from === 'walkIn') return false;
+    // always: 맞혔어도 끝나면 멈추는 공격
+    const always = (BOSS_STAGGER?.always ?? []).includes(this.bossLastKind);
+    if (!t || (this.bossAtkHit && !always) || from === 'phaseShift' || from === 'deploy' || from === 'enter' || from === 'taunt' || from === 'walkIn') return false;
     this.bossPhase = 'stagger';
     this.bossTimer = this.staggerTotal = t;
     this.staggerFx = 0;
@@ -8819,6 +8993,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private updateEnemyBullets(dt: number): void {
     const p = this.player;
     const slow = this.odSlowMul;
+    let tracerN = 0;
     for (const b of this.enemyBullets.items) {
       if (!b.active) continue;
       if (b.homeDist > 0) {
@@ -8832,6 +9007,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
         b.trailT = 0.05;
         const sp = Math.hypot(b.vx, b.vy) || 1;
         this.playSheet('fx_boss2_missile_smoke', 6, b.x - (b.vx / sp) * 8, b.y - (b.vy / sp) * 8, 0.5, 0.5, 20, 15.5);
+      }
+      // 바실리 개틀링: 총알 뒤로 긴 빛 꼬리 (날아온 거리까지만). 엔진 조명은 세 발에 하나
+      if (b.tracer > 0 && b.active) {
+        const sp = Math.hypot(b.vx, b.vy) || 1;
+        const len = Math.min(b.tracer, b.flown);
+        const ux = b.vx / sp;
+        const uy = b.vy / sp;
+        this.fx.lineStyle(3, 0xff6a1a, 0.3).lineBetween(b.x - ux * len, b.y - uy * len, b.x, b.y);
+        this.fx.lineStyle(1.5, 0xffd070, 0.85).lineBetween(b.x - ux * len * 0.6, b.y - uy * len * 0.6, b.x, b.y);
+        if (tracerN++ % 3 === 0) this.glow(b.x, b.y, 26, 0xff9a3a, 0.35);
       }
       if (!b.active) {
         if (xmMis) this.playSheet('fx_boss2_missile_hit', 8, b.x, b.y, 0.5, 0.5, 20, 16);
@@ -9638,6 +9823,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.bossGait = 1;
     this.bossAtkHit = false;
     this.slamChain = 1;
+    this.gatSpin = false;
+    this.basiliLastSpin = -99;
+    this.xmLastBlock = -99;
+    this.xmDiver = null;
     this.bossAct = 'walk';
     this.bossLastKind = '';
     this.comboFrom = '';
@@ -10051,6 +10240,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
         const alive = refill ? this.bossMinions.filter((m) => m.id === s.id).length : 0;
         return Array<string>(Math.max(0, s.count - alive)).fill(s.id);
       });
+      // XM-4 1페이즈: 보안 로봇 대신 드론 부대
+      const dr = (def as { xm4?: Xm4Def }).xm4?.drones;
+      if (dr && !this.bossPhase2) list.splice(0, list.length, ...Array<string>(dr.count).fill(dr.id));
       const n = list.length;
       list.forEach((id, i) => {
         const a = (i / n) * Math.PI * 2;

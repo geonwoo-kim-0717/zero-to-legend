@@ -28,6 +28,9 @@ export class EnemyBullet {
   dirSheet = '';
   /** 꼬리 연기 간격용 */
   trailT = 0;
+  /** 빛 꼬리 길이(px, 0이면 없음)와 날아온 거리 */
+  tracer = 0;
+  flown = 0;
   srcKind: 'bullet' | 'missile' = 'bullet';
 
   fire(x: number, y: number, angle: number, speed: number, damage: number, life: number, scale = 1, texture = 'ebullet'): void {
@@ -44,6 +47,8 @@ export class EnemyBullet {
     this.turn = 3;
     this.dirSheet = '';
     this.trailT = 0;
+    this.tracer = 0;
+    this.flown = 0;
     if (this.sprite.texture.key !== texture) this.sprite.setTexture(texture).setBlendMode(texture === 'ebullet' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
     this.sprite.setPosition(x, y).setVisible(true).setRotation(angle).setScale(scale);
     // 그림이 있는 탄(보스 미사일 등)은 그림 두께에 맞춘 판정 (21x10 미사일 → 약 4.5)
@@ -92,6 +97,7 @@ export class EnemyBullet {
     }
     this.x += this.vx * dt;
     this.y += this.vy * dt;
+    if (this.tracer > 0) this.flown += Math.hypot(this.vx, this.vy) * dt;
     this.life -= dt;
     this.sprite.setPosition(this.x, this.y);
     if (this.life <= 0) this.kill();
