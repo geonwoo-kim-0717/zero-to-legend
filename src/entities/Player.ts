@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { PLAYER } from '../config';
 import zeroAnim from '../data/zero_anim.json';
 import girlAnim from '../data/girl_anim.json';
+import zeroRig from '../data/zero_rig.json';
+import girlRig from '../data/girl_rig.json';
 import { SilhouetteShade } from '../systems/SilhouetteShade';
 
 type ZeroAnim = { frames: string[]; origin: [number, number]; frameRate: number };
@@ -12,6 +14,35 @@ const ANIM_SETS: Record<string, AnimSet> = {
   player: zeroAnim as unknown as AnimSet,
   runner_girl: girlAnim as unknown as AnimSet,
 };
+/**
+ * 3D 뼈대로 뽑은 상체·하체 그림 묶음 (src/data/<캐릭터>_rig.json, 만드는 법은 tools/art/zero/rig3d/README.md).
+ * f[<up|lo>_<동작>_<방향>] = 장마다 [원점 x, 원점 y](발 기준, px). lo는 뒤에 엉덩이가 움직인 만큼 [dx, dy]가 붙고, 상체를 그만큼 옮겨 그린다
+ */
+type RigSet = { tex: string; scale: number; f: Record<string, number[][]> };
+const RIG_SETS: Record<string, RigSet> = {
+  player: zeroRig as unknown as RigSet,
+  runner_girl: girlRig as unknown as RigSet,
+};
+/** 무기별 공격 동작: 상체 그림 이름 m, 초당 장 수 fps, 끝난 뒤 멈춰 있을 장 rest(총은 겨눈 자세 0, 휘두르기는 마지막 장) */
+const RIG_ATTACKS: Record<string, { m: string; fps: number; rest: number }> = {
+  smartPistol: { m: 'smartPistol', fps: 18, rest: 0 },
+  shotgun: { m: 'shotgun', fps: 14, rest: 0 },
+  railgun: { m: 'railgun', fps: 11, rest: 0 },
+  mantisBlade: { m: 'mantisBlade', fps: 18, rest: 4 },
+  monowire: { m: 'monowire', fps: 16, rest: 3 },
+  arcCoil: { m: 'arcCoil', fps: 14, rest: 2 },
+  plasmaGrenade: { m: 'throw', fps: 13, rest: 3 },
+  proxMine: { m: 'throw', fps: 13, rest: 3 },
+  hackDrone: { m: 'device', fps: 8, rest: 2 },
+  empField: { m: 'device', fps: 8, rest: 2 },
+  turret: { m: 'device', fps: 8, rest: 2 },
+  microMissile: { m: 'device', fps: 10, rest: 2 },
+};
+/** 마지막 공격 뒤 이만큼은 겨눈 자세를 유지한다 (초). 그동안 다리는 움직이는 쪽, 상체는 겨눈 쪽 */
+const AIM_HOLD = 0.6;
+/** 다리 그림 재생 속도 (초당 장) */
+const RIG_FPS = 14.4;
+
 /** 8방향 이름: 화면 각도 45도 단위 (0 = 동쪽, 시계 방향) */
 const DIR8_NAMES = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
 /** 평소 걸을 때 달리기 그림 재생 속도 비율 (뉴럴 오버클럭 중에는 1) */
@@ -55,6 +86,14 @@ export class Player {
   /** 지금 조작 세기 (조이스틱 0~1, 키보드는 1). 걷기·달리기 고르기에 쓴다 */
   private moveMag = 0;
   private dir8 = 2;
+  /** 3D 뼈대 그림이 있으면 sprite는 하체, upper는 상체(머리·팔·무기) */
+  private readonly rig: RigSet | null;
+  readonly upper: Phaser.GameObjects.Image | null = null;
+  private upperShade: SilhouetteShade | null = null;
+  /** 지금 공격 동작: 무엇을, 어느 쪽으로, 시작한 지 몇 초 */
+  private swing: { m: string; fps: number; rest: number; dir: number; t: number } | null = null;
+  private hipX = 0;
+  private hipY = 0;
   private runPhase = 0;
   /** 뉴럴 오버클럭 중: 달리기 그림을 제 속도로 재생 (GameScene이 매 프레임 넣음) */
   runFast = false;
@@ -74,11 +113,26 @@ export class Player {
     this.atkTex = scene.textures.exists(`${texture}_atk`) ? `${texture}_atk` : null;
     const set = ANIM_SETS[texture];
     const idle = set?.anims.idle_s;
+    const rig = RIG_SETS[texture];
+    this.rig = rig && scene.textures.exists(rig.tex) ? rig : null;
     this.anim = set && idle && scene.textures.exists(idle.frames[0]) ? set : null;
     if (this.anim && idle) {
       // 첫 프레임부터 새 그림 (예전 32px 그림이 한 번 비치지 않게)
       this.sprite.setTexture(idle.frames[0]).setOrigin(idle.origin[0], idle.origin[1]).setScale(this.anim.scale);
       this.shade = new SilhouetteShade(scene, idle.frames[0], 1.5);
+    }
+    if (this.rig && this.anim) {
+      this.upper = scene.add.image(0, 0, this.rig.tex, 'up_idle_s_00').setDepth(20.001).setScale(this.rig.scale);
+      this.sprite.setScale(this.rig.scale);
+      this.upperShade = new SilhouetteShade(scene, this.rig.tex, 1.5);
+      // 첫 갱신 전에는 묶음 그림 전체가 그림자로 비치므로 숨겨 둔다 (update가 다시 켠다)
+      this.upperShade.setVisible(false);
+      this.shade?.setVisible(false);
+      this.rigFrame(this.sprite, 'lo', 'idle', 's', 0);
+      this.rigFrame(this.upper, 'up', 'idle', 's', 0);
+      // 투명도·색·층·위치는 GameScene이 하체(sprite)에만 넣으므로, 장면 갱신이 끝날 때마다 상체에 옮긴다
+      scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncUpper, this);
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncUpper, this));
     }
   }
 
@@ -87,22 +141,92 @@ export class Player {
     this.sprite.setPosition(this.x, this.y + (this.anim ? 16 : 0));
   }
 
+  private syncUpper(): void {
+    const u = this.upper;
+    const s = this.sprite;
+    if (!u) return;
+    const k = this.rig!.scale;
+    u.setPosition(s.x + this.hipX * k, s.y + this.hipY * k).setAlpha(s.alpha).setDepth(s.depth + 0.001).setVisible(s.visible);
+    if (s.isTinted) u.setTint(s.tintTopLeft);
+    else if (u.isTinted) u.clearTint();
+  }
+
+  /** 상체·하체 그림 한 장을 고르고 발 기준 원점을 맞춘다 */
+  private rigFrame(img: Phaser.GameObjects.Image, part: 'up' | 'lo', motion: string, dir: string, i: number): void {
+    const o = this.rig!.f[`${part}_${motion}_${dir}`][i];
+    img.setTexture(this.rig!.tex, `${part}_${motion}_${dir}_${String(i).padStart(2, '0')}`).setDisplayOrigin(o[0], o[1]);
+    if (part === 'lo') {
+      this.hipX = o[2];
+      this.hipY = o[3];
+    }
+  }
+
+  /** 무기가 공격한 순간: 무기에 맞는 자세로 angle 쪽을 공격한다. 다리는 계속 움직이는 쪽으로 달린다 */
+  attack(id: string, angle: number): void {
+    const a = RIG_ATTACKS[id];
+    if (!a) return;
+    this.swing = { ...a, dir: (Math.round(angle / (Math.PI / 4)) + 16) % 8, t: 0 };
+  }
+
+  /**
+   * 3D 뼈대 그림: 하체는 움직이는 쪽, 상체는 공격하는 쪽을 본다.
+   * 둘이 90도 넘게 벌어지면 다리는 반대쪽을 보고 거꾸로 재생해 뒷걸음질한다. 공격하지 않으면 상체도 움직이는 쪽
+   */
+  private drawRig(dt: number, moving: boolean, speedMul: number): void {
+    const up = this.upper!;
+    const go = moving || this.dashing;
+    if (go) this.dir8 = (Math.round(Math.atan2(this.dirY, this.dirX) / (Math.PI / 4)) + 8) % 8;
+    const sw = this.swing;
+    if (sw && (sw.t += dt) > this.rig!.f[`up_${sw.m}_s`].length / sw.fps + AIM_HOLD) {
+      this.swing = null;
+      if (!go) this.dir8 = sw.dir;
+    }
+    const aim = this.swing;
+    const slow = !this.runFast && !this.dashing && this.moveMag <= (this.anim!.walkBelow ?? 0.5);
+    const gait = slow ? 'walk' : 'run';
+    let legs = this.dir8;
+    let back = false;
+    if (aim) {
+      const gap = Math.abs(((aim.dir - this.dir8 + 12) % 8) - 4);
+      if (!go) legs = aim.dir;
+      else if (gap > 2) {
+        legs = (this.dir8 + 4) % 8;
+        back = true;
+      }
+    }
+    if (go) this.runPhase = (this.runPhase + dt * RIG_FPS * (this.dashing ? 2 : slow ? 1 : Math.min(1.5, speedMul)) * (back ? -1 : 1) + 12) % 12;
+    const f = Math.floor(this.runPhase) % 12;
+    this.rigFrame(this.sprite, 'lo', go ? gait : aim ? 'stand' : 'idle', DIR8_NAMES[legs], go ? f : 0);
+    if (aim) {
+      const n = this.rig!.f[`up_${aim.m}_s`].length;
+      const i = Math.floor(aim.t * aim.fps);
+      this.rigFrame(up, 'up', aim.m, DIR8_NAMES[aim.dir], i < n ? i : aim.rest);
+    } else this.rigFrame(up, 'up', go ? gait : 'idle', DIR8_NAMES[this.dir8], go ? f : 0);
+    this.sprite.setFlipX(false);
+    this.syncUpper();
+  }
+
   /** 엔진 조명(Light2D) 켜기·끄기: 조명이 켜진 도시 구역에서만 제로 그림이 노멀맵으로 빛을 받는다 */
   setLit(on: boolean): void {
     if (!this.anim) return;
-    if (on) this.sprite.setPipeline('Light2D');
-    else this.sprite.resetPipeline();
+    for (const s of this.upper ? [this.sprite, this.upper] : [this.sprite]) {
+      if (on) s.setPipeline('Light2D');
+      else s.resetPipeline();
+    }
   }
 
   /** 쓰러질 때 등: 그림과 그림자를 함께 숨긴다 */
   hide(): void {
     this.sprite.setVisible(false);
     this.shade?.setVisible(false);
+    this.upper?.setVisible(false);
+    this.upperShade?.setVisible(false);
   }
 
   /** 그림자: 지금 그림·방향을 따라 하고, 발 줄을 붙인 채 광원 반대쪽으로 기울인다 */
   private drawShade(dt: number): void {
     this.shade?.update(this.sprite, this.shadowLight, dt);
+    if (this.upper) this.upperShade?.update(this.upper, this.shadowLight, dt);
   }
 
   /** 방향 이름 → [그림 방향, 좌우 반전] (그림 묶음의 dirs 표) */
@@ -206,7 +330,8 @@ export class Player {
     this.atkT = Math.max(0, this.atkT - dt);
     if (this.anim) {
       this.moveMag = Math.min(1, len);
-      this.drawAnim(dt, len > 0.1, moveMul * Math.min(1, len));
+      if (this.rig) this.drawRig(dt, len > 0.1, moveMul * Math.min(1, len));
+      else this.drawAnim(dt, len > 0.1, moveMul * Math.min(1, len));
       this.drawShade(dt);
     }
     else if (this.walkTex) {

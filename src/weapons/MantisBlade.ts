@@ -38,6 +38,7 @@ export class MantisBlade extends WeaponBase {
       const sides = whirl ? 1 : this.cnt;
       const reaper = this.has('reaperHarvest');
       p.attackPose(p.x + Math.cos(base) * 10, 0.18);
+      p.attack(this.id, base);
       this.ctx.sfx('slash');
       for (let i = 0; i < sides; i++) {
         const a = base + i * Math.PI;

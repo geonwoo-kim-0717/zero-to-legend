@@ -82,6 +82,7 @@ export class SmartPistol extends WeaponBase {
     const ma = this.aimAngle;
     const lock = this.aimTarget(RANGE);
     p.attackPose(p.x + Math.cos(ma) * 10, 0.15);
+    p.attack(this.id, ma);
     this.ctx.sfx('shoot');
 
     // 전설: 표적 고정 — 같은 적을 계속 노리면 피해 누적 증가

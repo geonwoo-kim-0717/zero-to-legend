@@ -8710,11 +8710,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private spawnGhost(color: number): void {
     const p = this.player;
     const sp = p.sprite;
-    this.spawnGhostAt(sp.texture.key, sp.x, sp.y, sp.flipX, color, sp.originX, sp.originY, sp.scaleX);
+    for (const im of p.upper ? [sp, p.upper] : [sp]) this.spawnGhostAt(im.texture.key, im.x, im.y, im.flipX, color, im.originX, im.originY, im.scaleX, im.frame.name);
   }
 
   /** 잔상 한 장 (플레이어·회피하는 진압대 공용) */
-  private spawnGhostAt(tex: string, x: number, y: number, flip: boolean, color: number, ox = 0.5, oy = 0.5, scale = 1): void {
+  private spawnGhostAt(tex: string, x: number, y: number, flip: boolean, color: number, ox = 0.5, oy = 0.5, scale = 1, frame?: string): void {
     let g = this.ghosts.find((o) => o.life <= 0);
     if (!g) {
       if (this.ghosts.length >= 80) return;
@@ -8722,7 +8722,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.ghosts.push(g);
     }
     g.life = 0.25;
-    g.img.setTexture(tex).setPosition(x, y).setOrigin(ox, oy).setScale(scale).setFlipX(flip).setTint(color).setVisible(true);
+    g.img.setTexture(tex, frame).setPosition(x, y).setOrigin(ox, oy).setScale(scale).setFlipX(flip).setTint(color).setVisible(true);
   }
 
   /** 진압대 회피 기동: 뉴럴 오버클럭의 축소판. 플레이어 기준 옆으로 빠르게 미끄러지며 잔상, 그동안 피해 무시 */

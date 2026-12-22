@@ -34,6 +34,7 @@ export class Monowire extends WeaponBase {
       // 조준점(가까운 적) 방향으로 휘두름
       const base = this.aimAngle;
       p.attackPose(p.x + Math.cos(base) * 10, 0.18);
+      p.attack(this.id, base);
       // count 1: 앞, 2: 앞뒤, 4: 네 방향
       const n = this.cnt >= 4 ? 4 : this.cnt;
       const step = n === 4 ? Math.PI / 2 : Math.PI;

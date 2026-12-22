@@ -37,6 +37,7 @@ export class Railgun extends WeaponBase {
         const n = Math.max(1, this.cnt);
         const angles = Array.from({ length: n }, (_, i) => this.aimAngle + (i - (n - 1) / 2) * 0.08);
         p.attackPose(p.x + Math.cos(angles[0]) * 10, 0.2);
+        p.attack(this.id, this.aimAngle);
         if (chargeShot) {
           this.charge = 1;
           this.chargeAngles = angles;

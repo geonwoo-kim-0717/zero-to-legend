@@ -34,6 +34,7 @@ export class ArcCoil extends WeaponBase {
         this.bolts.push({ pts: this.zigzag(p.x, p.y, ap.x, ap.y), life: 0.12 });
       } else {
         p.attackPose(first.x, 0.15);
+        p.attack(this.id, Math.atan2(first.y - p.y, first.x - p.x));
         this.timer = this.interval;
         this.chain(p.x, p.y, first);
         this.ctx.sfx('arccoil');

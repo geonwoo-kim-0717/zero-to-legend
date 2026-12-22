@@ -56,6 +56,7 @@ export class Shotgun extends WeaponBase {
     // 조준점(가까운 적) 방향으로
     this.lastAngle = this.aimAngle;
     this.ctx.player.attackPose(this.ctx.player.x + Math.cos(this.lastAngle) * 10, 0.15);
+    this.ctx.player.attack(this.id, this.lastAngle);
     this.volley(this.lastAngle);
     // 신화: 이중 장전
     if (this.has('doubleTap')) this.again = 0.2;

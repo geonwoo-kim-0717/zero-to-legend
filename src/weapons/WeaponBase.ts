@@ -184,6 +184,7 @@ export abstract class WeaponBase {
 
   /** 발사했음: 보조무기는 누른 신호를 씀 */
   protected fired(): void {
+    this.ctx.player.attack(this.id, this.aimAngle);
     if (this.slot === 'secondary') this.ctx.consumeSecondary();
   }
 

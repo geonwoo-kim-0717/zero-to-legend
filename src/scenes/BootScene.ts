@@ -4,6 +4,8 @@ import { Sound } from '../systems/Sound';
 import { setupCamera, FONT } from '../ui/text';
 import { Ads } from '../systems/Ads';
 import enemies from '../data/enemies.json';
+import zeroRig from '../data/zero_rig.json';
+import girlRig from '../data/girl_rig.json';
 // src/assets/*.png 를 모두 data URI로 포함하고, 파일 이름을 텍스처 키로 쓴다
 const PNGS = import.meta.glob('../assets/*.png', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
 const PIXEL_ART: [string, string][] = Object.entries(PNGS).map(([path, url]) => [path.split('/').pop()!.replace('.png', ''), url]);
@@ -15,6 +17,19 @@ const CITY_URL = new Map(Object.entries(CITY).map(([path, url]) => [path.split('
 // 좌우를 뒤집고 노멀맵 R(좌우 기울기)도 뒤집은 서쪽용 텍스처(<이름>_m)를 불러올 때 따로 만든다
 const ZERO = import.meta.glob(['../assets/zero/*.png', '../assets/girl/*.png'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const ZERO_URL = new Map(Object.entries(ZERO).map(([path, url]) => [path.split('/').pop()!.replace('.png', ''), url]));
+// 3D 뼈대로 뽑은 상체·하체 그림 한 장(<캐릭터>_rig.png)과 노멀맵. 장마다 자리는 src/data/<캐릭터>_rig.json의 at
+const RIG = import.meta.glob('../assets/rig/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+async function loadRig(scene: Phaser.Scene): Promise<void> {
+  for (const d of [zeroRig, girlRig] as { tex: string; at: Record<string, number[]> }[]) {
+    try {
+      const [img, nm] = await Promise.all([loadImg(RIG[`../assets/rig/${d.tex}.png`]), loadImg(RIG[`../assets/rig/${d.tex}_n.png`])]);
+      const t = scene.textures.addImage(d.tex, img, nm);
+      if (t) for (const [k, r] of Object.entries(d.at)) t.add(k, 0, r[0], r[1], r[2], r[3]);
+    } catch {
+      /* 실패하면 예전 8방향 그림으로 그린다 */
+    }
+  }
+}
 function mirrored(img: HTMLImageElement, normal: boolean): HTMLCanvasElement {
   const cv = document.createElement('canvas');
   cv.width = img.width;
@@ -275,7 +290,7 @@ export class BootScene extends Phaser.Scene {
           new Promise((r) => setTimeout(r, 2000)),
         ])
       : Promise.resolve();
-    Promise.all([ready.catch(() => undefined), loadCity(this), loadZero(this), ...PIXEL_ART.map(([k, u]) => loadTexture(this, k, u))])
+    Promise.all([ready.catch(() => undefined), loadCity(this), loadZero(this), loadRig(this), ...PIXEL_ART.map(([k, u]) => loadTexture(this, k, u))])
       .then(() => {
         // 효과 시트: 한 장 그림을 같은 크기 칸으로 잘라 프레임 '0'..'n-1' 로 등록 (왼쪽 위부터 가로 순서)
         for (const [key, [fw, fh, n, cols]] of Object.entries(SHEETS)) {
