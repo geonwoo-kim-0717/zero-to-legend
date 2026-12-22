@@ -272,7 +272,7 @@
         "turn": 120,
         "mg": { "aim": 0.5, "burst": 8, "interval": 0.12, "fan": 24, "speed": 230, "damage": 6, "life": 2.2 },
         "plasma": { "shots": 2, "warn": 0.8, "fly": 0.15, "gap": 0.35, "radius": 50, "radiusY": 22, "damage": 22, "spreadNext": 40 },
-        "stab": { "note": "다리 찍기: aim초 예고(자리는 lock초 전에 멈춤, 최대 reach px) → 가로 radius 타원 피해 → recover초", "aim": 0.6, "lock": 0.2, "reach": 78, "radius": 40, "damage": 18, "knock": 24, "recover": 0.4 },
+        "stab": { "note": "다리 찍기: aim초 예고(자리는 lock초 전에 멈춤, 최대 reach px) → 가로 radius 타원 피해 → recover초", "aim": 0.6, "lock": 0.2, "reach": 78, "radius": 60, "damage": 18, "knock": 24, "recover": 0.4 },
         "drones": { "note": "1페이즈 소환: 보안 로봇 대신 드론 count대. 둘레를 돌다가 gap초마다 한 대씩 차례로 돌진", "id": "drone", "count": 6, "gap": 1.1 },
         "block": { "note": "2페이즈 길막기: 플레이어 양옆 side px에 rows줄(간격 rowGap)로 미사일이 warn초 예고 뒤 떨어져 life초 탄다(반경 r, 불길마다 한 번만 damage). time초 뒤 플라즈마 shots발", "side": 78, "rows": 3, "rowGap": 42, "r": 30, "warn": 0.8, "step": 0.05, "life": 1.8, "damage": 10, "time": 0.6, "shots": 2 },
         "missileTime": 0.6,

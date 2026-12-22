@@ -7301,7 +7301,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
         // 사격 그림 한 장 = 한 발 (사격 시작 순간 첫 발, 이후 초당 rate장). 한 발마다 같은 프레임에 빛 칠한 몸·화염 1장·탄피 1개 (아트 shots 규칙)
         const SH = (bossAnim as { gatling?: { shots?: { perFrame: Record<string, { flash: number; casingRow: number }>; flashHoldMs: number } }; p2_gatling?: { shots?: { perFrame: Record<string, { flash: number; casingRow: number }>; flashHoldMs: number } } })[this.bossPhase2 ? 'p2_gatling' : 'gatling']?.shots;
         const loopR = (BOSS_ANIM.boss as Record<string, { phases?: Record<string, number[]> }>).gatling?.phases?.fireLoop ?? [5, 8];
-        const due = Math.floor((G.time - this.bossTimer) * rate) + 1;
+        // 사격이 끝나는 순간의 한 발은 화염을 보여 줄 틈이 없어 쏘지 않는다
+        const due = Math.min(Math.floor((G.time - this.bossTimer) * rate) + 1, Math.floor(G.time * rate + 1e-6));
         while (this.gatAcc < due) {
           const frame = loopR[0] + (this.gatAcc % (loopR[1] - loopR[0] + 1));
           this.gatAcc++;
@@ -7313,7 +7314,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
           // 날아가는 쪽으로 살짝 긴 타원 총알 (판정 크기는 그대로)
           shot.sprite.setScale(bz.bulletShape[0], bz.bulletShape[1]);
           const pf = SH?.perFrame[String(frame)];
-          this.basiliFlashT = SH ? SH.flashHoldMs / 1000 : bz.anim.flashTime;
+          // 화염은 발사 간격의 60%. 켜는 프레임에도 시간이 깎이므로 dt를 더해, 느린 화면에서도 한 발마다 반드시 보이게
+          this.basiliFlashT = 0.6 / rate + dt;
           this.basiliFlashF = pf ? pf.flash : Math.floor(Math.random() * 5);
           this.ejectCasing(b, pf ? pf.casingRow : undefined);
           // 반동도 같은 발사에 한 번 (몸이 뒤로 밀렸다가 돌아옴)
