@@ -40,8 +40,8 @@ def cyc(keys, t):   # 주기 보간 (Catmull-Rom)
 # 달리기·걷기: 디딘 발은 앞꿈치를 바닥에 붙여 두고(바닥은 몸 속도와 똑같이 뒤로 흐른다) IK로 다리를 푼다.
 # st 딛는 비율, T 딛는 동안 바닥 이동(그림 px), y0 앞에 딛는 자리, hip (평균 높이, 출렁임), sw 공중 구간 발목 열쇠 자세 [(u, 앞뒤 더하기, 높이, 각도)]
 GAIT = {
- 'run': dict(n=24, fwd=6, st=.33, T=32, y0=-14, hip=(-3.4, .8), hy=11, wid=.52, kh=.05, lw=.92 if G else .96, off=62, heel=6),
- 'jog': dict(n=24, fwd=4, st=.36, T=29, y0=-13, hip=(-2.9, 1.0), hy=9, wid=.52, kh=.05, lw=.92 if G else .96, off=58, heel=10),
+ 'run': dict(n=32, fwd=6, st=.18, T=32, y0=-14, hip=(-3.2, 1.1), hy=11, wid=.52, kh=.05, lw=.92 if G else .96, off=62, heel=6),
+ 'jog': dict(n=24, fwd=4, st=.24, T=29, y0=-13, hip=(-2.9, 1.0), hy=9, wid=.52, kh=.05, lw=.92 if G else .96, off=58, heel=10),
  'walk': dict(n=24, fwd=2, st=.58, T=34, y0=-14.5, hip=None, hy=7, wid=.75, kh=.12, lw=.97, off=40, heel=20, shear=.5)}
 STRIDE = {k: g['T']/g['st'] for k, g in GAIT.items()}   # 한 바퀴에 몸이 가는 거리 (그림 px)
 SHEAR = (1-math.sin(TILT))/math.cos(TILT)/ZS            # 게임 바닥은 위에서 본 평면: 화면 위아래로도 1:1로 움직이게 발 높이를 옮긴다
@@ -60,7 +60,7 @@ def legs(kind, t, d, hip=None):
         if ph < st: y, zz, a, ball, hl = ankle(g, ph/st, m); zz += ball*c*SHEAR*g.get('shear', 1); p['ct'].update({} if hl else {k: ball}); p['tb'+k] = max(0, a)
         else:
             u = (ph-st)/(1-st); p['tb'+k] = g['off']*(1-sm(u/.2)); P0, P1 = ankle(g, 1, m), ankle(g, 0, m); v = g['T']/st*(1-st)
-            K = ([(0, P0[0], P0[1], P0[2]), (.2, P0[0]+2.5-max(0, m)*.4, 12.5, 76), (.42, 8+m*.3, 19.5, 84), (.7, -6+m*.5, 14, 26), (.86, P1[0]-4.5, 9, -16), (1, P1[0], P1[1], P1[2])] if jog else [(0, P0[0], P0[1], P0[2]), (.18, P0[0]+3-max(0, m)*.4, 15, 90), (.42, 8+m*.25, 23, 98), (.68, -9+m*.3, 18.5, 36), (.87, P1[0]-4.5, 9.5, -10), (1, P1[0], P1[1], P1[2])] if run else
+            K = ([(0, P0[0], P0[1], P0[2]), (.15, P0[0]+2.5-max(0, m)*.4, 10.5, 74), (.34, P0[0]-2-max(0, m)*.4, 16, 84), (.5, 3+m*.3, 18.5, 74), (.68, -9+m*.4, 14.5, 20), (.87, P1[0]-5, 9.5, -14), (1, P1[0], P1[1], P1[2])] if jog else [(0, P0[0], P0[1], P0[2]), (.16, P0[0]+3-max(0, m)*.4, 11.5, 80), (.36, P0[0]-2-max(0, m)*.4, 18.5, 96), (.52, 2+m*.3, 21.5, 88), (.68, -11+m*.3, 17.5, 28), (.86, P1[0]-6, 11, -10), (1, P1[0], P1[1], P1[2])] if run else
                  [(0, P0[0], P0[1], P0[2]), (.22, P0[0]-1.5, 9.4, 40), (.5, m*.5, 7.4, 10), (.8, P1[0]-1.2, 6.8, -16), (1, P1[0], P1[1], P1[2])])
             i = next(q for q in range(len(K)-1) if u <= K[q+1][0]); q0, q1 = K[i], K[i+1]; w = (u-q0[0])/(q1[0]-q0[0]); out = []
             for q in (1, 2, 3):
@@ -125,5 +125,5 @@ def leaned(p):
         if k in p: q[k] = o + rot(0, LEAN) @ (V(p[k])-o) + V((0, 0, 2.5))
     return q
 for k_ in ('smartPistol', 'shotgun', 'railgun', 'mantisBlade', 'monowire', 'arcCoil', 'throw', 'device'): UP[k_+'R'] = [leaned(p) for p in UP[k_]]
-LO = {'run': lambda d: [legs('run', i/24, d) for i in range(24)], 'jog': lambda d: [legs('jog', i/24, d) for i in range(24)], 'walk': lambda d: walk(d),
+LO = {'run': lambda d: [legs('run', i/32, d) for i in range(32)], 'jog': lambda d: [legs('jog', i/24, d) for i in range(24)], 'walk': lambda d: walk(d),
       'stand': [dict(hip=(0, .3, -2), fR=(-1.2, 4, 0), fL=(1.2, -4, 0), fyR=-22)]}

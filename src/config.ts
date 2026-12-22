@@ -2,14 +2,15 @@ export const VIEW_W = 640;
 export const VIEW_H = 360;
 
 export const PLAYER = {
-  speed: 140,
+  speed: 112,
   maxHp: 100,
   radius: 6,
   pickupRadius: 48,
   hurtInvuln: 0.6,
   /** 보스 몸통·돌진에 맞은 뒤의 무적 시간: 연속 돌진에 한 번에 녹지 않고 빠져나올 틈 */
   bossHurtInvuln: 1.2,
-  dashSpeedMul: 3.5,
+  /** 기본 이동 속도의 배수. 기본 속도를 140→112로 낮출 때 대시 거리(73.5px)는 그대로 두려고 3.5→4.375 */
+  dashSpeedMul: 4.375,
   dashTime: 0.15,
   dashInvuln: 0.2,
   dashCooldown: 3,

@@ -210,9 +210,10 @@ export class Player {
     this.rigX = this.x;
     this.rigY = this.y;
     if (gone > 60) gone = 0;
-    if (this.dashing) this.runPhase = this.runPhase < 0.17 || this.runPhase >= 0.67 ? 0.917 : 0.417;
+    if (this.dashing) this.runPhase = this.runPhase < 0.17 || this.runPhase >= 0.67 ? 0.84 : 0.34;
     else if (go) this.runPhase = (this.runPhase + (Math.max(gone, PLAYER.speed * speedMul * dt * 0.35) / this.rig!.stride[gait]) * (back ? -1 : 1) + 1) % 1;
-    const f = Math.round(this.runPhase * 24) % 24;
+    const n = this.rig!.f[`lo_${gait}_s`].length;
+    const f = Math.round(this.runPhase * n) % n;
     this.rigFrame(this.sprite, 'lo', go ? gait : aim ? 'stand' : 'idle', DIR8_NAMES[legs], go ? f : 0);
     if (aim) {
       const n = this.rig!.f[`up_${aim.m}_s`].length;
@@ -221,7 +222,7 @@ export class Player {
       const front = Math.abs(((aim.dir - this.dir8 + 12) % 8) - 4) <= 1;
       const m = go && gait === 'run' && front ? `${aim.m}R` : aim.m;
       this.rigFrame(up, 'up', this.rig!.f[`up_${m}_s`] ? m : aim.m, DIR8_NAMES[aim.dir], i < n ? i : aim.rest);
-    } else this.rigFrame(up, 'up', go ? gait : 'idle', DIR8_NAMES[this.dir8], go ? f >> 1 : 0);
+    } else this.rigFrame(up, 'up', go ? gait : 'idle', DIR8_NAMES[this.dir8], go ? Math.floor((f * 12) / n) : 0);
     this.sprite.setFlipX(false);
     this.syncUpper();
   }
@@ -238,7 +239,7 @@ export class Player {
     if (this.dashing || this.runFast) want = 'run';
     else if (this.moveMag <= WALK_BELOW) want = 'walk';
     else if (speedMul >= SPRINT_AT - (this.gait === 'run' ? 0.07 : 0) && this.goT > SPRINT_WAIT) want = 'run';
-    const air = this.runPhase % 0.5 > 0.37;
+    const air = this.runPhase % 0.5 > 0.26;
     if (first || air || this.dashing || want === 'walk' || this.gait === 'walk') this.gait = want;
     return this.gait;
   }

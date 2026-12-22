@@ -15,6 +15,7 @@ def rootm(d): return M.Rotation(math.radians(YAW[d]), 4, 'Z') @ M.Diagonal((1, 1
 root = bpy.data.objects.new('root', None); sc.collection.objects.link(root); arm.parent = root
 for o in WP.values(): o.parent = root
 TX = [o for o in objs if o.get('tex')]; LOW = [o for o in objs if o.name.startswith(('waist', 'leg', 'boot'))]; UPR = [o for o in TX if o not in LOW]
+BODY = [o for o in TX if o.name.startswith(('waist', 'leg', 'boot', 'torso', 'belly'))]
 # 투영 재질
 def texmat(k, path=lambda d: f'{os.getcwd()}/tex/{who}_{d}.png'):
     m = bpy.data.materials.new('t'+k); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); o = t.nodes.new('ShaderNodeOutputMaterial'); e = t.nodes.new('ShaderNodeEmission'); acc = None
@@ -25,7 +26,7 @@ def texmat(k, path=lambda d: f'{os.getcwd()}/tex/{who}_{d}.png'):
         else: acc = s.outputs[0]
     t.links.new(acc, e.inputs[0]); t.links.new(e.outputs[0], o.inputs[0]); return m
 MT = texmat('a')
-# 원본에서 늘어뜨린 손·소매가 바지를 가린 자리: 다리에는 그 자국을 입히지 않는다. 다른 방향에서 보이면 그쪽을 쓰고, 없으면 둘레의 천으로 메운다
+# 원본에서 늘어뜨린 팔이 몸통·허리·바지를 가린 자리: 몸에는 그 자국을 입히지 않는다. 다른 방향에서 보이면 그쪽을 쓰고, 없으면 둘레의 천으로 메운다
 def legtex(d, Q):
     a = cv2.cvtColor(cv2.imread(f'{os.getcwd()}/tex/{who}_{d}.png'), cv2.COLOR_BGR2RGB); K = a.shape[0]//H; f = a.astype(int)
     def sil(os_):
@@ -34,27 +35,40 @@ def legtex(d, Q):
             c = Q[o.name][0]; q = np.stack([(FX+c[:, 0])*K, (FYB-c @ np.array(upv))*K], 1).round().astype(np.int32)
             for p in o.data.polygons: cv2.fillConvexPoly(m, q[list(p.vertices)], 1)
         return m > 0
+    def front():   # 화면에서 실제로 앞에 보이는 팔만 (먼 면부터 덮어 그린다)
+        L_ = []
+        for o in TX:
+            c = Q[o.name][0]; q = np.stack([(FX+c[:, 0])*K, (FYB-c @ np.array(upv))*K], 1).round().astype(np.int32); dp = c @ np.array(fwd); v_ = int(o.name.startswith('arm'))
+            for p in o.data.polygons: i_ = list(p.vertices); L_.append((dp[i_].mean(), v_, q[i_]))
+        m = np.zeros(a.shape[:2], np.uint8)
+        for _, v_, q in sorted(L_, key=lambda t: -t[0]): cv2.fillConvexPoly(m, q, v_)
+        return m > 0
     grow = lambda m, r_: nd.distance_transform_edt(~m) < r_*K if m.any() else m
-    Y = np.arange(a.shape[0])[:, None]; hip = (FYB-J['hips'].z*math.cos(TILT)+2)*K; low = sil(LOW)
+    Y = np.arange(a.shape[0])[:, None]; hip = (FYB-J['hips'].z*math.cos(TILT)+2)*K; hem = (FYB-49*math.cos(TILT))*K; low = sil(BODY)
     skin = (f[..., 0] > f[..., 1]+22) & (f[..., 0] > f[..., 2]+18) & (f[..., 0] > 80) & (Y > hip)
-    hand = grow(sil([o for o in TX if o.name.startswith(('arm', 'hand'))]), 1.4) | grow(skin & grow(low, 2), 1.3)
-    good = nd.binary_erosion(low, iterations=K) & ~hand; dark = good & ((f.max(-1) < 85) | (Y < hip) | (Y > (FYB-13)*K)); ix = nd.distance_transform_edt(~dark, return_indices=True)[1]
-    b = a.copy(); bad = ~good & ((Y < (FYB-13)*K) | ~low); b[bad] = a[ix[0], ix[1]][bad]; os.makedirs(out, exist_ok=True); cv2.imwrite(f'{out}/legtex_{d}.png', cv2.cvtColor(b, cv2.COLOR_RGB2BGR)); return hand
+    hand = grow(front(), 1.9) | grow(skin & grow(low, 2), 1.3)
+    if d in 'ew':   # 옆모습: 팔이 등 쪽 절반을 다 가린다. 허리 위에서는 팔 앞선부터 등 쪽을 모두 지우고, 앞쪽에 보이는 깨끗한 몸으로 메운다
+        h_ = hand if d == 'e' else hand[:, ::-1]; xs = np.arange(a.shape[1]); edge = np.where(h_.any(1), (h_*xs).max(1), 0); body = low if d == 'e' else low[:, ::-1]; fr_ = np.where(body.any(1), (body*xs).max(1), 0)
+        edge = np.minimum(nd.maximum_filter1d(edge, 5*K), np.maximum(fr_-int(2.6*K), 0)); h2 = h_ | ((xs[None] <= edge[:, None]) & (Y < hip+K)); hand = h2 if d == 'e' else h2[:, ::-1]
+    good = nd.binary_erosion(low, iterations=K) & ~hand; dark = good & ((f.max(-1) < 85) | ((Y < hip) & (Y > hem)) | (Y > (FYB-13)*K)); ix = nd.distance_transform_edt(~dark, return_indices=True)[1]
+    i2 = nd.distance_transform_edt(~dark, sampling=(6, 1), return_indices=True)[1]; up_ = np.broadcast_to(Y < hip, low.shape); ix = np.where(up_, i2, ix)   # 허리·몸통은 같은 높이의 옆 색으로 메운다 (맨살 띠와 허리띠가 섞이지 않게)
+    b = a.copy(); bad = np.where(up_, hand | ~sil(TX), ~good & ((Y < (FYB-13)*K) | ~low)); b[bad] = a[ix[0], ix[1]][bad]; os.makedirs(out, exist_ok=True); hh_ = a.copy(); hh_[hand] = (255, 0, 255); cv2.imwrite(f'{out}/mask_{d}.png', cv2.cvtColor(hh_, cv2.COLOR_RGB2BGR)); cv2.imwrite(f'{out}/legtex_{d}.png', cv2.cvtColor(b, cv2.COLOR_RGB2BGR)); return hand
 # 방향마다 원본 자세로 놓고 투영 좌표·보이는 면을 잰다
 FAC = {o.name: np.zeros((len(o.data.vertices), 8)) for o in TX}; VIS = {o.name: np.zeros((len(o.data.vertices), 8), bool) for o in TX}
 for i, d in enumerate(D8):
-    root.matrix_world = M.Identity(4); pose(bindp(d)); root.matrix_world = rootm(d); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); Q = {}; av, af = [], []
+    root.matrix_world = M.Identity(4); pose(bindp(d)); root.matrix_world = rootm(d); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); Q = {}; av, af, bf = [], [], []
     for o in TX:
         oe_ = o.evaluated_get(dg); me = oe_.to_mesh(); mw = oe_.matrix_world; n = len(me.vertices); co = np.empty(n*3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); no = np.array([v.normal for v in me.vertices])
         R = np.array(mw); co = co @ R[:3, :3].T + R[:3, 3]; no = no @ np.linalg.inv(R[:3, :3]); no /= np.linalg.norm(no, axis=1, keepdims=True)+1e-9
-        Q[o.name] = (co, no); k0 = len(av); av += [V(c) for c in co]; af += [tuple(k0+v for v in p.vertices) for p in me.polygons]; oe_.to_mesh_clear()
-    bvh = BVHTree.FromPolygons(av, af); hand = legtex(d, Q)
+        Q[o.name] = (co, no); k0 = len(av); av += [V(c) for c in co]; af += [tuple(k0+v for v in p.vertices) for p in me.polygons]; bf += [] if o.name.startswith(('arm', 'hand')) else [tuple(k0+v for v in p.vertices) for p in me.polygons]; oe_.to_mesh_clear()
+    bvh = BVHTree.FromPolygons(av, af); bvb = BVHTree.FromPolygons(av, bf); hand = legtex(d, Q)
     for o in TX:
         co, no = Q[o.name]; FAC[o.name][:, i] = no @ -np.array(fwd)
         uv = np.stack([(FX+co[:, 0])/W, 1-(FYB-co @ np.array(upv))/H], 1)
         l = o.data.uv_layers.new(name='uv_'+d); vi = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', vi); l.data.foreach_set('uv', uv[vi].ravel().astype('f'))
-        VIS[o.name][:, i] = [bvh.ray_cast(V(c)+V(n_)*.35, -fwd)[0] is None for c, n_ in zip(co, no)]
-        if o in LOW: hh = hand.shape; VIS[o.name][:, i] &= ~hand[np.clip(((1-uv[:, 1])*hh[0]).astype(int), 0, hh[0]-1), np.clip((uv[:, 0]*hh[1]).astype(int), 0, hh[1]-1)]
+        side_ = d in 'ew' and o in BODY and not o.name.startswith(('leg', 'boot'))   # 옆 그림은 팔 자리를 이미 메웠으니 팔에 가린 면도 그대로 쓴다
+        VIS[o.name][:, i] = [(bvb if side_ else bvh).ray_cast(V(c)+V(n_)*.35, -fwd)[0] is None for c, n_ in zip(co, no)]
+        if o in BODY and not side_: hh = hand.shape; VIS[o.name][:, i] &= ~hand[np.clip(((1-uv[:, 1])*hh[0]).astype(int), 0, hh[0]-1), np.clip((uv[:, 0]*hh[1]).astype(int), 0, hh[1]-1)]
 MTL = texmat('b', lambda d: f'{out}/legtex_{d}.png')
 # 부츠: 원본 도트의 부츠 색(어두움·바탕·밝음·밑창, bootcol.json)을 모양에 맞춰 칠한다. 시트를 입히면 끈 무늬가 작은 크기에서 얼룩진다
 BC = [np.array([((v/255+.055)/1.055)**2.4 if v > 10 else v/255/12.92 for v in c]) for c in json.load(open('bootcol.json'))[who]]
@@ -83,7 +97,7 @@ def setw(o, t):
         a = o.data.attributes.get(f'w{i}') or o.data.attributes.new(f'w{i}', 'FLOAT', 'POINT'); a.data.foreach_set('value', (b == i).astype('f'))
     o.data.update()
 def shot(path, kind, smp):
-    for o in objs: o.data.materials[0] = (MBT if o in BOOT else MTL if o in LOW else MT if o in TX else MCOL) if kind == 'c' else MNRM if kind == 'n' else (MFR if o['arm'] else MBLK)
+    for o in objs: o.data.materials[0] = (MBT if o in BOOT else MTL if o in BODY else MT if o in TX else MCOL) if kind == 'c' else MNRM if kind == 'n' else (MFR if o['arm'] else MBLK)
     sc.view_settings.view_transform = 'Standard' if kind == 'c' else 'Raw'; sc.cycles.samples = smp; sc.render.filepath = path; bpy.ops.render.render(write_still=True)
 meta = {}; FEET = {}; KNEE = {}
 for d in DS:
