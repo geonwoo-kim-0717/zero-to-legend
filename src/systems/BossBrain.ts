@@ -33,6 +33,8 @@ export interface BossSense {
   current: BossAct;
   /** 지금 콤보로 이어 쓸 수 있는 공격 (공격 준비도를 기다리지 않음) */
   combo?: string[];
+  /** 직전에 쓴 공격 (반복 억제용) */
+  last?: string;
 }
 
 const B = gameData.bossBrain;
@@ -75,15 +77,7 @@ export function scoreBoss(s: BossSense): Record<BossAct, number> {
 
 export function pickBoss(s: BossSense): { act: BossAct; scores: Record<BossAct, number> } {
   const scores = scoreBoss(s);
-  let act: BossAct = 'walk';
-  let best = -1;
-  for (const [a, v] of Object.entries(scores) as [BossAct, number][]) {
-    const w = v + (a === s.current ? B.stick : 0);
-    if (w > best) {
-      best = w;
-      act = a;
-    }
-  }
+  const act = pickMixed(scores, s.current, s.last, (s.combo ?? []).length > 0, ['charge', 'hook', 'slam'] as const);
   return { act, scores };
 }
 
@@ -132,15 +126,8 @@ export function pickBasili(s: BasiliSense): { act: BasiliAct; scores: Record<Bas
   const C = s.p2 ? B.combo.weight2 : B.combo.weight;
   const CR = B.combo.range.basili as Record<string, number[]>;
   for (const a of cb as BasiliAct[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C));
-  let act: BasiliAct = 'walk';
-  let best = -1;
-  for (const [a, v] of Object.entries(scores) as [BasiliAct, number][]) {
-    const w = v + (a === s.current ? B.stick : 0);
-    if (w > best) {
-      best = w;
-      act = a;
-    }
-  }
+  // 연속 억제(repeat)는 위 점수에 이미 들어 있어 직전 공격은 넘기지 않는다
+  const act = pickMixed(scores, s.current, undefined, cb.length > 0, ['gatling', 'charge', 'stomp'] as const);
   return { act, scores };
 }
 
@@ -167,7 +154,7 @@ export interface GregorSense {
 }
 
 /**
- * 점수로 행동 고르기 (그레고르·안드로이드). 1등이 걷기·소환이거나 콤보가 열려 있으면 그대로 1등.
+ * 점수로 행동 고르기 (모든 점수 AI 보스). 1등이 걷기·소환이거나 콤보가 열려 있으면 그대로 1등.
  * 공격이 1등이면 mix: 1등 공격 점수의 ratio배 이상이고 걷기보다 높은 공격들 중 점수 비례 추첨, 직전 공격은 ×repeat
  */
 function pickMixed<A extends string>(scores: Record<A, number>, current: A, last: string | undefined, combo: boolean, attacks: readonly A[]): A {
@@ -298,14 +285,6 @@ export function pickXm4(s: Xm4Sense): { act: Xm4Act; scores: Record<Xm4Act, numb
   for (const a of cb as Xm4Act[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C * (a === 'summon' ? (1 - s.minions) ** 1.5 : 1)));
   // 1페이즈 몸통엔 기관총·미사일 포드가 없음 (콤보로도 못 씀)
   if (!s.p2) scores.mg = scores.missile = 0;
-  let act: Xm4Act = 'walk';
-  let best = -1;
-  for (const [a, v] of Object.entries(scores) as [Xm4Act, number][]) {
-    const w = v + (a === s.current ? B.stick : 0);
-    if (w > best) {
-      best = w;
-      act = a;
-    }
-  }
+  const act = pickMixed(scores, s.current, undefined, cb.length > 0, ['mg', 'plasma', 'missile', 'jump'] as const);
   return { act, scores };
 }

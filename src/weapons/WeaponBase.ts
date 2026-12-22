@@ -41,6 +41,10 @@ const GROUND_FIRE: Record<'fire' | 'plasma', { key: string; rx: number; oy: numb
     { key: 'fx_groundfire_plasma_r56', rx: 56, oy: 0.561 },
   ],
 };
+/** 반지름 r에 가장 가까운 불길 그림 (보스 바닥 불길용) */
+export function groundFireFor(r: number): { key: string; rx: number; oy: number } {
+  return GROUND_FIRE.fire.reduce((a, g) => (Math.abs(Math.log(r / g.rx)) < Math.abs(Math.log(r / a.rx)) ? g : a));
+}
 export const GROUND_FIRE_ALPHA = 0.5;
 export const GROUND_FIRE_FADE = 0.4;
 export function makeGroundFire(scene: Phaser.Scene, kind: 'fire' | 'plasma', x: number, y: number, r: number): Phaser.GameObjects.Image | undefined {

@@ -19,7 +19,7 @@ import { SilhouetteShade } from '../systems/SilhouetteShade';
 import { pickBoss, pickBasili, pickGregor, pickXm4, pickAndroid, type AndroidAct, type BossAct, type BasiliAct, type GregorAct, type Xm4Act } from '../systems/BossBrain';
 import { InputController, type SubUse } from '../systems/InputController';
 import { createWeapon, WEAPON_IDS, type WeaponBase, type WeaponId } from '../weapons';
-import { weaponSlot } from '../weapons/WeaponBase';
+import { groundFireFor, weaponSlot } from '../weapons/WeaponBase';
 import { rollItems, rollItemRarity, itemName, itemText, socketLabel, weaponAbilities, ITEMS, rarityById, itemArt, PART_NAME, abilityTags, type ItemKind, type ItemRoll } from '../systems/Build';
 import { Loadout, weaponTags, itemTags, combosWith, type Sock } from '../systems/Loadout';
 import { OsState, OS_IDS, OS_DEFS, devOsPick, saveDevOsPick } from '../systems/Os';
@@ -135,7 +135,7 @@ const GREGOR_CALL_TIME = 0.8;
 const SCORCH_GAP = 0.012;
 /** 그레고르 돌진 달리기 반복(dash 4~11) 초당 장 수 */
 const GREGOR_RUN_FPS = 8;
-type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpIn' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst' | 'chargeEnd';
+type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpIn' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst' | 'chargeEnd' | 'stagger';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
   tank: { ms: [90, 110, 140, 70, 90, 120, 110, 100], size: [54, 48], fxStart: 4, anchor: [47, 27], fx: 'fx_shield_bash', fxN: 8, fxSize: [64, 40], pivot: [32, 18] },
@@ -149,11 +149,20 @@ const DROP = { fall: 0.45, stagger: 0.12, land: 0.7 };
 const SHIP_LIFT = 44;
 type BossDef = (typeof gameData.bosses)[number];
 /** 점프 내리찍기 (game.json bosses[].slam) */
-type SlamDef = { minDist: number; leap: number; air: number; airSwing: number; recover: number; height: number; radius: number; damage: number; knock: number; leapFrames: number[]; airFrames: number[]; airRise: number; swingFrames: number[]; landFrames: number[] };
+type SlamDef = { fire?: SlamFire; rage?: SlamRage; minDist: number; leap: number; air: number; airSwing: number; recover: number; height: number; radius: number; damage: number; knock: number; leapFrames: number[]; airFrames: number[]; airRise: number; swingFrames: number[]; landFrames: number[] };
 /** 등장 연출 (game.json bosses[].entrance): 화면 위에서 적이 몰린 곳으로 떨어져 졸개를 처치하고 한마디 */
 /** 보스 착지 예고 원의 불투명도 배율 (game.json bossMarkAlpha) */
 const MARK_A = (gameData as { bossMarkAlpha?: number }).bossMarkAlpha ?? 1;
 /** 보스 돌진 예고 홀로그램 화살표 (game.json bossArrow) */
+/** 보스 걷는 동안의 움직임 (game.json bossMove, 보스 id별). 없으면 플레이어에게 곧장 걷는다 */
+type BossMoveDef = { near: number; far: number; press: number; back: number; strafe: number; mul: number; flip: number[]; guard?: { near: number; press: number; back: number; strafe: number } };
+const BOSS_MOVE = (gameData as unknown as { bossMove?: Record<string, BossMoveDef> }).bossMove ?? {};
+/** 큰 공격이 빗나간 뒤의 빈틈 (game.json bossStagger): 그동안 멈추고 받는 피해 ×mul */
+const BOSS_STAGGER = (gameData as unknown as { bossStagger?: { mul: number; act: Record<string, Record<string, number>> } }).bossStagger;
+/** 보스가 남긴 바닥 불길 하나: delay초 예고 뒤 솟아 life초 동안 타며, 한 번만 피해 */
+type BossFire = { x: number; y: number; r: number; delay: number; warn: number; life: number; dmg: number; hit: boolean; img: Phaser.GameObjects.Image | null };
+type SlamFire = { r: number; life: number; damage: number };
+type SlamRage = { count: number; gap: number; leapMul: number; line: { n: number; gap: number; warn: number; step: number; r: number; life: number; damage: number } };
 const BOSS_ARROW = (() => {
   const c = (gameData as { bossArrow?: { alpha?: number; color?: string; edge?: string; width?: number; head?: number } }).bossArrow ?? {};
   return { alpha: c.alpha ?? 0.6, color: Number(c.color ?? 0x3ce8ff), edge: Number(c.edge ?? 0xa8f6ff), width: c.width ?? 10, head: c.head ?? 20 };
@@ -595,6 +604,18 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private bossThinkT = 0;
   /** 지난 프레임의 보스 단계 (공격이 끝나고 다시 걷기 시작한 때를 알기 위해) */
   private bossPrevPhase: BossPhase = 'walk';
+  /** 걷는 동안의 움직임: 도는 방향(±1)·바꿀 때까지, 부드럽게 이은 속도(px/s), 걸음 재생 방향(뒷걸음 -1, 빈틈 0) */
+  private roamSide = 1;
+  private roamT = 0;
+  private roamV = { x: 0, y: 0 };
+  private bossGait = 1;
+  /** 이번 공격이 플레이어를 맞혔는지, 빈틈 전체 시간·불꽃 튈 때까지, 연속 내리찍기 몇 번째 */
+  private bossAtkHit = false;
+  private staggerTotal = 1;
+  private staggerFx = 0;
+  private slamChain = 1;
+  private bossFires: BossFire[] = [];
+  private bossTrailT = 0;
   private bossAct: BossAct = 'walk';
   private bossScores: Partial<Record<BossAct, number>> = {};
   private bossSummoned: Enemy[] = [];
@@ -1012,6 +1033,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.dashGhosts = [];
     this.dashGhostCd = 0;
     this.clearContainers();
+    this.clearBossFires();
     this.clearPlasma();
     this.basiliGlow = null;
     this.xmLayers = null;
@@ -1232,6 +1254,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       e.lastHitAt = this.elapsed;
       e.thinkT = Math.min(e.thinkT, 0.05);
     }
+    // 큰 공격이 빗나간 보스의 빈틈: 받는 피해 증가
+    if (e === this.boss && this.bossPhase === 'stagger') amount *= BOSS_STAGGER?.mul ?? 1;
     // 카운터 몬스터: 특정 피해 종류에 강함
     const res = (CT.mul as Record<string, Record<string, number>>)[e.id];
     if (res && tag && res[tag] !== undefined) amount *= res[tag];
@@ -2092,6 +2116,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.basiliHalo?.setVisible(false);
       this.stompRings = [];
       this.clearContainers();
+      this.clearBossFires();
       this.clearPlasma();
       this.hideXm4Layers();
       this.bossDef = null;
@@ -3761,7 +3786,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const rr = p.radius + e.radius;
       // 근접 요원은 몸으로 부딪혀선 피해를 주지 않고 진압봉 휘두르기로만 (돌진은 이동)
       const swingOnly = !!(gameData.melee as Record<string, MeleeDef>)[e.id]?.swing;
-      const airborne = e === this.boss && (this.bossPhase === 'leap' || this.bossPhase === 'air' || this.bossPhase === 'enter' || this.bossPhase === 'walkIn' || this.bossPhase === 'tpGap' || this.bossPhase === 'tpIn' || this.bossPhase === 'tpAir');
+      const airborne = e === this.boss && (this.bossPhase === 'stagger' || this.bossPhase === 'leap' || this.bossPhase === 'air' || this.bossPhase === 'enter' || this.bossPhase === 'walkIn' || this.bossPhase === 'tpGap' || this.bossPhase === 'tpIn' || this.bossPhase === 'tpAir');
       if (!swingOnly && !airborne && e.charmT <= 0 && p.invuln <= 0 && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < rr * rr) {
         const hp0 = p.hp;
         this.hurtPlayer(e.damage, { kind: e.isBoss ? 'boss' : 'contact', id: e.id });
@@ -3856,6 +3881,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 투명: 대시 위장, 광학 위장 2줄부터는 피해 없음
     if (this.god || this.cine || (this.untracked && (this.player.cloakT > 0 || this.os.has('cloak.invuln')))) return;
     if (src) this.lastHit = src;
+    if (src && this.boss && src.id === this.boss.id) this.bossAtkHit = true;
     // 보스(몸통·공격·탄 모두)에게 맞으면 보스 반대쪽으로 bossHitKnock px 밀림
     const kb = this.boss;
     const standing = this.specialOn && this.specialId === 'guardian' && this.os.has('guardian.stand') && p.shield > 0;
@@ -4120,6 +4146,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.basiliHalo?.setVisible(false);
       this.stompRings = [];
       this.clearContainers();
+      this.clearBossFires();
       this.clearPlasma();
       this.clearHolo();
       this.darkT = 0;
@@ -6026,16 +6053,20 @@ export class GameScene extends Phaser.Scene implements GameContext {
         motion = 'slam';
         idx = span(sl.landFrames, 1 - this.bossTimer / sl.recover);
       }
+    } else if (ph === 'stagger' && sl) {
+      // 빈틈: 칼이 땅에 박힌 착지 자세로 멈춰 있다
+      motion = 'slam';
+      idx = sl.landFrames[1];
     } else {
       motion = 'walk';
-      b.walkPh = (b.walkPh + dt * A.walkFps) % n('walk');
+      b.walkPh = this.bossStep(b.walkPh, dt * A.walkFps, n('walk'));
       idx = Math.floor(b.walkPh);
     }
     const key = `${def.id}_${motion}_${String(idx).padStart(2, '0')}`;
     if (!this.textures.exists(key)) return false;
     if (b.sprite.texture.key !== key) b.sprite.setTexture(key);
     // 그림은 오른쪽을 본다. 뒤집으면 허리 위치(originX)도 반대쪽으로
-    const flip = ph === 'charge' || ph === 'aim' || ph === 'leap' || ph === 'air' || ph === 'slam' || ph === 'enter' || ph.startsWith('hook') ? this.bossDir.x < 0 : this.player.x < b.x;
+    const flip = ph === 'charge' || ph === 'aim' || ph === 'leap' || ph === 'air' || ph === 'slam' || ph === 'stagger' || ph === 'enter' || ph.startsWith('hook') ? this.bossDir.x < 0 : this.player.x < b.x;
     const ox = M[motion].originX;
     b.sprite.setFlipX(flip).setOrigin(flip ? 1 - ox : ox, 1);
     const sc = this.bossAnimScale(def, motion);
@@ -6044,6 +6075,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const jitter = ph === 'aim' && !Settings.reducedFx ? (Math.random() - 0.5) * 2 : 0;
     b.sprite.setPosition(b.x + jitter, b.y + A.footY - lift);
     this.drawHook(b, def);
+    // 돌진: 불붙은 칼의 궤적 (주황 잔상 + 발밑 지짐 자국 + 불티). 스스로 빛나므로 엔진 조명도
+    if (ph === 'charge') {
+      if ((this.bossTrailT -= dt) <= 0) {
+        this.bossTrailT = Settings.reducedFx ? 0.08 : 0.04;
+        this.dashGhost(b.sprite, 0xff6a1a, 0.3);
+        this.playSheet('fx_laser_scorch', 25, b.x - this.bossDir.x * 18, b.y + A.footY, 0.5, 26 / 34, 15, 4.6);
+        this.burst(b.x - this.bossDir.x * 20, b.y + 4, 0xff9a3a, 3);
+      }
+      this.glow(b.x - this.bossDir.x * 16, b.y, 70, 0xff7a1f, 0.8);
+    } else this.bossTrailT = 0;
     return true;
   }
 
@@ -6094,7 +6135,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       idx = span([0, M.call.frames - 1], 1 - this.bossTimer / GREGOR_CALL_TIME);
     } else {
       motion = 'walk';
-      b.walkPh = (b.walkPh + dt * A.walkFps) % M.walk.frames;
+      b.walkPh = this.bossStep(b.walkPh, dt * A.walkFps, M.walk.frames);
       idx = Math.floor(b.walkPh);
     }
     const key = `midboss2_${motion}_${String(idx).padStart(2, '0')}`;
@@ -6188,7 +6229,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       else if (el < rise) idx = span([5, ff - 1], el / rise);
       else idx = span([ff, M.flash.frames - 1], (el - rise) / burst);
     } else {
-      b.walkPh = (b.walkPh + dt * A.walkFps) % M.walk.frames;
+      b.walkPh = this.bossStep(b.walkPh, dt * A.walkFps, M.walk.frames);
       idx = Math.floor(b.walkPh);
     }
     const key = `midboss3_${motion}_${String(idx).padStart(2, '0')}`;
@@ -6303,8 +6344,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.glow(fx, fy, 60 + 260 * u, 0xffffff, fade);
   }
 
-  /** 돌진 잔상 하나: 지금 모습 그대로 푸른빛(더하기 섞기)으로 찍고 0.22초에 걸쳐 사라짐 (엔진 조명은 돌진 중 부르는 쪽에서) */
-  private dashGhost(sp: Phaser.GameObjects.Image): void {
+  /** 돌진 잔상 하나: 지금 모습 그대로 한 가지 색(기본 푸른빛, 더하기 섞기)으로 찍고 0.22초에 걸쳐 사라짐 (엔진 조명은 돌진 중 부르는 쪽에서) */
+  private dashGhost(sp: Phaser.GameObjects.Image, color = 0x5fd8ff, alpha = 0.55): void {
     let im = this.dashGhosts.find((g) => !g.visible);
     if (!im) {
       im = this.add.image(0, 0, sp.texture.key).setBlendMode(Phaser.BlendModes.ADD);
@@ -6317,8 +6358,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       .setScale(sp.scaleX, sp.scaleY)
       .setPosition(sp.x, sp.y)
       .setDepth(sp.depth - 0.1)
-      .setTintFill(0x5fd8ff)
-      .setAlpha(0.55)
+      .setTintFill(color)
+      .setAlpha(alpha)
       .setVisible(true);
     this.tweens.add({ targets: im, alpha: 0, duration: 220, onComplete: () => im!.setVisible(false) });
   }
@@ -6476,8 +6517,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.bossTimer = def.walkTime;
     };
     if (ph === 'walk') {
-      b.x += (dx / d) * b.speed * rage * slow * dt;
-      b.y += (dy / d) * b.speed * rage * slow * dt;
+      this.bossRoam(b, def, dt, dx, dy, d, rage * slow);
       if ((this.bossThinkT -= dt) <= 0) {
         this.bossThinkT = gameData.bossBrain.think;
         this.bossSummoned = this.bossSummoned.filter((e) => e.active && e.id === def.summon);
@@ -7165,11 +7205,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
       return true;
     }
     if (ph === 'walk') {
-      b.x += (dx / d) * b.speed * slow * dt;
-      b.y += (dy / d) * b.speed * slow * dt;
+      this.bossRoam(b, def, dt, dx, dy, d, slow);
       if ((this.bossThinkT -= dt) <= 0) {
         this.bossThinkT = gameData.bossBrain.think;
-        const { act, scores } = pickBasili({
+        const { act: picked, scores } = pickBasili({
           d,
           playerHp: Math.max(0, p.hp) / p.maxHp,
           moving: Phaser.Math.Clamp(Math.hypot(this.bossPVel.x, this.bossPVel.y) / PLAYER.speed, 0, 1),
@@ -7183,6 +7222,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           current: this.bossAct as BasiliAct,
           combo: this.comboNow(),
         });
+        const act = this.takeDevAct(picked);
         this.bossScores = scores as Partial<Record<BossAct, number>>;
         if (act !== 'walk') {
           this.basiliLast = act;
@@ -7780,8 +7820,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
         } else {
           const warn = this.bossPhase2 ? xz.p2.plasmaWarn : P.warn;
           const k = Phaser.Math.Clamp(1 - s.t / warn, 0, 1);
-          this.fx.lineStyle(1.5, 0x40f0ff, MARK_A * (0.5 + 0.4 * Math.sin(this.elapsed * 30))).strokeEllipse(s.x, s.y, P.radius * 2, P.radiusY * 2);
-          this.fx.fillStyle(0x40f0ff, MARK_A * 0.25 * k).fillEllipse(s.x, s.y, P.radius * 2 * k, P.radiusY * 2 * k);
+          this.fx.lineStyle(1.5, 0xff2a3a, MARK_A * (0.5 + 0.4 * Math.sin(this.elapsed * 30))).strokeEllipse(s.x, s.y, P.radius * 2, P.radiusY * 2);
+          this.fx.fillStyle(0xff2a3a, MARK_A * 0.25 * k).fillEllipse(s.x, s.y, P.radius * 2 * k, P.radiusY * 2 * k);
         }
       } else if (s.t > -P.fly) {
         if (was > 0) {
@@ -7966,8 +8006,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.fx.lineStyle(1.5, 0xff8a1f, 0.9).lineBetween(b.x, b.y - b.radius * 0.7, m0.x, m0.y);
     }
     if (ph === 'walk') {
-      b.x += (dx / d) * b.speed * slow * dt;
-      b.y += (dy / d) * b.speed * slow * dt;
+      this.bossRoam(b, def, dt, dx, dy, d, slow);
       if ((this.bossThinkT -= dt) <= 0) {
         this.bossThinkT = gameData.bossBrain.think;
         this.bossSummoned = this.bossSummoned.filter((e) => e.active && e.id === def.summon);
@@ -8124,8 +8163,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       return true;
     }
     if (ph === 'walk') {
-      b.x += (dx / d) * b.speed * rage * slow * dt;
-      b.y += (dy / d) * b.speed * rage * slow * dt;
+      this.bossRoam(b, def, dt, dx, dy, d, rage * slow);
       if ((this.bossThinkT -= dt) <= 0) {
         this.bossThinkT = gameData.bossBrain.think;
         this.bossSummoned = this.bossSummoned.filter((e) => e.active && e.id === def.summon);
@@ -8373,9 +8411,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const walkM = this.bossPhase2 && M.p2_walk && this.textures.exists('boss_p2_walk_00') ? 'p2_walk' : 'walk';
     const stompM = M.stomp as { frames: number; phases?: Record<string, number[]>; impactFrame?: number } | undefined;
     const phaseM = M.phase as { frames: number; endFrame?: number } | undefined;
-    if (ph === 'walk' || ph === 'walkIn') {
+    if (ph === 'walk' || ph === 'walkIn' || ph === 'stagger') {
       motion = walkM;
-      b.walkPh = (b.walkPh + dt * A.walkFps) % M[walkM].frames;
+      b.walkPh = this.bossStep(b.walkPh, dt * A.walkFps, M[walkM].frames);
       idx = Math.floor(b.walkPh);
     } else if (ph === 'phaseShift' && phaseM && this.textures.exists('boss_phase_00')) {
       // 2페이즈 전환: 코트 쥠 → 발전기 폭발광 → 코트 찢김 → 2페이즈 자세, 한 번만
@@ -8550,9 +8588,160 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.burst(b.x, b.y, 0xffa040, 18);
     // XM-4 점프 착지: 바실리 발구르기 이펙트를 발밑에 (boss_anim.json fx origin)
     const SF = (bossAnim as unknown as { fx?: Record<string, { frameW: number; frameH: number; frames: number; fps: number; origin: number[] }> }).fx?.fx_boss_stomp;
-    if (b.id === 'boss2' && SF && this.textures.exists('fx_boss_stomp')) this.playSheet('fx_boss_stomp', SF.frames, b.x, this.xmFoot(b), SF.origin[0] / SF.frameW, SF.origin[1] / SF.frameH, SF.fps, 12.1);
+    if ((b.id === 'boss2' || b.id === 'midboss') && SF && this.textures.exists('fx_boss_stomp')) this.playSheet('fx_boss_stomp', SF.frames, b.x, b.id === 'boss2' ? this.xmFoot(b) : b.y + b.footOff, SF.origin[0] / SF.frameW, SF.origin[1] / SF.frameH, SF.fps, 12.1);
+    // 코박: 불붙은 칼이 박힌 자리가 잠깐 탄다
+    if (sl.fire) this.addBossFire(b.x + this.bossDir.x * 20, b.y + 10, sl.fire.r, 0, sl.fire.life, sl.fire.damage);
     this.shake(220, 0.014);
     Sound.play('explode');
+  }
+
+  /** 분노한 코박의 마지막 내리찍기: 착지점에서 플레이어 쪽으로 불길이 차례로 솟는다 (바닥 예고 뒤) */
+  private slamFireLine(b: Enemy, R: SlamRage): void {
+    const p = this.player;
+    const dx = p.x - b.x;
+    const dy = p.y - b.y;
+    const d = Math.hypot(dx, dy);
+    const ux = d > 4 ? dx / d : this.bossDir.x;
+    const uy = d > 4 ? dy / d : this.bossDir.y;
+    const L = R.line;
+    for (let i = 0; i < L.n; i++) this.addBossFire(b.x + ux * L.gap * (i + 1.4), b.y + 10 + uy * L.gap * (i + 1.4), L.r, L.warn + i * L.step, L.life, L.damage);
+  }
+
+  private addBossFire(x: number, y: number, r: number, delay: number, life: number, dmg: number): void {
+    this.bossFires.push({ x, y, r, delay, warn: delay, life, dmg, hit: false, img: null });
+  }
+
+  /** 보스 바닥 불길: 예고(빨간 타원) → 솟음 → life초 동안 타다 사그라듦. 불길마다 한 번만 피해, 밀려남 없음 */
+  private updateBossFires(b: Enemy, dt: number): void {
+    const p = this.player;
+    for (const f of this.bossFires) {
+      if (f.delay > 0) {
+        f.delay -= dt;
+        const k = Phaser.Math.Clamp(1 - f.delay / f.warn, 0, 1);
+        this.fx.fillStyle(0xff2a3a, MARK_A * (0.12 + 0.25 * k)).fillEllipse(f.x, f.y, f.r * 2, f.r * 1.2);
+        this.fx.lineStyle(1.5, 0xff2a3a, MARK_A * 0.8).strokeEllipse(f.x, f.y, f.r * 2, f.r * 1.2);
+        if (f.delay > 0) continue;
+        this.burst(f.x, f.y - 4, 0xffa040, 8);
+        Sound.play('lunge');
+      }
+      f.life -= dt;
+      const v = groundFireFor(f.r);
+      if (!f.img && this.textures.exists(v.key)) f.img = this.add.image(f.x, f.y, v.key, '0').setOrigin(0.5, v.oy).setScale(f.r / v.rx).setDepth(4.6);
+      const fade = Phaser.Math.Clamp(f.life / 0.35, 0, 1);
+      f.img?.setFrame(String(Math.floor(this.elapsed * 15) % 30)).setAlpha(0.9 * fade);
+      this.glow(f.x, f.y, f.r * 2.2, 0xff7a1f, 0.8 * fade);
+      // 피해가 있는 불길만 빨간 테두리 (피해 0은 그림만)
+      if (f.dmg > 0 && !f.hit) this.fx.lineStyle(1, 0xff2a3a, MARK_A * 0.8 * fade).strokeEllipse(f.x, f.y, f.r * 2, f.r * 1.2);
+      const nx = (p.x - f.x) / f.r;
+      const ny = (p.y + 10 - f.y) / (f.r * 0.6);
+      if (f.dmg > 0 && !f.hit && f.life > 0.2 && p.invuln <= 0 && !p.dashing && nx * nx + ny * ny <= 1) {
+        f.hit = true;
+        const at = { x: p.x, y: p.y };
+        const was = this.bossAtkHit;
+        this.hurtPlayer(f.dmg, { kind: 'boss', id: b.id });
+        p.x = at.x;
+        p.y = at.y;
+        this.bossAtkHit = was;
+      }
+      if (f.life <= 0) f.img?.destroy();
+    }
+    this.bossFires = this.bossFires.filter((f) => f.life > 0);
+  }
+
+  private clearBossFires(): void {
+    for (const f of this.bossFires) f.img?.destroy();
+    this.bossFires = [];
+  }
+
+  /**
+   * 보스가 걷는 동안의 움직임 (game.json bossMove). 멀면 곧장 다가오고, 중간 거리에서는 옆으로 돌며 압박,
+   * 너무 가까우면 near px 밖까지만 물러난다. 전투장 벽에 닿으면 도는 방향을 바꾼다. mul은 분노·감속 배율
+   */
+  private bossRoam(b: Enemy, def: BossDef, dt: number, dx: number, dy: number, d: number, mul: number): void {
+    const R = BOSS_MOVE[def.id];
+    const ux = dx / d;
+    const uy = dy / d;
+    if (!R) {
+      b.x += ux * b.speed * mul * dt;
+      b.y += uy * b.speed * mul * dt;
+      return;
+    }
+    if ((this.roamT -= dt) <= 0) {
+      this.roamT = Phaser.Math.FloatBetween(R.flip[0], R.flip[1]);
+      this.roamSide = Math.random() < 0.5 ? -1 : 1;
+    }
+    // 바실리: 호위가 살아 있으면 뒤에서 거리를 둔다
+    const G = R.guard && this.basiliGuards.length > 0 ? R.guard : R;
+    const out = Phaser.Math.Clamp((d - R.far) / 40, 0, 1);
+    const close = G.near > 0 ? Phaser.Math.Clamp((G.near + 15 - d) / 30, 0, 1) : 0;
+    const rad = Phaser.Math.Linear(Phaser.Math.Linear(G.press, -G.back, close), 1, out);
+    const tan = G.strafe * (1 - out) * this.roamSide;
+    let vx = ux * rad - uy * tan;
+    let vy = uy * rad + ux * tan;
+    const L = Math.hypot(vx, vy);
+    if (L > 1) {
+      vx /= L;
+      vy /= L;
+    }
+    const a = this.arena;
+    if (a) {
+      const m = b.radius + 4;
+      const hitX = (b.x <= a.x + m && vx < 0) || (b.x >= a.x + a.w - m && vx > 0);
+      const hitY = (b.y <= a.y + m && vy < 0) || (b.y >= a.y + a.h - m && vy > 0);
+      if (hitX) vx = 0;
+      if (hitY) vy = 0;
+      if ((hitX || hitY) && this.roamT < R.flip[1] - 0.4) {
+        this.roamSide *= -1;
+        this.roamT = R.flip[1];
+      }
+    }
+    const sp = b.speed * R.mul;
+    const k = Math.min(1, dt * 5);
+    this.roamV.x += (vx * sp - this.roamV.x) * k;
+    this.roamV.y += (vy * sp - this.roamV.y) * k;
+    b.x += this.roamV.x * mul * dt;
+    b.y += this.roamV.y * mul * dt;
+    // 플레이어를 보면서 뒤로 가면 걸음을 거꾸로 재생
+    this.bossGait = this.roamV.x * ux < -sp * 0.2 ? -1 : 1;
+  }
+
+  /** 걷기 그림 진행: 뒷걸음은 거꾸로, 빈틈 동안은 멈춤 */
+  private bossStep(ph: number, step: number, n: number): number {
+    const dir = this.bossPhase === 'stagger' ? 0 : this.bossPhase === 'walk' ? this.bossGait : 1;
+    return (((ph + step * dir) % n) + n) % n;
+  }
+
+  /** 큰 공격이 끝났는데 못 맞혔으면 빈틈으로 (시작했으면 true) */
+  private startStagger(b: Enemy, def: BossDef): boolean {
+    const t = BOSS_STAGGER?.act[def.id]?.[this.bossLastKind];
+    // 등장·전환 연출이 끝나고 걷기로 돌아온 것은 빗나감이 아니다
+    const from = this.bossPrevPhase;
+    if (!t || this.bossAtkHit || from === 'phaseShift' || from === 'deploy' || from === 'enter' || from === 'taunt' || from === 'walkIn') return false;
+    this.bossPhase = 'stagger';
+    this.bossTimer = this.staggerTotal = t;
+    this.staggerFx = 0;
+    this.roamV = { x: 0, y: 0 };
+    this.burst(b.x, b.y - 20, 0xffe14a, 12);
+    Sound.play('block');
+    return true;
+  }
+
+  /** 빈틈: 멈춰 서서 불꽃이 튄다. 발밑 노란 고리가 줄어드는 동안이 때릴 시간 */
+  private updateStagger(b: Enemy, dt: number): void {
+    const k = Phaser.Math.Clamp(this.bossTimer / this.staggerTotal, 0, 1);
+    const y = b.y + b.footOff - 2;
+    const r = b.radius + 14;
+    this.fx.lineStyle(1, 0xffe14a, 0.35).strokeEllipse(b.x, y, r * 2, r * 0.9);
+    this.fx.lineStyle(2, 0xffe14a, 0.9).strokeEllipse(b.x, y, r * 2 * k, r * 0.9 * k);
+    this.glow(b.x, b.y - 10, 60, 0xffe14a, 0.4 + 0.2 * Math.sin(this.elapsed * 25));
+    if ((this.staggerFx -= dt) <= 0) {
+      this.staggerFx = 0.14;
+      this.burst(b.x + (Math.random() - 0.5) * b.radius, b.y - 10 - Math.random() * 30, 0xffe14a, 3);
+    }
+    if (this.bossTimer <= 0) {
+      this.bossPhase = 'walk';
+      this.bossTimer = this.bossDef!.walkTime;
+    }
   }
 
   /** 소환·탄막 때 보스가 한 번 들썩인다 */
@@ -9445,6 +9634,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.bossLastSummon = this.elapsed;
     this.bossThinkT = 0;
     this.bossPrevPhase = 'walk';
+    this.roamV = { x: 0, y: 0 };
+    this.roamT = 0;
+    this.bossGait = 1;
+    this.bossAtkHit = false;
+    this.slamChain = 1;
     this.bossAct = 'walk';
     this.bossLastKind = '';
     this.comboFrom = '';
@@ -9516,6 +9710,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     Sound.music('boss', 1200);
     // 등장 연출이 따로 없는 보스(그레고르 등): 나타나자마자 클로즈업 + 등장 대사
     this.clearContainers();
+    this.clearBossFires();
     this.clearPlasma();
     const cdi = (def as { cine?: CineDef; entrance?: unknown; basili?: unknown }).cine;
     if (this.boss && cdi?.intro && !(def as { entrance?: unknown }).entrance && !(def as { basili?: unknown }).basili) this.startCine(this.boss, cdi.intro, 0.4);
@@ -9622,7 +9817,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const az = (def as { android?: AndroidDef }).android;
     if (az) this.updateHolo(dt);
     if (xz) this.updatePlasma(b, xz, dt);
-    if (bz && this.updateBasili(b, def, bz, dt, dx, dy, d, tg, p2)) {
+    this.updateBossFires(b, dt);
+    if (this.bossPhase === 'stagger') {
+      this.updateStagger(b, dt);
+    } else if (bz && this.updateBasili(b, def, bz, dt, dx, dy, d, tg, p2)) {
       // 바실리 전용 단계 처리됨 (조준·돌진은 아래 공통 코드)
     } else if (gz && this.updateGregor(b, def, gz, dt, dx, dy, d, rage)) {
       // 그레고르 전용 단계 처리됨 (조준·돌진은 아래 공통 코드)
@@ -9648,8 +9846,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         }
       }
     } else if (this.bossPhase === 'walk') {
-      b.x += (dx / d) * b.speed * rage * slow * dt;
-      b.y += (dy / d) * b.speed * rage * slow * dt;
+      this.bossRoam(b, def, dt, dx, dy, d, rage * slow);
       const hk = (def as { hook?: HookDef }).hook;
       // 공격 시작 (점수 AI·거리 규칙 공통)
       const start = (kind: 'charge' | 'hook' | 'slam') => {
@@ -9668,6 +9865,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.bossTimer = sl.leap / rage;
           this.bossFrom = { x: b.x, y: b.y };
           this.bossTo = { x: tg.x, y: tg.y };
+          this.slamChain = 1;
         } else {
           this.bossPhase = 'aim';
           this.bossTimer = (p2 ? p2.aimTime : def.aimTime) / rage;
@@ -9680,7 +9878,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.bossThinkT = gameData.bossBrain.think;
           const sumId = def.summon;
           this.bossSummoned = this.bossSummoned.filter((e) => e.active && e.id === sumId);
-          const { act, scores } = pickBoss({
+          const { act: picked, scores } = pickBoss({
             d,
             playerHp: Math.max(0, p.hp) / p.maxHp,
             moving: Phaser.Math.Clamp(Math.hypot(this.bossPVel.x, this.bossPVel.y) / PLAYER.speed, 0, 1),
@@ -9693,7 +9891,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
             p2: this.bossEnraged,
             current: this.bossAct,
             combo: this.comboNow(),
+            last: this.bossLastKind,
           });
+          const act = this.takeDevAct(picked);
           this.bossScores = scores;
           this.bossAct = act;
           if (act === 'summon') {
@@ -9743,12 +9943,24 @@ export class GameScene extends Phaser.Scene implements GameContext {
           b.x = this.bossTo.x;
           b.y = this.bossTo.y;
           this.slamLand(b, sl);
+          // 분노 전용: 마지막 내리찍기 뒤 플레이어 쪽으로 불길이 뻗는다. 그 앞의 착지는 짧게 끝나고 다시 뛴다
+          if (this.bossEnraged && sl.rage) {
+            if (this.slamChain < sl.rage.count) this.bossTimer = sl.rage.gap;
+            else this.slamFireLine(b, sl.rage);
+          }
         }
       }
     } else if (this.bossPhase.startsWith('hook')) {
       this.updateHook(b, def, dt, rage, sl);
     } else if (this.bossPhase === 'slam') {
-      if (this.bossTimer <= 0) {
+      if (this.bossTimer <= 0 && sl?.rage && this.bossEnraged && this.bossLastKind === 'slam' && this.slamChain < sl.rage.count) {
+        this.slamChain++;
+        this.bossPhase = 'leap';
+        this.bossTimer = (sl.leap * sl.rage.leapMul) / rage;
+        this.bossFrom = { x: b.x, y: b.y };
+        this.bossTo = { x: tg.x, y: tg.y };
+        this.bossDir = { x: dx / d, y: dy / d };
+      } else if (this.bossTimer <= 0) {
         this.bossPhase = 'walk';
         this.bossTimer = def.walkTime;
       }
@@ -9855,7 +10067,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     this.animateBoss(b, def, dt);
     // 공격 준비도는 공격이 끝나고 다시 걷기 시작한 때부터 잰다 (긴 공격 직후 바로 다음 공격이 나오지 않게)
-    if (this.bossPrevPhase !== 'walk' && this.bossPhase === 'walk') {
+    if (this.bossPrevPhase === 'walk' && this.bossPhase !== 'walk') this.bossAtkHit = false;
+    if (this.bossPrevPhase === 'stagger' && this.bossPhase === 'walk') {
+      // 빈틈이 끝남: 쉬는 시간은 빈틈이 시작될 때부터 잰다 (빈틈이 휴식을 겸함)
+      this.comboFrom = '';
+      this.bossThinkT = gameData.bossBrain.think;
+    } else if (this.bossPrevPhase !== 'walk' && this.bossPhase === 'walk' && this.startStagger(b, def)) {
+      this.bossLastAttack = this.elapsed;
+      this.comboFrom = '';
+    } else if (this.bossPrevPhase !== 'walk' && this.bossPhase === 'walk') {
       this.bossLastAttack = this.elapsed;
       // 콤보: 방금 끝난 공격에 이어 쓸 공격이 있으면 잠깐(window초) 열어 둔다. 콤보로 나간 공격 뒤에는 다시 열지 않음 (한 번만 이어짐)
       const CB = gameData.bossBrain.combo;
