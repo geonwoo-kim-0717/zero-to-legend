@@ -6075,12 +6075,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const jitter = ph === 'aim' && !Settings.reducedFx ? (Math.random() - 0.5) * 2 : 0;
     b.sprite.setPosition(b.x + jitter, b.y + A.footY - lift);
     this.drawHook(b, def);
-    // 돌진: 불붙은 칼의 궤적 (주황 잔상 + 발밑 지짐 자국 + 불티). 스스로 빛나므로 엔진 조명도
+    // 돌진: 불붙은 칼의 궤적 (주황 잔상 + 불티). 스스로 빛나므로 엔진 조명도
     if (ph === 'charge') {
       if ((this.bossTrailT -= dt) <= 0) {
         this.bossTrailT = Settings.reducedFx ? 0.08 : 0.04;
         this.dashGhost(b.sprite, 0xff6a1a, 0.3);
-        this.playSheet('fx_laser_scorch', 25, b.x - this.bossDir.x * 18, b.y + A.footY, 0.5, 26 / 34, 15, 4.6);
         this.burst(b.x - this.bossDir.x * 20, b.y + 4, 0xff9a3a, 3);
       }
       this.glow(b.x - this.bossDir.x * 16, b.y, 70, 0xff7a1f, 0.8);

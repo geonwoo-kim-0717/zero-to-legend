@@ -824,7 +824,7 @@
   },
   "bossStagger": {
     "note": "큰 공격이 빗나가면 빈틈: act[보스 id][공격]초 동안 멈추고 받는 피해 ×mul. 맞혔으면 빈틈 없이 콤보로 이어진다. 빈틈이 난 공격 뒤에는 콤보가 열리지 않음",
-    "mul": 1.5,
+    "mul": 1.2,
     "act": { "midboss": { "charge": 0.7, "slam": 1 }, "boss": { "charge": 1 }, "midboss2": { "charge": 0.8 }, "boss2": { "jump": 1 }, "midboss3": { "dash": 0.8 } }
   },
   "bossArrow": { "note": "보스 돌진 예고 홀로그램 화살표: 길이는 실제 돌진 거리. alpha(여기에 bossMarkAlpha를 곱함), color 바탕·edge 테두리 색, width 띠 굵기, head 화살촉 길이(px)", "alpha": 0.6, "color": "0xff2a3a", "edge": "0xffa8b0", "width": 10, "head": 20 },
