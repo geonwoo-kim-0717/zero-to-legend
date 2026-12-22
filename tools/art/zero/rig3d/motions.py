@@ -25,8 +25,10 @@ def bindp(d):
         q = []
         for (x, h), j in ((el, 'el'), (wr, 'wr'), (ha, 'ha')):
             y = (Rz @ J[j+k]).y; q.append(Rz.transposed() @ V((x, y, h2z(h, y))))
-        p[k] = q[1]; p['h'+k] = q[2]-q[1]; p['x'+k] = q[0]*1; p['x'+k] = Rz.transposed() @ V((el[0]*.86, (Rz @ q[0]).y, q[0].z))
+        p[k] = q[1]; p['h'+k] = q[2]-q[1]; p['x'+k] = q[0]*1; p['x'+k] = Rz.transposed() @ V((el[0]*S['ex'], (Rz @ q[0]).y, q[0].z + S['ez']))
     if d in 'ew': p['fR'] = (0, .5, 0); p['fL'] = (0, -1.5 if d == 'e' else .5, 0)
+    b = S.get('bind', {}).get(d)   # 방향마다 원본과 맞춘 두 발·어깨 자리 (화면이 아니라 캐릭터 좌표)
+    if b: p['fR'] = (b[0], b[1], b[2]); p['fL'] = (b[3], b[4], b[5]); p['fyR'], p['fyL'] = b[6], b[7]
     return p
 def cyc(keys, t):   # 주기 보간 (Catmull-Rom)
     n = len(keys); t %= 1
@@ -37,8 +39,8 @@ def cyc(keys, t):   # 주기 보간 (Catmull-Rom)
             return [.5*(2*q + (r_-p)*u + (2*p-5*q+4*r_-s)*u*u + (3*q-p-3*r_+s)*u**3) for p, q, r_, s in zip(a, b, c, d)]
 RUN = [(0, -9.5, 6.4, -12), (.12, -2.5, 5, 0), (.25, 5.5, 5.6, 14), (.36, 12, 9.5, 48), (.5, 15.5, 19.5, 82), (.62, 8.5, 21, 74), (.76, -4, 15, 28), (.88, -11, 10.5, 0)]
 WALK = [(0, -8, 5.6, -14), (.14, -3.5, 5, 0), (.32, 3, 5, 0), (.48, 8, 6.4, 24), (.6, 8.8, 9.6, 46), (.74, 1, 9, 22), (.88, -6.5, 7.2, -8)]
-def legs(K, t, hz, hsw, wid=.72):
-    p = {}
+def legs(K, t, hz, hsw, wid=.52, kh=.05, lw=.92 if G else .96):
+    p = dict(kh=kh, lw=lw)
     for k, o in (('R', 0), ('L', .5)):
         y, zz, a = cyc(K, t+o); s = -1 if k == 'R' else 1; an = J['an'+k]; p['f'+k] = (-s*abs(an.x)*(1-wid), y-an.y, zz-an.z); p['fp'+k] = a; p['fy'+k] = -s*6
     c2 = math.cos(4*math.pi*(t-.1)); p['hip'] = (0, 0, hz[0] - hz[1]*c2); p['hy'] = -hsw*math.cos(2*math.pi*t); return p
@@ -46,8 +48,8 @@ def arms(t, run):
     c = math.cos(2*math.pi*(t+.02)); q = {}   # c=1: 오른발 앞 -> 오른팔 뒤, 왼팔 앞
     for k, s, w in (('R', -1, -c), ('L', 1, c)):
         f = (w+1)/2
-        a, b = (V((s*12.6, 7.5, 42)), V((s*5.5, -13, 49.5))) if run else (V((s*13.6, 5.5, 37.5)), V((s*11.5, -8, 40)))
-        q[k] = a.lerp(b, f) + V((0, 0, -math.sin(math.pi*f)*(2 if run else 1))); q['e'+k] = (s*.7, 1, -.35)
+        a, b = (V((s*11.4, 7.5, 42)), V((s*5.5, -13, 49.5))) if run else (V((s*13.6, 5.5, 37.5)), V((s*11.5, -8, 40)))
+        q[k] = a.lerp(b, f) + V((0, 0, -math.sin(math.pi*f)*(2 if run else 1))); q['e'+k] = (s*(.3 if run else .55), 1, -.35)
     q['cy'] = (-13 if run else -6)*c; q['cp'] = 11 if run else 3; return q
 def U(w, p, **k): d = dict(p); d.update(k); d['wp'] = w; return d
 # 무기별 상체 자세 (엉덩이 고정). wp: [(무기, 손, 방향, 손 기준 이동)]
@@ -69,5 +71,5 @@ UP = {
  'device': [dict(cy=-6, cp=6, L=(4, -12, 47), eL=(1, .5, -.6), hL=(-.6, -1, .2), R=(-5, -11, 49), eR=(-1, .5, -.5), hR=(.6, -.8, 0), wp=[('pad', 'L', V((-.3, -1, 0)), V((0, 0, 1)))]), dict(cy=-6, cp=8, L=(4, -12, 46), eL=(1, .5, -.6), hL=(-.6, -1, .2), R=(-2, -12, 48), eR=(-1, .5, -.5), hR=(.7, -.6, -.4), wp=[('pad', 'L', V((-.3, -1, 0)), V((0, 0, 1)))]), dict(cy=8, cp=-2, L=(6, -10, 45), eL=(1, .5, -.6), hL=(-.6, -1, .2), R=(-9, -8, 66), eR=(-1, .1, -.5), hR=(0, -.2, 1), wp=[('pad', 'L', V((-.3, -1, 0)), V((0, 0, 1)))])],
  'run': [arms(i/12, True) for i in range(12)], 'walk': [arms(i/12, False) for i in range(12)],
 }
-LO = {'run': [legs(RUN, i/12, (-1.2, 1.5), 9) for i in range(12)], 'walk': [legs(WALK, i/12, (-1, .8), 5, .85) for i in range(12)],
+LO = {'run': [legs(RUN, i/12, (-1.2, 1.5), 9) for i in range(12)], 'walk': [legs(WALK, i/12, (-1, .8), 5, .75, .12, .97) for i in range(12)],
       'stand': [dict(hip=(0, .3, -2), fR=(-1.2, 4, 0), fL=(1.2, -4, 0), fyR=-22)]}

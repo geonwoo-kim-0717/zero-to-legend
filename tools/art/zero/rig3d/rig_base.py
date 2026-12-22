@@ -15,11 +15,15 @@ else: P = dict(jacket='262b30', jacket2='191c21', inner='1c1a26', pants='28262b'
 P = {k: C(v) for k, v in P.items()}
 
 # ---------- 뼈대 ----------
-sx = 8.2 if G else 9.6                      # 어깨 반폭
+# 몸 치수 (fit.py가 원본 8방향 윤곽에 맞춰 찾은 값은 shape_<who>.json)
+S = dict(sx=8.2 if G else 9.6, sz=56, sy=.3, cap=2.4, top=3.9, ru=.8 if G else .86, rf=.8 if G else .86, tx=1, ty=1, nx=1, nz=0, wx=1, wy=1, rt=.95 if G else 1.0, rn=.95 if G else 1.0, an=1, kx=6, ax=7.4, ex=.86, ez=0, by=0, hl=0)
+if os.path.exists(f'shape_{who}.json'): S.update(json.load(open(f'shape_{who}.json')))
+S.update(json.loads(os.environ.get('SHAPE', '{}')))
+sx = S['sx']                      # 어깨 반폭
 J = dict(hips=V((0, 0, 37)), spine=V((0, 0, 42)), chest=V((0, 0, 49)), neck=V((0, .5, 60)), headt=V((0, .5, 68)))
 for s, k in ((-1, 'R'), (1, 'L')):          # 정면(-Y)을 볼 때 캐릭터의 오른손 = 화면 왼쪽(-X)
-    J['sh'+k] = V((s*sx, .3, 56)); J['el'+k] = V((s*(sx+2.6), 1.2, 46)); J['wr'+k] = V((s*(sx+4), -.6, 36.5)); J['ha'+k] = V((s*(sx+4.4), -1.2, 32))
-    J['th'+k] = V((s*4.6, 0, 36)); J['kn'+k] = V((s*6, -.8, 21)); J['an'+k] = V((s*7.4, .8, 5)); J['to'+k] = V((s*8.4, -6, 2))
+    J['sh'+k] = V((s*sx, S['sy']+S['by'], S['sz'])); J['el'+k] = V((s*(sx+2.6), 1.2, 46)); J['wr'+k] = V((s*(sx+4), -.6, 36.5)); J['ha'+k] = V((s*(sx+4.4), -1.2, 32))
+    J['th'+k] = V((s*4.6, 0, 36)); J['kn'+k] = V((s*S['kx'], -.8, 21)); J['an'+k] = V((s*S['ax'], .8, 5)); J['to'+k] = V((s*8.4, -6, 2))
 BN = [('hips', 'hips', 'spine', None), ('spine', 'spine', 'chest', 'hips'), ('chest', 'chest', 'neck', 'spine'), ('neck', 'neck', 'headt', 'chest')]
 for k in 'RL': BN += [('ua'+k, 'sh'+k, 'el'+k, 'chest'), ('fa'+k, 'el'+k, 'wr'+k, 'ua'+k), ('hd'+k, 'wr'+k, 'ha'+k, 'fa'+k), ('ut'+k, 'th'+k, 'kn'+k, 'hips'), ('sn'+k, 'kn'+k, 'an'+k, 'ut'+k), ('ft'+k, 'an'+k, 'to'+k, 'sn'+k)]
 ad = bpy.data.armatures.new('rig'); arm = bpy.data.objects.new('rig', ad); sc.collection.objects.link(arm)
@@ -103,28 +107,31 @@ def jk(open_w, base='jacket'):
         return base
     return f
 if G:
-    loft('waist', [(z(35), 7.4, 5.4, 'pants', {'hips': 1}), (z(39), 7.2, 5.2, 'pants', {'hips': 1}), (z(41), 6.4, 4.8, 'belt', {'hips': 1}), (z(42.5), 6.2, 4.6, 'belt', {'hips': 1})])
+    loft('waist', [(z(35), 7.4*S['wx'], 5.4*S['wy'], 'pants', {'hips': 1}), (z(39), 7.2*S['wx'], 5.2*S['wy'], 'pants', {'hips': 1}), (z(41), 6.4*S['wx'], 4.8*S['wy'], 'belt', {'hips': 1}), (z(42.5), 6.2*S['wx'], 4.6*S['wy'], 'belt', {'hips': 1})])
     loft('belly', [(z(42), 5.6, 4.1, 'skin', {'hips': 1}), (z(45), 5.3, 3.9, 'skin', {'spine': 1}), (z(49.5), 5.8, 4.2, 'skin', {'spine': .5, 'chest': .5})])
-    loft('torso', [(z(47), 7.4, 5.3, jk(26, 'jacket2'), {'spine': .4, 'chest': .6}), (z(48.6), 8.2, 5.9, jk(26, 'jacket2'), {'chest': 1}), (z(50), 8.4, 6.7, jk(26), {'chest': 1}), (z(54), 8.0, 6.7, jk(26), {'chest': 1}), (z(57), 6.8, 5.7, jk(24), {'chest': 1}), (z(59.4), 5.2, 4.6, lambda a: 'skin' if abs(a) < 34 else 'jacket', {'chest': 1})], pw=2.3)
+    loft('torso', [(z(47, S['by']), 7.4*S['tx'], 5.3*S['ty'], jk(26, 'jacket2'), {'spine': .4, 'chest': .6}), (z(48.6, S['by']), 8.2*S['tx'], 5.9*S['ty'], jk(26, 'jacket2'), {'chest': 1}), (z(50, S['by']), 8.4*S['tx'], 6.7*S['ty'], jk(26), {'chest': 1}), (z(54, S['by']), 8.0*S['tx'], 6.7*S['ty'], jk(26), {'chest': 1}), (z(57+S['nz'], S['by']), 6.8*S['nx'], 5.7*S['ty'], jk(24), {'chest': 1}), (z(59.4+S['nz'], S['by']), 5.2*S['nx'], 4.6*S['ty'], lambda a: 'skin' if abs(a) < 34 else 'jacket', {'chest': 1})], pw=2.3)
 else:
-    loft('waist', [(z(34.5), 7.8, 5.6, 'pants', {'hips': 1}), (z(39), 7.6, 5.4, 'pants', {'hips': 1}), (z(41), 7.4, 5.2, 'belt', {'hips': 1}), (z(43), 7.2, 5.0, 'inner', {'spine': 1})])
-    loft('torso', [(z(39.6), 8.2, 5.9, jk(24, 'jacket2'), {'hips': .5, 'spine': .5}), (z(41.4), 9.0, 7.2, jk(24, 'jacket2'), {'hips': .3, 'spine': .7}), (z(43), 9.2, 7.4, jk(24), {'spine': 1}), (z(49), 9.4, 7.8, jk(24), {'spine': .3, 'chest': .7}), (z(54), 9.0, 7.8, jk(24), {'chest': 1}), (z(57), 7.6, 6.6, jk(24), {'chest': 1}), (z(59.6), 5.8, 5.0, lambda a: 'inner' if abs(a) < 30 else 'jacket', {'chest': 1})], pw=2.4)
+    loft('waist', [(z(34.5), 7.8*S['wx'], 5.6*S['wy'], 'pants', {'hips': 1}), (z(39), 7.6*S['wx'], 5.4*S['wy'], 'pants', {'hips': 1}), (z(41), 7.4*S['wx'], 5.2*S['wy'], 'belt', {'hips': 1}), (z(43), 7.2*S['wx'], 5.0*S['wy'], 'inner', {'spine': 1})])
+    loft('torso', [(z(39.6, S['by']), 8.2*S['tx'], 5.9*S['ty'], jk(24, 'jacket2'), {'hips': .5, 'spine': .5}), (z(41.4, S['by']), 9.0*S['tx'], 7.2*S['ty'], jk(24, 'jacket2'), {'hips': .3, 'spine': .7}), (z(43, S['by']), 9.2*S['tx'], 7.4*S['ty'], jk(24), {'spine': 1}), (z(49, S['by']), 9.4*S['tx'], 7.8*S['ty'], jk(24), {'spine': .3, 'chest': .7}), (z(54, S['by']), 9.0*S['tx'], 7.8*S['ty'], jk(24), {'chest': 1}), (z(57+S['nz'], S['by']), 7.6*S['nx'], 6.6*S['ty'], jk(24), {'chest': 1}), (z(59.6+S['nz'], S['by']), 5.8*S['nx'], 5.0*S['ty'], lambda a: 'inner' if abs(a) < 30 else 'jacket', {'chest': 1})], pw=2.4)
 # 목·깃
-loft('neck', [(z(57, .3), 2.8, 2.8, 'skin', {'chest': 1}), (z(63, .3), 2.8, 2.8, 'skin', {'neck': 1})])
+loft('neck', [(z(57, .3+S['by']), 2.8, 2.8, 'skin', {'chest': 1}), (z(63, .3+S['by']), 2.8, 2.8, 'skin', {'neck': 1})])
 def collar(a): return 'trim'
 R0 = 5.2 if G else 6.2
 vs, fs, cs, ws = [], [], [], []
 for i, (h, r, c) in enumerate(((57.5, R0+1.2, 'jacket'), (60.6, R0+.9, 'jacket2'), (61.6, R0+.9, 'trim'), (63.2 if not G else 62.4, R0+1.0, 'trim'), (63.2 if not G else 62.4, R0-.5, 'trim'), (59, R0-.8, 'jacket2'))):
     for k in range(25):
-        a = math.radians(32 + (360-64)*k/24); vs.append(V((r*math.sin(a), .3 - r*.88*math.cos(a), h - (1.6 if k in (0, 24) and i > 1 else 0)))); cs.append(col(c)); ws.append({'chest': 1})
+        a = math.radians(32 + (360-64)*k/24); vs.append(V((r*math.sin(a), .3 + S['by'] - r*.88*math.cos(a), h - (1.6 if k in (0, 24) and i > 1 else 0)))); cs.append(col(c)); ws.append({'chest': 1})
 for i in range(5):
     for k in range(24): a = i*25+k; fs.append((a, a+1, a+26, a+25))
 mesh('collar', vs, fs, cs, ws)
 # 팔
 for s, k in ((-1, 'R'), (1, 'L')):
     A, E, Wr, Hn = J['sh'+k], J['el'+k], J['wr'+k], J['ha'+k]; L = lambda a, b, t: a.lerp(b, t)
-    r = .8 if G else .86; u, f, h = 'ua'+k, 'fa'+k, 'hd'+k
-    loft('arm'+k, [(L(A, E, -.12), 2.4*r, 2.6*r, 'jacket', {'chest': .6, u: .4}), (L(A, E, .05), 3.9*r, 4.0*r, 'jacket', {'chest': .25, u: .75}), (L(A, E, .35), 4.0*r, 4.1*r, 'jacket', {u: 1}), (L(A, E, .8), 3.7*r, 3.8*r, 'jacket', {u: .8, f: .2}), (E, 3.7*r, 3.8*r, 'jacket', {u: .5, f: .5}), (L(E, Wr, .25), 3.8*r, 3.8*r, 'jacket', {u: .15, f: .85}), (L(E, Wr, .6), 3.7*r, 3.7*r, 'jacket', {f: 1}), (L(E, Wr, .72), 3.4*r, 3.4*r, 'jacket2', {f: 1}), (L(E, Wr, .78), 2.8*r, 2.8*r, 'trim', {f: 1}), (L(E, Wr, .82), 2.2*r, 2.2*r, 'skin', {f: 1}), (L(E, Wr, 1.02), 2.2*r, 2.2*r, 'skin', {f: .6, h: .4}), (L(Wr, Hn, .12), 2.6*r, 2.6*r, 'glove', {h: 1}), (L(Wr, Hn, .6), 2.8*r, 2.9*r, 'glove', {h: 1}), (L(Wr, Hn, 1.1), 1.9*r, 2.0*r, 'glove', {h: 1})], seg=16, arm_part=True)
+    r = S['ru']; q = S['rf']; u, f, h = 'ua'+k, 'fa'+k, 'hd'+k
+    # 목에서 어깨로 이어지는 덩어리: 가슴에 붙어 있어 팔을 뒤로 빼도 어깨가 꺼지지 않는다
+    yb = S['sy']+S['by']; R9 = S['top']*r
+    loft('trap'+k, [(V((s*sx*.3, S['by'], 58.5)), 2.6, 2.6, 'jacket', {'chest': 1}), (V((s*sx*.68, yb*.6+S['by']*.4, S['sz']+1.6)), R9*.9, R9*.9, 'jacket', {'chest': 1}), (V((s*sx*.98, yb, S['sz']+.2)), R9*.97, R9*.97, 'jacket', {'chest': .9, 'ua'+k: .1}), (V((s*sx*1.12, yb, S['sz']-2.2)), R9*.8, R9*.85, 'jacket', {'chest': .6, 'ua'+k: .4})], seg=16)
+    loft('arm'+k, [(L(A, E, -.12), S['cap']*r, S['cap']*1.08*r, 'jacket', {'chest': .6, u: .4}), (L(A, E, .05), S['top']*r, S['top']*r, 'jacket', {'chest': .25, u: .75}), (L(A, E, .35), 4.0*r, 4.1*r, 'jacket', {u: 1}), (L(A, E, .8), 3.7*r, 3.8*r, 'jacket', {u: .8, f: .2}), (E, 3.7*q, 3.8*q, 'jacket', {u: .5, f: .5}), (L(E, Wr, .25), 3.8*q, 3.8*q, 'jacket', {u: .15, f: .85}), (L(E, Wr, .6), 3.7*q, 3.7*q, 'jacket', {f: 1}), (L(E, Wr, .72), 3.4*q, 3.4*q, 'jacket2', {f: 1}), (L(E, Wr, .78), 2.8*q, 2.8*q, 'trim', {f: 1}), (L(E, Wr, .82), 2.2*q, 2.2*q, 'skin', {f: 1}), (L(E, Wr, 1.02), 2.2*q, 2.2*q, 'skin', {f: .6, h: .4}), (L(Wr, Hn, .12), 2.6*q, 2.6*q, 'glove', {h: 1}), (L(Wr, Hn, .6), 2.8*q, 2.9*q, 'glove', {h: 1}), (L(Wr, Hn, 1.1), 1.9*q, 2.0*q, 'glove', {h: 1})], seg=16, arm_part=True)
     # 어깨 표식
     c = L(A, E, .42); X = s*4.35*r
     mesh('patch'+k, [c+V((X, 0, 1.9)), c+V((X, -1.9, -1.4)), c+V((X, 1.9, -1.4))], [(0, 1, 2)], [col('logo', .55)]*3, [{u: 1}]*3, True, False)
@@ -136,7 +143,7 @@ mesh('logo', [b(x, zc+y) for x, y in out3] + [b(x*.42, zc+(y-.27)*.42) for x, y 
 for s, k in ((-1, 'R'), (1, 'L')):
     A, K, N = J['th'+k], J['kn'+k], J['an'+k]; L = lambda a, b, t: a.lerp(b, t); r = .95 if G else 1.0; t, n, f = 'ut'+k, 'sn'+k, 'ft'+k
     strap = lambda a, s=s: 'logo' if 60 < a*s < 100 else 'pants'
-    loft('leg'+k, [(L(A, K, -.12), 3.6*r, 4.4*r, 'pants', {'hips': .7, t: .3}), (L(A, K, .1), 5.1*r, 6.0*r, 'pants', {'hips': .3, t: .7}), (L(A, K, .42), 5.2*r, 6.0*r, 'pants', {t: 1}), (L(A, K, .5), 5.1*r, 5.2*r, strap, {t: 1}), (L(A, K, .62), 5.1*r, 5.2*r, strap, {t: 1}), (L(A, K, .7), 4.8*r, 4.9*r, 'pants2', {t: 1}), (L(A, K, .88), 4.5*r, 4.6*r, 'pants', {t: .8, n: .2}), (K, 4.4*r, 4.6*r, 'pants2', {t: .5, n: .5}), (L(K, N, .14), 4.8*r, 5.2*r, 'pants', {t: .2, n: .8}), (L(K, N, .4), 5.3*r, 5.7*r, 'pants', {n: 1}), (L(K, N, .58), 5.0*r, 5.3*r, 'pants2', {n: 1}), (L(K, N, .68), 3.4*r, 3.5*r, 'belt', {n: 1}), (L(K, N, .72), 3.6*r, 3.8*r, 'boot', {n: 1}), (L(K, N, .95), 3.6*r, 4.0*r, 'boot', {n: .6, f: .4}), (N+V((0, 0, -2)), 3.6*r, 4.2*r, 'boot', {f: 1})], seg=20)
+    loft('leg'+k, [(L(A, K, -.12), 3.6*S['rt'], 4.4*S['rt'], 'pants', {'hips': .7, t: .3}), (L(A, K, .1), 5.1*S['rt'], 6.0*S['rt'], 'pants', {'hips': .3, t: .7}), (L(A, K, .42), 5.2*S['rt'], 6.0*S['rt'], 'pants', {t: 1}), (L(A, K, .5), 5.1*S['rt'], 5.2*S['rt'], strap, {t: 1}), (L(A, K, .62), 5.1*S['rt'], 5.2*S['rt'], strap, {t: 1}), (L(A, K, .7), 4.8*S['rt'], 4.9*S['rt'], 'pants2', {t: 1}), (L(A, K, .88), 4.5*S['rt'], 4.6*S['rt'], 'pants', {t: .8, n: .2}), (K, 4.4*S['rn'], 4.6*S['rn'], 'pants2', {t: .5, n: .5}), (L(K, N, .14), 4.8*S['rn'], 5.2*S['rn'], 'pants', {t: .2, n: .8}), (L(K, N, .4), 5.3*S['rn'], 5.7*S['rn'], 'pants', {n: 1}), (L(K, N, .58), 5.0*S['rn']*S['an'], 5.3*S['rn']*S['an'], 'pants2', {n: 1}), (L(K, N, .68), 3.4*S['rn']*S['an'], 3.5*S['rn']*S['an'], 'belt', {n: 1}), (L(K, N, .72), 3.6*S['rn']*S['an'], 3.8*S['rn']*S['an'], 'boot', {n: 1}), (L(K, N, .95), 3.6*S['rn']*S['an'], 4.0*S['rn']*S['an'], 'boot', {n: .6, f: .4}), (N+V((0, 0, -2)), 3.6*S['rn']*S['an'], 4.2*S['rn']*S['an'], 'boot', {f: 1})], seg=20)
     d = (J['to'+k]-N); d.z = 0; d.normalize(); c0 = V((N.x, N.y, 0))
     loft('boot'+k, [(c0-d*3.6+V((0, 0, 2.6)), 2.4, 2.4, 'boot', {f: 1}, V((0, -1, 0))), (c0-d*2.5+V((0, 0, 2.9)), 3.5, 2.9, 'boot', {f: 1}, V((0, -1, 0))), (c0+d*1.5+V((0, 0, 2.9)), 3.7, 2.9, 'boot', {f: 1}, V((0, -1, 0))), (c0+d*5.5+V((0, 0, 2.2)), 3.9, 2.2, 'boot', {f: 1}, V((0, -1, 0))), (c0+d*9+V((0, 0, 1.5)), 2.6, 1.5, 'boot', {f: 1}, V((0, -1, 0)))], seg=16, pw=2.8)
 # 무기 (원점 = 손, 앞 = -Y)
@@ -174,8 +181,11 @@ def pose(p):
         fd = (wr-el).normalized(); hd = V(p['h'+k]).normalized() if 'h'+k in p else fd
         q = (Rc @ (J['ha'+k]-J['wr'+k])).normalized().rotation_difference(hd).to_matrix(); setb('hd'+k, wr, q @ Rc); info['wr'+k] = wr; info['fd'+k] = fd; info['hd'+k] = hd
         th = hp + Rh @ (J['th'+k]-J['hips']); an = J['an'+k] + V(p.get('f'+k, (0, 0, 0)))
-        kn, a2 = limb('ut'+k, 'sn'+k, th, an, (J['kn'+k]-J['th'+k]).length, (J['an'+k]-J['kn'+k]).length, V((.25*(1 if k == 'L' else -1), -1, 0)), Rh, J['kn'+k]-J['th'+k], J['an'+k]-J['kn'+k])
+        kn, a2 = limb('ut'+k, 'sn'+k, th, an, (J['kn'+k]-J['th'+k]).length, (J['an'+k]-J['kn'+k]).length, V((p.get('kh', .25)*(1 if k == 'L' else -1), -1, 0)), Rh, J['kn'+k]-J['th'+k], J['an'+k]-J['kn'+k])
         setb('ft'+k, a2, rot(p.get('fy'+k, 0)))
+        if 'lw' in p:   # 달릴 때 바지통을 가늘게
+            for bn in ('ut'+k, 'sn'+k): arm.pose.bones[bn].matrix = arm.pose.bones[bn].matrix @ M.Diagonal((p['lw'], 1, p['lw'], 1)); bpy.context.view_layer.update()
+            setb('ft'+k, a2, rot(p.get('fy'+k, 0), p.get('fp'+k, 0)))
     return info
 def place(o, pos, d, up=V((0, 0, 1))):
     y = -d.normalized(); x = y.cross(up).normalized(); zz = x.cross(y); m = M((x, y, zz)).transposed().to_4x4(); m.translation = pos; o.matrix_world = m

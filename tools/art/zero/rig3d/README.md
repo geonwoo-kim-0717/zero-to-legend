@@ -11,3 +11,8 @@
 - 자세: `motions.py` (UP 상체·무기별, LO 다리), 무기 모양: `weapons.py`.
 - 상체(`up_*`)와 다리(`lo_*`)는 따로 뽑고, 다리 장마다 적힌 골반 위치에 상체를 맞춘다 (`Player.drawRig`).
 - 원본 출처: 사용자의 Google Flow 시트. 여자 시트의 오른쪽 아래 칸은 손상돼 왼쪽 아래를 뒤집어 쓴다.
+
+## 체형 맞추기
+- `shape_<캐릭터>.json`: 어깨·소매·몸통·바지 치수와 방향별 발 자리. `python3 fit.py <캐릭터> 2 240`이 원본 8방향 윤곽과의 차이(어깨는 3배)를 줄이며 찾는다. `FIT=1 FITPNG=out.png python3 rig2.py <캐릭터> /tmp/x s x`로 겹친 그림을 본다 (파랑=모자람, 주황=넘침).
+- `prof2.py fin out.png`는 서 있는 자세, `runw.py fin f`는 달리기의 폭을 원본과 비교한다.
+- 다리만 고쳤으면 `bash runlo.sh`로 다리만 다시 뽑는다.

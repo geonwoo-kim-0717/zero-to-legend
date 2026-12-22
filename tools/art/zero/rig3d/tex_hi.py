@@ -40,5 +40,11 @@ for d,c in CELL.items():
     if w=='zero': hair=(f[...,0]>f[...,2]+14)&tm&(Y<(FY-61)*K); l2,_=nd.label(nd.binary_dilation(hair,iterations=2)|hm); keep=np.unique(l2[hm]); hm|=np.isin(l2,keep[keep>0])&(Y<(FY-44)*K)
     bad=~tm|hm; ix=nd.distance_transform_edt(bad,return_indices=True)[1]; t=t[ix[0],ix[1]]
     hsv=cv2.cvtColor(t,cv2.COLOR_RGB2HSV).astype(float); hsv[...,1]=np.clip(hsv[...,1]*1.2,0,255); hsv[...,2]=np.clip((hsv[...,2]-30)*1.15+40,0,255); t=cv2.cvtColor(hsv.astype(np.uint8),cv2.COLOR_HSV2RGB)
+    # 상의·하의 밝기와 색을 지금 게임 도트에 맞춘다 (어두운 천 부분만 재서, 빛나는 선·살색은 그대로 비율만 따라간다)
+    Q=np.zeros((H,W,4)); Q[FY-oy:FY-oy+q.shape[0],FX-ox:FX-ox+q.shape[1]]=q; hb=np.zeros((H,W),bool); hb[FY-hy:FY-hy+h.shape[0],FX-hx:FX-hx+h.shape[1]]=h[...,3]>0; qi=nd.binary_erosion(Q[...,3]>128)&~nd.binary_dilation(hb,iterations=2); tf=t.astype(float); g=np.zeros((H*K,W*K,1)); g[:(FY-44 if w=='girl' else FY-40)*K]=1; g=nd.gaussian_filter(g,(6,0,0)); out=0
+    for up in (1,0):
+        bq=qi&((np.arange(H)[:,None]<FY-44)==bool(up))&(np.arange(H)[:,None]<FY-12); bt=(tm&~hm)&((Y<(FY-44)*K)==bool(up))&(Y<(FY-12)*K); a=Q[bq][:,:3]; b=tf[bt]; a=a[a.max(1)<85]; b=b[b.max(1)<85]; r=a.mean(0)/b.mean(0); r=1+(r-1)*.85; print('  ','상의' if up else '하의',np.round(a.mean(0)),np.round(b.mean(0)))
+        lum=tf.max(-1,keepdims=True); mix=np.clip((150-lum)/70,0,1); out=out+np.clip(tf*(1+(r-1)*mix),0,255)*(g if up else 1-g)
+    t=out.astype(np.uint8)
     Image.fromarray(t).save(f'tex/{w}_{d}.png'); print(d,'iou',round(float(iou),3),'scale',round(s*K,3)); v=t.copy(); v[~tm]=v[~tm]//3+60; prev.append(v[60:440,90:360])
 Image.fromarray(np.hstack(prev)).save('tex_hi.png')
