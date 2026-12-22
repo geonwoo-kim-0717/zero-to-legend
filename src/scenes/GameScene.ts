@@ -7255,8 +7255,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.gatSpin = act === 'spin';
             const G = this.gatSpec(bz);
             this.bossTimer = G.spin + G.time;
-            // 회전 사격은 플레이어 반대쪽에서 시작해 한 바퀴 (피할 시간)
-            this.gatAim = Math.atan2(dy, dx) + (this.gatSpin ? Math.PI : 0);
+            // 회전 사격은 플레이어 쪽에서 시작해 한 바퀴
+            this.gatAim = Math.atan2(dy, dx);
             if (this.gatSpin) {
               this.gatSpinDir = Math.random() < 0.5 ? -1 : 1;
               this.basiliLastSpin = this.elapsed;
@@ -7284,9 +7284,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
       // 플레이어 쪽으로 천천히 돈다 (초당 turn도)
       const want = Math.atan2(dy, dx);
       const turn = Phaser.Math.DegToRad(G.turn) * dt;
-      // 회전 사격: 예고 동안은 멈춰 있다가 사격하는 동안 일정하게 turns바퀴
+      // 회전 사격: 예고 동안 플레이어를 겨누다가 0.3초 전에 방향을 정하고, 사격하는 동안 일정하게 turns바퀴
       if (this.gatSpin) {
         if (this.bossTimer < G.time) this.gatAim += (this.gatSpinDir * bz.p2.spin.turns * Math.PI * 2 * dt) / G.time;
+        else if (this.bossTimer > G.time + 0.3) this.gatAim = want;
       } else this.gatAim = Phaser.Math.Angle.RotateTo(this.gatAim, want, turn);
       if (this.bossTimer < G.time) {
         const rate = G.rate;
@@ -7321,19 +7322,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
         // 총구 불꽃 (화염 그림이 없을 때만 도형으로)
         if (!this.textures.exists('fx_boss_muzzle')) this.fx.fillStyle(0xfff23a, 0.5 + Math.random() * 0.4).fillCircle(mx, my, 3 + Math.random() * 2);
       } else if (this.gatSpin) {
-        // 회전 사격 예고: 둘레 원이 차오르고, 도는 방향으로 화살 셋이 앞서 돈다
+        // 회전 사격 예고: 둘레 원이 차오르고, 쏘기 시작할 방향을 선으로 보인다
         const k = Phaser.Math.Clamp(1 - (this.bossTimer - G.time) / G.spin, 0, 1);
         const R = 110;
         this.fx.fillStyle(0xff2a3a, MARK_A * 0.18 * k).fillEllipse(b.x, b.y, R * 2 * k, R * 1.2 * k);
         this.fx.lineStyle(2, 0xff2a3a, MARK_A * (0.5 + Math.sin(this.elapsed * 30) * 0.3)).strokeEllipse(b.x, b.y, R * 2, R * 1.2);
-        for (let i = 0; i < 3; i++) {
-          const a = this.gatAim + this.gatSpinDir * this.elapsed * 5 + (i * Math.PI * 2) / 3;
-          const at = (q: number, m: number) => ({ x: b.x + Math.cos(q) * R * m, y: b.y + Math.sin(q) * R * 0.6 * m });
-          const tip = at(a + this.gatSpinDir * 0.22, 1);
-          const u = at(a, 0.88);
-          const v = at(a, 1.12);
-          this.fx.fillStyle(0xff2a3a, MARK_A * 1.6).fillTriangle(tip.x, tip.y, u.x, u.y, v.x, v.y);
-        }
         this.fx.lineStyle(2, 0xff2a3a, MARK_A).lineBetween(b.x, b.y, b.x + Math.cos(this.gatAim) * 200, b.y + Math.sin(this.gatAim) * 200);
       } else {
         // 돌아가기 시작: 총구 쪽 예고선
@@ -7573,7 +7566,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** XM-4 플라즈마 탄: 착탄점, 예고 남은 시간, 날아가는 중(포구에서 출발점), 터졌는지 */
   private plasmaShells: { x: number; y: number; t: number; fx: number; fy: number; hit: boolean; warn?: Phaser.GameObjects.Image; bolt?: Phaser.GameObjects.Image }[] = [];
   /** XM-4 그림 겹 (아래·뒷다리·앞다리·기관총 반사광). 몸통은 보스 스프라이트 */
-  private xmLayers: { under: Phaser.GameObjects.Image; back: Phaser.GameObjects.Image; front: Phaser.GameObjects.Image; lit: Phaser.GameObjects.Image } | null = null;
+  private xmLayers: { under: Phaser.GameObjects.Image; back: Phaser.GameObjects.Image; front: Phaser.GameObjects.Image; leg: Phaser.GameObjects.Image; lit: Phaser.GameObjects.Image } | null = null;
   private xmWalkPh = 0;
   /** XM-4 몸통 동작: 포탑 상승(rise)·하강(lower)·2페이즈 전개(deploy) 재생 시간, 재생 fps, 02 방향으로 돌리는 중인지, 등장 상승·전개를 했는지 */
   private xmAnimT = 0;
@@ -7774,6 +7767,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const ph = this.bossPhase;
     const A = art.walk;
     if (ph === 'walk' || ph === 'walkIn') this.xmWalkPh = (this.xmWalkPh + dt * A.fps * (ph === 'walkIn' ? Math.min(2.5, xz.walkInSpeed / Math.max(1, b.speed)) : 1)) % A.frames;
+    // 다리 찍기 그림은 걷기 0번 장에서 떼었으므로 그 장으로 맞춘다
+    if (ph === 'stab') this.xmWalkPh = 0;
     const f = Math.floor(this.xmWalkPh) % A.frames;
     const nn = String(f).padStart(2, '0');
     // 점프 낙하: 공중 포물선
@@ -7791,7 +7786,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const bx = b.x + sx;
     if (!this.xmLayers) {
       const mk = (depth: number) => this.add.image(0, 0, 'boss2_under_00').setDepth(depth);
-      this.xmLayers = { under: mk(11.96), back: mk(11.97), front: mk(12.02), lit: mk(12.01).setVisible(false) };
+      this.xmLayers = { under: mk(11.96), back: mk(11.97), front: mk(12.02), leg: mk(12.03).setTexture('boss2_stab_leg').setVisible(false), lit: mk(12.01).setVisible(false) };
     }
     const L = this.xmLayers;
     // 하체: 늘 왼쪽을 봄(좌우 반전). 점프 중(내리기·도약·공중·착지·다시 올리기)엔 뛰는 방향
@@ -7804,24 +7799,31 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const oy = art.origin.legsCanvas[1] / art.canvas.legs[1];
     L.under.setTexture(`boss2_under_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx, foot).setVisible(true);
     L.back.setTexture(`boss2_legs_back_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx, foot).setVisible(true);
-    // 다리 찍기: 앞다리 겹을 들어 올렸다가 찍는 자리 쪽으로 내리꽂는다
-    let lx = 0;
-    let ly = 0;
-    if (ph === 'stab') {
+    // 다리 찍기: 맨 앞 다리 하나만(boss2_stab_leg, 걷기 0번 장에서 떼어 냄) 고관절을 축으로 들었다가 찍는 자리로 내리꽂는다
+    const stab = ph === 'stab' && this.textures.exists('boss2_stab_leg');
+    L.front.setTexture(stab ? 'boss2_stab_rest' : `boss2_legs_front_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx, foot).setVisible(true);
+    L.leg.setVisible(stab);
+    if (stab) {
       const S = xz.stab;
+      const HIP = [60, 80];
+      const [cw, ch] = art.canvas.legs;
+      const m = legFlip ? -1 : 1;
+      const hx = bx + (HIP[0] - art.origin.legsCanvas[0]) * m;
+      const hy = foot + HIP[1] - art.origin.legsCanvas[1];
       const left = this.bossTimer - S.recover;
-      const sd = Math.sign(this.xmStab.x - b.x) || 1;
-      if (left > 0) {
-        const k = Math.min(1, (1 - left / S.aim) * 1.6);
-        ly = -16 * k;
-        lx = -4 * sd * k;
-      } else {
-        const k = Phaser.Math.Clamp(this.bossTimer / S.recover, 0, 1);
-        ly = 4 * k;
-        lx = 8 * sd * k;
-      }
+      const sd = Math.sign(this.xmStab.x - hx) || 1;
+      // 찍는 각도: 고관절에서 찍는 자리까지 (최대 50도), 모자란 거리는 다리를 조금 밀어 채운다
+      const hit = Math.min(0.87, Math.abs(Math.atan2(this.xmStab.x - hx, Math.max(20, this.xmStab.y - hy)))) * sd;
+      const push = Phaser.Math.Clamp(this.xmStab.x - hx - Math.sin(hit) * 43, -16, 16);
+      // 들기(예고) → 내리꽂기(마지막 0.08초) → 버팀 → 제자리
+      const up = Phaser.Math.Clamp((1 - left / S.aim) * 1.8, 0, 1);
+      const dn = Phaser.Math.Clamp(1 - left / 0.08, 0, 1);
+      const back = Phaser.Math.Clamp(1 - this.bossTimer / 0.15, 0, 1);
+      const rot = Phaser.Math.Linear(-0.35 * sd * up, hit, dn) * (1 - back);
+      const px = push * dn * (1 - back);
+      const py = Phaser.Math.Linear(-20 * up, 0, dn);
+      L.leg.setOrigin((legFlip ? cw - HIP[0] : HIP[0]) / cw, HIP[1] / ch).setFlipX(legFlip).setPosition(hx + px, hy + py).setRotation(-rot);
     }
-    L.front.setTexture(`boss2_legs_front_${nn}`).setOrigin(ox, oy).setFlipX(legFlip).setPosition(bx + lx, foot + ly).setVisible(true);
     // 몸통: 포탑 상승·하강(1페이즈 점프 앞뒤, 등장)·2페이즈 전개 동작, 1페이즈 점프 중엔 뚜껑 닫힘, 그 밖엔 포탑 방향 그림
     const dir = String(this.xmDir()).padStart(2, '0');
     const RN = art.turretRise.frames;
@@ -7858,7 +7860,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     } else L.lit.setVisible(false);
     // 피격 번쩍임 등 몸통 색을 다리에도
     const tint = b.sprite.isTinted ? b.sprite.tintTopLeft : null;
-    for (const o of [L.under, L.back, L.front]) {
+    for (const o of [L.under, L.back, L.front, L.leg]) {
       if (tint !== null) o.setTint(tint);
       else o.clearTint();
       o.setAlpha(b.sprite.alpha);
