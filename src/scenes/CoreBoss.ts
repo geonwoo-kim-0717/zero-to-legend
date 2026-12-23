@@ -138,7 +138,7 @@ export class CoreBoss {
     } else if (k === 'emp') {
       this.left = p2 ? D.emp.p2.waves : 1;
       sfx('lungewarn');
-      this.h.cue('bosscharge', D.emp.cast);
+      this.h.cue('bosswind', D.emp.cast);
     } else if (k === 'scan') {
       this.left = p2 ? D.scan.p2.lines : D.scan.lines;
       sfx('lungewarn');
@@ -399,7 +399,7 @@ export class CoreBoss {
     this.h.shake(220, 0.01);
     this.legs?.kick(0, 0, 4.5);
     sfx('coreemp');
-    if (this.left > 0) this.h.cue('bosscharge', this.D.emp.p2.gap);
+    if (this.left > 0) this.h.cue('bosswind', this.D.emp.p2.gap);
   }
   private stepWaves(b: Enemy, dt: number): void {
     const E = this.D.emp;

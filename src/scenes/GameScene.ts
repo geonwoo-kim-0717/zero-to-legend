@@ -6752,7 +6752,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
           const a = a0 + (i / az.flash.count) * Math.PI * 2;
           this.spawnHolo(p.x + Math.cos(a) * 230, p.y + Math.sin(a) * 150, az.flash.dark + 2);
         }
-        Sound.boss('coreemp', { detune: 400 });
         // 정면을 본 그림을 burst초 보여 준 뒤 걷기로 (걷기로 돌아갈 때 콤보 창이 열린다)
       }
       return true;
@@ -7982,7 +7981,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       o.fx = palm.x;
       o.fy = palm.y;
       // 날아가 떨어지는 순간에 가장 크게
-      this.bossCue('bosscharge', Math.hypot(o.tx - o.fx, o.ty - o.fy) / S.speed);
+      this.bossCue('bosswind', Math.hypot(o.tx - o.fx, o.ty - o.fy) / S.speed);
     }
     if (o.k < 1) {
       const L = Math.hypot(o.tx - o.fx, o.ty - o.fy) || 1;
@@ -10482,18 +10481,22 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (ph === 'aim' || ph === 'magnetAim' || ph === 'clones') {
       // 예고음 뒤 힘을 모으는 소리가 출발 순간에 가장 커진다
       warn();
-      this.bossCue('bosscharge', T);
+      this.bossCue('bosswind', T);
     } else if (ph === 'lower' || (ph === 'leap' && was !== 'lower') || ph === 'hookAim' || ph === 'call') warn();
-    else if (ph === 'air') this.bossCue('bosscharge', T);
+    else if (ph === 'air') this.bossCue('bosswind', T);
     else if (ph === 'tpAir') this.bossCue('slash', T, { vol: 1.6 });
-    else if (ph === 'flashWarn') this.bossCue('bosscharge', T + (D.android?.flash.rise ?? 0.4));
+    else if (ph === 'flashWarn') {
+      // 얼굴에서 섬광이 터지는 순간에 맞춘다
+      const at = T + (D.android?.flash.rise ?? 0.4);
+      this.bossCue('bosswind', at);
+      this.bossCue('whiteflash', at);
+    }
     else if (ph === 'throw') this.bossCue('slash', T * 0.55, { vol: 1.4 });
-    else if (ph === 'drop' && D.gregor) this.bossCue('bosscharge', D.gregor.drop.warn / rage);
-    else if (ph === 'block' && D.xm4) this.bossCue('bosscharge', D.xm4.block.warn);
-    // 1초 동안 쓸고 가는 레이저: 절단음을 낮고 길게
-    else if (ph === 'sweep') Sound.boss('corecut', { detune: -500, vol: 0.8 });
-    // 당기는 2초 동안 웅웅거리다가 끝나면 끊는다
-    else if (ph === 'magnet') this.bossHum = Sound.boss('shiphover', { detune: -200, vol: 0.8 });
+    else if (ph === 'drop' && D.gregor) this.bossCue('bosswind', D.gregor.drop.warn / rage);
+    else if (ph === 'block' && D.xm4) this.bossCue('bosswind', D.xm4.block.warn);
+    else if (ph === 'sweep') this.bossHum = Sound.boss('palmlaser');
+    // 당기는 2초 동안 울리다가 끝나면 끊는다
+    else if (ph === 'magnet') this.bossHum = Sound.boss('magnetpull');
   }
 
   private updateBoss(dt: number): void {
@@ -10531,6 +10534,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (bz2) {
         this.bossPhase = 'phaseShift';
         this.bossTimer = bz2.phaseShift;
+        // 외투가 찢어지는 동안 커지는 울림 (클로즈업을 넘기면 끊긴다)
+        this.sfxPhase = 'phaseShift';
+        this.bossHum = Sound.boss('phaseshift');
         // 전환 동작(코트 찢기)을 클로즈업으로 보여 준 뒤 대사
         const cd = (def as { cine?: CineDef }).cine;
         if (cd?.p2) this.startCine(b, cd.p2, bz2.phaseShift);

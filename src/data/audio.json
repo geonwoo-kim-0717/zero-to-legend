@@ -175,6 +175,31 @@
       "minGap": 500,
       "detune": 0
     },
+    "bosswind": {
+      "volume": 0.6,
+      "minGap": 200,
+      "detune": 60
+    },
+    "magnetpull": {
+      "volume": 0.45,
+      "minGap": 300,
+      "detune": 0
+    },
+    "palmlaser": {
+      "volume": 0.4,
+      "minGap": 300,
+      "detune": 60
+    },
+    "whiteflash": {
+      "volume": 0.65,
+      "minGap": 300,
+      "detune": 0
+    },
+    "phaseshift": {
+      "volume": 0.55,
+      "minGap": 1000,
+      "detune": 0
+    },
     "bosscharge": {
       "volume": 0.75,
       "minGap": 300,
@@ -261,7 +286,7 @@
       "detune": 150
     }
   },
-  "peaks": { "note": "소리 시작부터 가장 크게 들리는 순간까지(초). 보스 소리를 타격 순간에 맞출 때 쓴다 (Sound.lead)", "bosscharge": 0.47, "corescan": 0.36, "corecut": 0.17, "slash": 0.1 },
+  "peaks": { "note": "소리 시작부터 가장 크게 들리는 순간까지(초). 보스 소리를 타격 순간에 맞출 때 쓴다 (Sound.lead)", "bosswind": 0.62, "whiteflash": 0.21, "corescan": 0.36, "corecut": 0.17, "slash": 0.1 },
   "slowmoDuck": {
     "ms": 1500,
     "factor": 0.5
