@@ -3,8 +3,8 @@ import sys,glob,json,os,cv2,numpy as np; from PIL import Image
 import raster as r, motions as mo
 D,S=sys.argv[1:3]; M={}
 for f in glob.glob(f'{D}/meta_*.json'): M.update(json.load(open(f)))
-want=None if os.environ.get('PARTIAL') else sum(len(v)*16 for v in mo.UP.values())+sum(len(v)*8 for v in mo.LO.values())+16; assert want is None or len(M)==want,(len(M),want)
-it=[]; touch=[]; F={}; PT=['coilR','coilL','muzzle','visor','claw','drR','drL']
+want=None if os.environ.get('PARTIAL') else sum(len(v)*16 for v in mo.UP.values())+len(mo.AD)*len(mo.AP)+16+mo.NA*(len(mo.TH)+len(mo.SN)+1)+mo.NP; assert want is None or len(M)==want,(len(M),want)
+it=[]; touch=[]; F={}; PT=['coilR','coilL','muzzle','visor','claw','drR','drL','breech']   # breech: 총열 뒤끝 (조준 그림에만)
 def palette(A,K=255):
     """색을 255개로 묶어 파일을 줄인다. 디더링은 하지 않는다 (0번 = 투명)"""
     m=A[...,3]>0; u,inv,c=np.unique(A[m][:,:3],axis=0,return_inverse=True,return_counts=True)
@@ -25,8 +25,8 @@ def crop(n,sfx=''):
     it.append((y1-y0,x1-x0,n+sfx,a[y0:y1,x0:x1])); return [int(a.shape[1]//2-x0),int(r.CY+a.shape[0]-r.H-y0)]   # 원점은 가로 한가운데
 for n,m in sorted(M.items()):
     lay,k,d,i=n.split('_')
-    if lay=='up': F[n]=dict(o=crop(n),d=crop(n,'_d'),c=crop(n,'_c'),p=[[round(m[q][0]),round(m[q][1]),int(m[q][2]>0)] for q in PT])
-    elif lay=='lo': F[n]=dict(o=crop(n),b=[round(m['bob'][0]),round(m['bob'][1])])
+    if lay=='up': F[n]=dict(o=crop(n),d=crop(n,'_d'),c=crop(n,'_c'),p=[[round(m[q][0]),round(m[q][1]),int(m[q][2]>0)] for q in PT if q in m])
+    elif lay=='lg': F[n]=dict(o=crop(n))
     else: o=crop(n); F[n]=dict(o=[round(o[0]+m['c'][0]),round(o[1]+m['c'][1])])
 assert not touch,('가장자리에 닿음',touch[:9])
 # 같은 그림은 한 번만
@@ -43,6 +43,7 @@ TH=y+rh+1; A=np.zeros((TH,TW,4),np.uint8); assert TH<=4096,TH
 for h,w,n,a in un: X,Y,_,_=at[n]; A[Y:Y+h,X:X+w]=a if n.endswith('_c') else tone(a.copy())
 for n,q in al.items(): at[n]=at[q]
 os.makedirs(f'{S}/assets/rig',exist_ok=True); im=palette(A); im.save(f'{S}/assets/rig/core_rig.png',optimize=True,transparency=0)
-st=[round(mo.STRIDE*r.PX*float(np.hypot(np.cos(d*np.pi/4),np.sin(d*np.pi/4)*np.sin(r.PITCH))),2) for d in range(8)]
-json.dump(dict(_note='Made by tools/art/core3d (3D rigged mech, projected to pixels). Do not edit by hand.',tex='core_rig',pt=PT,stride=st,squash=round(float(np.sin(r.PITCH)),3),n={**{'up_'+k:len(v) for k,v in mo.UP.items()},**{'lo_'+k:len(v) for k,v in mo.LO.items()}},f=F,at=at),open(f'{S}/data/core_rig.json','w'),separators=(',',':'),default=int)
+import mech as k
+LEG=dict(l1=k.L1,l2=k.L2,pel=float(k.PEL[2]),hip=[.94,1.08,-.1],foot=[2.49,3.3],ankle=.67,na=mo.NA,th=[mo.TH[0],mo.TH[1]-mo.TH[0],len(mo.TH)],sn=[mo.SN[0],mo.SN[1]-mo.SN[0],len(mo.SN)],np=mo.NP)   # 게임이 다리를 이을 때 쓰는 치수 (1 = px칸)
+json.dump(dict(_note='Made by tools/art/core3d (3D rigged mech, projected to pixels). Do not edit by hand.',tex='core_rig',pt=PT,px=r.PX,sin=round(float(np.sin(r.PITCH)),4),cos=round(float(np.cos(r.PITCH)),4),leg=LEG,aim=dict(d=mo.AD,p=len(mo.AP)),n={'up_'+k:len(v) for k,v in mo.UP.items()},f=F,at=at),open(f'{S}/data/core_rig.json','w'),separators=(',',':'),default=int)
 print(len(un),'장',(TW,TH),os.path.getsize(f'{S}/assets/rig/core_rig.png')//1024,'KB',os.path.getsize(f'{S}/data/core_rig.json')//1024,'KB')

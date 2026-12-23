@@ -159,7 +159,7 @@ type SlamDef = { fire?: SlamFire; rage?: SlamRage; minDist: number; leap: number
 const MARK_A = (gameData as { bossMarkAlpha?: number }).bossMarkAlpha ?? 1;
 /** 보스 돌진 예고 홀로그램 화살표 (game.json bossArrow) */
 /** 보스 걷는 동안의 움직임 (game.json bossMove, 보스 id별). 없으면 플레이어에게 곧장 걷는다 */
-type BossMoveDef = { near: number; far: number; press: number; back: number; strafe: number; mul: number; flip: number[]; guard?: { near: number; press: number; back: number; strafe: number } };
+type BossMoveDef = { near: number; far: number; press: number; back: number; strafe: number; mul: number; flip: number[]; acc?: number; chase?: { from: number; to: number; mul: number }; guard?: { near: number; press: number; back: number; strafe: number } };
 const BOSS_MOVE = (gameData as unknown as { bossMove?: Record<string, BossMoveDef> }).bossMove ?? {};
 /** 큰 공격이 빗나간 뒤의 빈틈 (game.json bossStagger): 그동안 멈추고 받는 피해 ×mul */
 const BOSS_STAGGER = (gameData as unknown as { bossStagger?: { mul: number; always?: string[]; act: Record<string, Record<string, number>> } }).bossStagger;
@@ -9256,8 +9256,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.roamT = R.flip[1];
       }
     }
-    const sp = b.speed * R.mul;
-    const k = Math.min(1, dt * 5);
+    // 멀리 떨어지면 성큼성큼 따라붙는다
+    const ch = R.chase;
+    const sp = b.speed * R.mul * (ch ? Phaser.Math.Linear(1, ch.mul, Phaser.Math.Clamp((d - ch.from) / (ch.to - ch.from), 0, 1)) : 1);
+    const k = Math.min(1, dt * (R.acc ?? 5));
     this.roamV.x += (vx * sp - this.roamV.x) * k;
     this.roamV.y += (vy * sp - this.roamV.y) * k;
     b.x += this.roamV.x * mul * dt;
@@ -10369,7 +10371,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       return;
     }
     this.bossPhase = 'walk';
-    this.bossRoam(b, def, dt, dx, dy, d, slow);
+    this.bossRoam(b, def, dt, dx, dy, d, slow * C.surge);
     if ((this.bossThinkT -= dt) > 0) return;
     this.bossThinkT = gameData.bossBrain.think;
     const p = this.player;

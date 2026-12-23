@@ -40,18 +40,19 @@ def scr(J,yaw,j,p):
     M,o=J[j]; c=r.CAM@(m.rz(yaw)@(M@np.array(p,float)+o)); return [round(c[0]*r.PX,1),round(c[1]*r.PX,1),round(c[2],2)]
 DR=('drR','drL'); DP=np.array([j in DR for j,*_ in m.R.parts]); CM=np.isin(np.arange(len(m.MN)),[m.MN.index('coil'),m.MN.index('core')])
 meta={}
-jobs=[('up',k,d,i) for k in mo.UP for d in range(16) for i in range(len(mo.UP[k]))]+[('lo',k,d,i) for k in mo.LO for d in range(8) for i in range(len(mo.LO[k]))]+[('dr','fly',d,0) for d in range(16)]
+jobs=[('up',k,d,i) for k in mo.UP for d in range(16) for i in range(len(mo.UP[k]))]+[('up','needle',d,i) for d in range(len(mo.AD)) for i in range(len(mo.AP))]+[('dr','fly',d,0) for d in range(16)]
+jobs+=[('lg','th',d,i) for d in range(mo.NA) for i in range(len(mo.TH))]+[('lg','sn',d,i) for d in range(mo.NA) for i in range(len(mo.SN))]+[('lg','ft',d,0) for d in range(mo.NA)]+[('lg','pv',d,0) for d in range(mo.NP)]
 for lay,k,d,i in jobs[K::NN]:
     n=f'{lay}_{k}_{d:02d}_{i:02d}'
     if only and k not in only and n not in only: continue
     if lay=='up':
-        yaw=np.pi/2-d*np.pi/8; J=m.upper(mo.UP[k][i]); A=r.scene(J,yaw,DR); B=r.scene(J,yaw); a,b=pic(A),pic(B,B['ok']&DP[B['part']])
+        yaw=np.pi/2-(np.deg2rad(mo.AD[d]) if k=='needle' else d*np.pi/8); J=m.upper(mo.aimpose(mo.AP[i]) if k=='needle' else mo.UP[k][i]); A=r.scene(J,yaw,DR); B=r.scene(J,yaw); a,b=pic(A),pic(B,B['ok']&DP[B['part']])
         dm=box((B['ok']&DP[B['part']])[...,None].astype(float))[...,0]>.4; dm|=ring(dm)&(b[...,3]>0); dr=b*dm[...,None]
         cm=box((A['ok']&CM[A['mat']])[...,None].astype(float))[...,0]>.45; L=a[...,:3].max(-1); co=np.zeros_like(a); co[cm]=np.stack([L,L,L,255*np.ones_like(L)],-1)[cm]
         Image.fromarray(dr).save(f'{O}/{n}_d.png'); Image.fromarray(co).save(f'{O}/{n}_c.png'); g=A
-        P={'coilR':scr(J,yaw,'torso',np.array([1.15,-1.66,3.27])),'coilL':scr(J,yaw,'torso',np.array([-1.15,-1.66,3.27])),'muzzle':scr(J,yaw,'foR',(0,4.55,-.13)),'visor':scr(J,yaw,'head',(0,.6,.05)),'claw':scr(J,yaw,'foL',(.0,2.55,0)),'drR':scr(J,yaw,'drR',(0,0,0)),'drL':scr(J,yaw,'drL',(0,0,0))}
-    elif lay=='lo':
-        yaw=np.pi/2-d*np.pi/4; f,dp,sw=mo.LO[k][i]; J=m.legs(f,dp,sw); g=r.scene(J,yaw); a=pic(g); q=r.CAM@(m.rz(yaw)@np.array([sw[0],sw[1],-dp])); P={'bob':[round(q[0]*r.PX,1),round(q[1]*r.PX,1)]}
+        P={'coilR':scr(J,yaw,'torso',np.array([1.15,-1.66,3.27])),'coilL':scr(J,yaw,'torso',np.array([-1.15,-1.66,3.27])),'muzzle':scr(J,yaw,'foR',(0,4.55,-.13)),'breech':scr(J,yaw,'foR',(0,0,-.13)),'visor':scr(J,yaw,'head',(0,.6,.05)),'claw':scr(J,yaw,'foL',(.0,2.55,0)),'drR':scr(J,yaw,'drR',(0,0,0)),'drL':scr(J,yaw,'drL',(0,0,0))}
+    elif lay=='lg':
+        J=mo.thigh(d,i) if k=='th' else mo.shin(d,i) if k=='sn' else mo.foot(d) if k=='ft' else mo.pelvis(d); g=r.scene(J,0); a=pic(g); P={}
     else:
         yaw=np.pi/2-d*np.pi/8; J={'drR':(np.eye(3),np.array([0,0,4.]))}; g=r.scene(J,yaw); a=pic(g); q=r.CAM@np.array([0,0,4.]); P={'c':[q[0]*r.PX,q[1]*r.PX]}
     Image.fromarray(a).save(f'{O}/{n}.png'); meta[n]=P
