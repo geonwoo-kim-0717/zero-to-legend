@@ -65,6 +65,8 @@ import { setNormalDepth } from '../systems/normalDepth';
 import { CityMap } from '../systems/CityMap';
 import { makeTurretArt, aimTurretArt, turretMuzzle, tintTurretArt, alphaTurretArt, destroyTurretArt, type TurretArt } from '../weapons/turretArt';
 import { ra, rs } from '../weapons/rangeFx';
+/** 화면 흔들림 전체 세기 (12/23 사용자 지시: 모든 흔들림 30% 낮춤) */
+const SHAKE_MUL = 0.7;
 /** 도시 시안 충돌: 플레이어 발 = 중심에서 아래로 12px, 탄은 발 높이로 10px 내려 본 점으로 판정 */
 const PLAYER_FOOT = 12;
 /** 돌진형 적: 돌진 몇 % 지점부터 팔을 휘두르는지, 끝난 뒤 휘두른 자세를 유지하는 시간(초) */
@@ -1880,7 +1882,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   private shake(ms: number, intensity: number): void {
-    if (!Settings.reducedFx) this.cameras.main.shake(ms, intensity);
+    if (!Settings.reducedFx) this.cameras.main.shake(ms, intensity * SHAKE_MUL);
   }
 
   sfx(key: SfxKey): void {
