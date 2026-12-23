@@ -9302,8 +9302,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.roamV = { x: 0, y: 0 };
     this.burst(b.x, b.y - 20, 0xffe14a, 12);
     // 때릴 기회를 알리는 소리라 또렷하게
-    Sound.boss('block', { vol: 3, detune: 400 });
-    Sound.boss('kill', { vol: 1.6 });
+    Sound.boss('block', { vol: 2.4, detune: 400 });
+    Sound.boss('kill', { vol: 1.3 });
     return true;
   }
 
