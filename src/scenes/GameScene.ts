@@ -215,7 +215,7 @@ type Xm4Def = {
   p2: { plasmaShots: number; plasmaWarn: number; missileCount: number };
   stab: { aim: number; lock: number; reach: number; radius: number; damage: number; knock: number; recover: number };
   drones: { id: string; count: number; gap: number };
-  block: { side: number; rows: number; rowGap: number; r: number; warn: number; step: number; life: number; damage: number; time: number; shots: number };
+  block: { side: number; rows: number; rowGap: number; r: number; warn: number; step: number; life: number; damage: number; time: number; shots: number; shotGap: number };
 };
 type GregorDef = { throw: { aim: number; lock: number; range: number; speed: number; swing: number; radius: number; damage: number; knock: number; grab: number }; drop: { stay: number; count: number; countRage: number; spread: number; warn: number; radius: number; damage: number; height: number; stagger: number }; sweep: { range: number; aim: number; swing: number; damage: number; knock: number }; magnet?: MagnetDef };
 /** 그레고르 전자석 집게 (game.json bosses[].gregor.magnet) */
@@ -7472,7 +7472,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
           // 반동도 같은 발사에 한 번 (몸이 뒤로 밀렸다가 돌아옴)
           this.basiliKick = 1;
           if (!this.textures.exists('fx_boss_muzzle')) this.burst(mx, my, 0xfff23a, 2);
-          Sound.boss('enemyshot', { detune: -250 });
+          // 두 녹음을 번갈아 써서 연사가 기계음처럼 들리지 않게 한다
+          Sound.boss(this.gatAcc % 2 ? 'basiligun' : 'basiligun2');
         }
         // 총구 불꽃 (화염 그림이 없을 때만 도형으로)
         if (!this.textures.exists('fx_boss_muzzle')) this.fx.fillStyle(0xfff23a, 0.5 + Math.random() * 0.4).fillCircle(mx, my, 3 + Math.random() * 2);
@@ -7719,6 +7720,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private xmBarrel = 0;
   private xmPlasmaLeft = 0;
   private xmPlasmaNext = 0;
+  /** 이번 주포 연사의 발 사이 시간 (미사일 벽 뒤에는 미사일과 같은 박자) */
+  private xmPlasmaGap = 0;
   private xmLast: Xm4Act = 'walk';
   /** XM-4 플라즈마 탄: 착탄점, 예고 남은 시간, 날아가는 중(포구에서 출발점), 터졌는지 */
   private plasmaShells: { x: number; y: number; t: number; fx: number; fy: number; hit: boolean; warn?: Phaser.GameObjects.Image; bolt?: Phaser.GameObjects.Image }[] = [];
@@ -8254,8 +8257,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
           s.fy = mz.y;
           this.playDirSheet('fx_boss2_cannon_flash', this.xmDir(), 3, 16, mz.x, mz.y, 0.5, 0.5, 30, mz.hidden ? 11.98 : 12.05);
           this.shake(60, 0.004);
-          // 주포: 잡몹 총소리와 다르게 낮고 굵게
-          Sound.boss('shotgun', { vol: 1.8, detune: -400 });
+          // 주포는 레이저 발사음 (12/23 사용자 결정: 산탄총 소리보다 이쪽)
+          Sound.boss('enemyshot');
         }
         const k = Phaser.Math.Clamp(-s.t / P.fly, 0, 1);
         const x = Phaser.Math.Linear(s.fx, s.x, k);
@@ -8337,7 +8340,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.bossFires[this.bossFires.length - 1].missile = this.add.image(0, 0, 'fx_boss2_missile', '4').setDepth(16).setVisible(false);
       // 포드에서 하늘로 솟는 미사일
       const up = this.add.image(pod.x, pod.y, 'fx_boss2_missile', '12').setDepth(16).setVisible(false);
-      this.tweens.add({ targets: up, x: pod.x + sx * 30, y: pod.y - 230, duration: 380, delay: i * 50, ease: 'Quad.easeIn', onStart: () => up.setVisible(true), onUpdate: () => this.glow(up.x, up.y, 30, 0xff9a3a, 0.5), onComplete: () => up.destroy() });
+      this.tweens.add({ targets: up, x: pod.x + sx * 30, y: pod.y - 230, duration: 380, delay: i * W.step * 1000, ease: 'Quad.easeIn', onStart: () => up.setVisible(true), onUpdate: () => this.glow(up.x, up.y, 30, 0xff9a3a, 0.5), onComplete: () => up.destroy() });
     }
     Sound.boss('enemyshot', { vol: 1.5 });
     Sound.boss('lungewarn');
@@ -8516,6 +8519,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.bossPhase = 'plasma';
             this.xmPlasmaLeft = p2 ? xz.p2.plasmaShots : xz.plasma.shots;
             this.xmPlasmaNext = 0;
+            this.xmPlasmaGap = xz.plasma.gap;
             this.bossTimer = 99;
           } else if (act === 'stab') {
             this.bossPhase = 'stab';
@@ -8585,11 +8589,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
       return true;
     }
     if (ph === 'block') {
-      // 미사일 벽이 떨어지는 동안 바로 플라즈마로 이어진다
+      // 미사일이 떨어지는 동안 주포 예고를 놓아, 마지막 미사일 다음 박자에 첫 발이 나간다
       if (this.bossTimer <= 0) {
         this.bossPhase = 'plasma';
         this.xmPlasmaLeft = xz.block.shots;
         this.xmPlasmaNext = 0;
+        this.xmPlasmaGap = xz.block.shotGap;
         this.bossTimer = 99;
       }
       return true;
@@ -8626,7 +8631,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.xmCasingRow = (this.xmCasingRow + 1) % 3;
           this.playSheet('fx_boss2_casing', 34, (ma.x + mb.x) / 2, (ma.y + mb.y) / 2, (flip ? F.cell[0] - F.start[0] : F.start[0]) / F.cell[0], F.start[1] / F.cell[1], F.fps, 12.04, flip, 1, this.xmCasingRow * 34);
         } else this.fx.fillStyle(0xfff23a, 0.9).fillCircle(mz.x, mz.y, 3);
-        Sound.boss('enemyshot', { detune: -100 });
+        Sound.boss(this.xmMgAcc % 2 ? 'xmgun' : 'xmgun2');
       }
       if (this.bossTimer <= 0) toWalk();
       return true;
@@ -8642,7 +8647,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         const tgy = p.y + (this.bossPVel.y / v) * lead * Math.min(1, v / PLAYER.speed);
         this.plasmaShells.push({ x: tgx, y: tgy, t: p2 ? xz.p2.plasmaWarn : P.warn, fx: b.x, fy: b.y, hit: false });
         this.xmPlasmaLeft--;
-        this.xmPlasmaNext = P.gap;
+        this.xmPlasmaNext = this.xmPlasmaGap;
         Sound.boss('lungewarn');
       }
       // 마지막 발 예고를 놓은 뒤 잠깐 있다가 걷기 (예고·발사는 계속 진행)
@@ -9192,9 +9197,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.shake(80, 0.005);
         }
         this.burst(f.x, f.y - 4, 0xffa040, 8);
-        // 불길은 솟는 소리, 미사일은 한 발마다 터지는 소리
+        // 미사일은 한 발마다 터지는 소리, 불길은 줄 전체에 자글자글 타는 소리 한 번 (첫 불길이 솟을 때부터 다 꺼질 때까지)
         if (hadMissile) Sound.boss('missileboom', { vol: 1.2 });
-        else Sound.boss('lunge');
+        else Sound.boss('firecrackle', { gap: 1000 });
       }
       f.life -= dt;
       const v = groundFireFor(f.r);

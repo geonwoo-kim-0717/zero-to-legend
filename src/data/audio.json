@@ -175,6 +175,31 @@
       "minGap": 500,
       "detune": 0
     },
+    "basiligun": {
+      "volume": 0.42,
+      "minGap": 40,
+      "detune": 120
+    },
+    "basiligun2": {
+      "volume": 0.42,
+      "minGap": 40,
+      "detune": 120
+    },
+    "xmgun": {
+      "volume": 0.6,
+      "minGap": 40,
+      "detune": 120
+    },
+    "xmgun2": {
+      "volume": 0.7,
+      "minGap": 40,
+      "detune": 120
+    },
+    "firecrackle": {
+      "volume": 0.5,
+      "minGap": 300,
+      "detune": 60
+    },
     "bosswind": {
       "volume": 0.6,
       "minGap": 200,
