@@ -21,6 +21,11 @@ export interface LegDef {
   stepY: number;
   lift: number;
   turn: number;
+  /** 발이 뻗는 한계: 고관절에서 수평 거리(칸)와 다리가 펴지는 정도(1 = 일자) */
+  reach: number;
+  extend: number;
+  /** 걷는 동안 발을 몸 쪽으로 모으는 배율 (서 있을 땐 1) */
+  tuck: number;
   drop: number[];
 }
 export interface LegHost {
@@ -66,6 +71,7 @@ export class CoreLegs {
   private pair = 0;
   private holdT = 0;
   private stillT = 0;
+  private tuck = 1;
   private vx = 0;
   private vy = 0;
   private gx = 0;
@@ -102,9 +108,9 @@ export class CoreLegs {
   get surge(): number {
     const f = this.feet.find((q) => q.u >= 0);
     const push = f ? 0.7 + 0.65 * Math.sin(Math.PI * clamp(f.u, 0, 1)) : 0.55;
-    return push * clamp((0.985 - this.stretch()) / 0.07, 0.08, 1);
+    return push * clamp((0.995 - this.stretch()) / 0.05, 0.08, 1);
   }
-  /** 디딘 다리 가운데 가장 많이 펴진 정도 (1 = 일자) */
+  /** 디딘 다리 가운데 가장 멀리 뻗은 정도 (1 = 한계) */
   private stretch(): number {
     let m = 0;
     this.feet.forEach((f, i) => {
@@ -128,7 +134,7 @@ export class CoreLegs {
     return { x: -X * s + Y * c, y: X * c + Y * s };
   }
   private rest(i: number): { x: number; y: number } {
-    const r = this.spot(i, this.R.leg.foot[0], this.R.leg.foot[1]);
+    const r = this.spot(i, this.R.leg.foot[0] * this.tuck, this.R.leg.foot[1] * this.tuck);
     return { x: this.gx + r.x * this.R.px, y: this.gy + r.y * this.R.px * this.R.sin };
   }
   private err(i: number): number {
@@ -165,6 +171,7 @@ export class CoreLegs {
     this.vy += (clamp(dy / dt, -260, 260) - this.vy) * k;
     const sp = Math.hypot(this.vx, this.vy);
     this.stillT = sp < 4 ? this.stillT + dt : 0;
+    this.tuck += ((this.stillT > 0.25 ? 1 : D.tuck) - this.tuck) * Math.min(1, dt * 5);
 
     // 골반은 상체보다 늦게, 많이 틀어졌을 때만 따라 돈다
     const df = wrap(aim - this.yaw);
@@ -196,7 +203,7 @@ export class CoreLegs {
       const e = [Math.max(this.err(0), this.err(2)), Math.max(this.err(1), this.err(3))];
       const p = e[0] >= e[1] ? 0 : 1;
       // 걷는 중엔 한 걸음만큼 뒤처졌을 때, 멈춘 뒤엔 조금만 어긋나도 자세를 고쳐 딛는다
-      if (e[p] > (this.stillT > 0.3 ? 0.42 : this.stretch() > 0.94 ? 0.3 : 1)) {
+      if (e[p] > (this.stillT > 0.3 ? 0.42 : this.stretch() > 0.95 ? 0.3 : 1)) {
         this.pair = p;
         [p, p + 2].forEach((i, n) => {
           const f = this.feet[i];
@@ -206,7 +213,7 @@ export class CoreLegs {
     }
     const lead = (dur + D.hold * 2) / 2;
     // 디딘 다리가 펴질수록 옮기는 발을 서두른다
-    const rush = 1 + 1.6 * clamp((this.stretch() - 0.86) / 0.1, 0, 1);
+    const rush = 1 + 1.6 * clamp((this.stretch() - 0.92) / 0.07, 0, 1);
     this.feet.forEach((f, i) => {
       if (f.u >= 0) {
         if ((f.delay -= dt * rush) > 0) return;
@@ -260,6 +267,7 @@ export class CoreLegs {
     const ex = dx / w;
     const ey = dy / w;
     const full = Math.hypot(w, az - hz);
+    const ext = Math.max(full / ((L.l1 + L.l2) * this.D.extend), w / this.D.reach);
     const len = clamp(full, 0.6, L.l1 + L.l2 - 0.03);
     const t = Math.atan2(az - hz, w) + Math.acos(clamp((L.l1 * L.l1 + len * len - L.l2 * L.l2) / (2 * L.l1 * len), -1, 1));
     const kw = L.l1 * Math.cos(t);
@@ -272,8 +280,8 @@ export class CoreLegs {
       hip: [hx, hy, hz],
       knee: [hx + ex * kw, hy + ey * kw, kz],
       ank: [ax, ay, az],
-      over: full > L.l1 + L.l2 - 0.02,
-      ext: full / (L.l1 + L.l2),
+      ext,
+      over: ext > 1,
     };
   }
 

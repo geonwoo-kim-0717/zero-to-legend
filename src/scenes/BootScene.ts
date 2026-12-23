@@ -136,8 +136,9 @@ function rimLight(img: HTMLImageElement): HTMLCanvasElement {
 /** 프레임 시트: [칸 너비, 칸 높이, 프레임 수, 열 수] */
 const SHEETS: Record<string, [number, number, number, number]> = {
   // 코어 중력장 (반지름 72px, tools/art/core3d/fx.py): 땅 0~15 가라앉음, 16~27 무너짐 / 원기둥 앞면 0~21, 뒷면 22~43
-  fx_core_grav: [160, 112, 28, 7],
-  fx_core_wall: [160, 176, 44, 8],
+  fx_core_grav: [160, 112, 38, 7],
+  fx_core_wall: [160, 208, 14, 7],
+  fx_core_debris: [160, 160, 16, 8],
   fx_ship_wash: [136, 120, 12, 4],
   fx_ship_wash_move: [136, 120, 12, 4],
   fx_ship_dust: [176, 40, 24, 3],

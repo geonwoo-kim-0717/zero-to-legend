@@ -58,11 +58,15 @@ const nn = (i: number) => String(i).padStart(2, '0');
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const sfx = (k: string) => Sound.play(k as SfxKey);
 
-type Zone = { x: number; y: number; t: number; warn: number; pit?: Phaser.GameObjects.Image; back?: Phaser.GameObjects.Image; front?: Phaser.GameObjects.Image; hit: boolean };
-/** 중력장 그림 장 수: 예고 WARN_F, 땅 무너짐 PIT_F, 원기둥 무너짐 WALL_F (뒷면은 앞면 다음부터) */
+type Zone = { x: number; y: number; t: number; warn: number; pit?: Phaser.GameObjects.Image; back?: Phaser.GameObjects.Image; front?: Phaser.GameObjects.Image; rocks?: Phaser.GameObjects.Image; hit: boolean };
+/** 중력장 그림 장 수: 시전 WARN_F, 찍힌 뒤 구덩이 PIT_F, 원기둥 WALL_F (떨어짐 2장부터, 뒷면은 앞면 다음), 돌 ROCK_F */
 const WARN_F = 16;
-const PIT_F = 12;
-const WALL_F = 6;
+const PIT_F = 22;
+const WALL_F = 7;
+const ROCK_F = 16;
+/** 원기둥이 바닥에 닿기 전에 떨어지는 시간(초)과 구덩이가 남는 시간 */
+const FALL = 0.07;
+const PIT_T = 1;
 type Wave = { x: number; y: number; r: number; outer: number; hit: boolean };
 type Line = { h: boolean; pos: number; t: number; done: boolean; ox: number; oy: number };
 type Shot = { x0: number; y0: number; x1: number; y1: number; t: number };
@@ -87,6 +91,8 @@ export class CoreBoss {
   private cutFrom = 0;
   private ret = { x: 0, y: 0, ang: 0 };
   private zones: Zone[] = [];
+  /** 중력장이 마지막으로 땅을 찍은 뒤 지난 시간 */
+  private stamped = 9;
   private waves: Wave[] = [];
   private lines: Line[] = [];
   private shots: Shot[] = [];
@@ -152,6 +158,7 @@ export class CoreBoss {
   /** 스킬 한 프레임. 끝났으면 false */
   update(b: Enemy, dt: number): boolean {
     this.t += dt;
+    this.stamped += dt;
     const D = this.D;
     const next = () => {
       this.stage++;
@@ -163,7 +170,7 @@ export class CoreBoss {
         const G = D.grav;
         this.turn(tg, dt, 0.5);
         if (this.stage === 0) {
-          // 팔을 들기 시작하는 순간 원기둥이 서고, warn초 뒤 무너진다
+          // 팔을 들기 시작하는 순간 바닥에 고리가 깔리고, warn초 뒤 원기둥이 내리찍는다
           next();
           this.addZone(G.warn);
         } else if (this.stage === 1) {
@@ -290,11 +297,12 @@ export class CoreBoss {
     const k = this.D.grav.radius / 72;
     if (s.textures.exists('fx_core_grav')) z.pit = s.add.image(x, y, 'fx_core_grav', '0').setDepth(9.4).setScale(k);
     if (s.textures.exists('fx_core_wall')) {
-      // 속이 빈 원기둥: 뒷벽은 캐릭터 뒤, 앞벽은 캐릭터 앞
-      const wall = (f: number, d: number) => s.add.image(x, y, 'fx_core_wall', String(f)).setOrigin(0.5, 120 / 176).setDepth(d).setScale(k).setBlendMode(Phaser.BlendModes.ADD);
-      z.back = wall(WARN_F + WALL_F, 9.45);
+      // 속이 빈 원기둥: 뒷벽은 캐릭터 뒤, 앞벽은 캐릭터 앞. 떨어질 때만 보인다
+      const wall = (f: number, d: number) => s.add.image(x, y, 'fx_core_wall', String(f)).setOrigin(0.5, 152 / 208).setDepth(d).setScale(k).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+      z.back = wall(WALL_F, 9.45);
       z.front = wall(0, 20.5);
     }
+    if (s.textures.exists('fx_core_debris')) z.rocks = s.add.image(x, y, 'fx_core_debris', '0').setOrigin(0.5, 104 / 160).setDepth(20.4).setScale(k).setVisible(false);
     this.zones.push(z);
     sfx('coregrav');
   }
@@ -305,14 +313,11 @@ export class CoreBoss {
     for (const z of this.zones) {
       z.t -= dt;
       if (z.t > 0) {
-        // 원기둥이 서고 땅이 조각나 가라앉는다. 벽을 타고 오르는 띠가 꼭대기에 닿으면 무너진다
+        // 바닥에 고리와 그림자가 깔리고, 끝나기 직전 원기둥이 위에서 떨어진다
         const k = 1 - z.t / z.warn;
-        const fr = Math.min(WARN_F - 1, Math.floor(k * WARN_F));
-        z.pit?.setFrame(String(fr));
-        z.front?.setFrame(String(fr));
-        z.back?.setFrame(String(WARN_F + WALL_F + fr));
-        this.h.glow(z.x, z.y, G.radius * 1.3, 0x5a3cff, 0.5 + 0.7 * k);
-        for (const q of [-1, 1]) this.h.glow(z.x + q * G.radius, z.y - 24, 46, 0x8a5cff, 0.55);
+        z.pit?.setFrame(String(Math.min(WARN_F - 1, Math.floor(k * WARN_F))));
+        if (z.t < FALL) this.wallFrame(z, z.t > FALL / 2 ? 0 : 1);
+        this.h.glow(z.x, z.y, G.radius * 1.3, 0x5a3cff, z.t < FALL ? 1.8 : 0.4 + 0.7 * k);
         const f = this.foot;
         const e = this.inEllipse(f.x, f.y, z.x, z.y, G.radius);
         if (e < 1.15 && e > 0.05 && !p.dashing) {
@@ -326,27 +331,32 @@ export class CoreBoss {
           z.hit = true;
           const f = this.foot;
           if (!this.safe() && this.inEllipse(f.x, f.y, z.x, z.y, G.radius) <= 0.95) this.h.hurt(G.damage, b.id);
-          this.h.shake(200, 0.012);
+          this.stamped = 0;
+          this.legs?.kick(0, 0, 4.5);
+          this.h.shake(240, 0.016);
           this.h.burst(z.x, z.y - 6, 0xa58cff, 14);
           sfx('corecrush');
         }
-        const fr = Math.floor(-z.t * 20);
-        const wf = Math.floor(-z.t * 15);
+        // 바닥에 닿은 원기둥은 그대로 땅속으로 사라지고 구덩이가 남는다
+        const age = -z.t;
+        const fr = Math.floor((age / PIT_T) * PIT_F);
+        const rf = Math.floor(age * 18);
         z.pit?.setVisible(fr < PIT_F).setFrame(String(WARN_F + Math.min(PIT_F - 1, fr)));
-        for (const [im, o] of [
-          [z.front, 0],
-          [z.back, WARN_F + WALL_F],
-        ] as const)
-          im?.setVisible(wf < WALL_F).setFrame(String(o + WARN_F + Math.min(WALL_F - 1, wf)));
-        this.h.glow(z.x, z.y, G.radius * 1.5, 0x9a80ff, 1.6 * Math.max(0, 1 - fr / PIT_F));
+        this.wallFrame(z, 2 + Math.floor(age * 30));
+        z.rocks?.setVisible(rf < ROCK_F).setFrame(String(Math.min(ROCK_F - 1, rf)));
+        this.h.glow(z.x, z.y, G.radius * 1.6, 0x9a80ff, 2.2 * Math.max(0, 1 - age / 0.22) + 0.6 * Math.max(0, 1 - age / 0.6));
       }
-      if (z.t <= -0.6) this.dropZone(z);
+      if (z.t <= -PIT_T) this.dropZone(z);
     }
-    this.zones = this.zones.filter((z) => z.t > -0.6);
+    this.zones = this.zones.filter((z) => z.t > -PIT_T);
+  }
+  private wallFrame(z: Zone, f: number): void {
+    z.front?.setVisible(f < WALL_F).setFrame(String(Math.min(WALL_F - 1, f)));
+    z.back?.setVisible(f < WALL_F).setFrame(String(WALL_F + Math.min(WALL_F - 1, f)));
   }
   private dropZone(z: Zone): void {
-    for (const o of [z.pit, z.back, z.front]) o?.destroy();
-    z.pit = z.back = z.front = undefined;
+    for (const o of [z.pit, z.back, z.front, z.rocks]) o?.destroy();
+    z.pit = z.back = z.front = z.rocks = undefined;
   }
 
   // ── EMP ──
@@ -826,7 +836,9 @@ export class CoreBoss {
     const buzz = Settings.reducedFx ? 3 : 2 + (Math.floor(el * 16) % 2);
     switch (this.sk) {
       case 'grav':
-        return this.stage < 2 ? (this.t < D.grav.cast && this.spun <= 1 ? ['lift', seq(this.t / D.grav.cast, 0, 2), 0] : ['lift', buzz, 1]) : ['lift', seq(1 - this.t / D.grav.end, 0, 2), 0];
+        // 찍는 순간 들었던 팔을 내리치고 몸을 낮춘다
+        if (this.stamped < 0.2 || this.stage === 2) return ['lift', this.stamped < 0.13 || this.stage === 2 ? 0 : 1, this.stamped < 0.2 ? 2 : 0];
+        return this.t < D.grav.cast && this.spun <= 1 ? ['lift', seq(this.t / D.grav.cast, 0, 2), 0] : ['lift', buzz, 1];
       case 'emp':
         return this.stage === 0 ? ['cast', this.t < 0.25 ? seq(this.t / 0.25, 0, 2) : buzz, 0] : ['cast', this.stage === 1 ? 3 : seq(1 - this.t / D.emp.end, 0, 2), 1];
       case 'scan':

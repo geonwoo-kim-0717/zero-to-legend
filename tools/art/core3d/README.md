@@ -8,7 +8,7 @@
 2. `python3 solve.py` : 찍은 점을 입체 점으로 푼다 → `shape.json`.
 3. `for i in 0 1 2 3; do python3 render.py <출력 폴더> $i 4 & done; wait` : 1456장 (상체 16방향, 저격 조준 `needle` 30방향 × 숙임 4단계, 드론 16방향, 다리 조각 904장). 4코어로 약 1시간. 네 번째 인자로 동작이나 장 이름을 주면 그것만 다시 뽑는다 (`up_cut` 또는 `up_cut_02_03`).
 4. `python3 pack.py <출력 폴더> <저장소>/src` : 한 장으로 묶고 255색으로 줄인다. 장 수가 모자라거나 가장자리에 닿은 장이 있으면 멈춘다. 위쪽에 닿은 장은 `TOP=8 python3 render.py <다른 폴더> 0 1 up_lift_08_02`처럼 위로 넓혀 다시 뽑아 그림만 덮어쓴다.
-5. `python3 fx.py <저장소>/src/assets [확인용 그림]` : 중력장 시트 (꺼지는 땅 `fx_core_grav`, 테두리 원기둥 `fx_core_wall`). `sfx.py` : 효과음.
+5. `python3 fx.py <저장소>/src/assets [확인용 그림]` : 중력장 시트. 바닥 고리·찍힘·구덩이 `fx_core_grav`, 위에서 내리찍는 원기둥 `fx_core_wall`, 떠오르는 돌·먼지 `fx_core_debris`. 장 수를 바꾸면 `BootScene.ts` SHEETS와 `CoreBoss.ts`의 `WARN_F`·`PIT_F`·`WALL_F`·`ROCK_F`도 맞춘다. `sfx.py` : 효과음.
 
 ## 모양 고치기
 - `panels.py` 몸통·얼굴·코일·드론, `parts.py` 팔·총·집게·골반, `mech.py` 치수와 뼈대. 면은 자기 테두리 안의 그림만 가져온다: 옆 부품 그림이 넘어오지 않게 하기 위해서다.
