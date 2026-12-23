@@ -50,7 +50,7 @@ import { drawStall, drawMarker } from '../ui/StationMarks';
 import { buildEquipPanel } from '../ui/EquipPanel';
 import { runnerPortrait } from '../systems/runnerArt';
 import { Hud } from '../ui/Hud';
-import { Sound, type SfxKey, type MusicKey } from '../systems/Sound';
+import { Sound, type BossSfx, type SfxKey, type MusicKey, type Vol } from '../systems/Sound';
 import { addMuteToggle, addFxToggle, addDmgToggle, addIntroToggle, addFullscreenToggle } from '../ui/MuteToggle';
 import { openSettings } from '../ui/SettingsUI';
 import { isTouch } from '../systems/Fullscreen';
@@ -1066,6 +1066,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.basiliGlow = null;
     this.xmLayers = null;
     this.coreBoss = null;
+    this.clearBossSfx();
     this.basiliCore = null;
     this.basiliShadow = null;
     this.bossShade = null;
@@ -3538,9 +3539,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (nextBoss && !this.boss && !this.raid && this.transitionT <= 0 && zt >= nextBoss.time) this.spawnBoss(nextBoss);
     if (this.transitionT <= 0) this.updateRaid(dt);
     this.drawArena(dt);
-    if (this.transitionT <= 0) this.spawner.update(dt, zt, zt, (wavesData as Record<string, Wave[]>)[this.zone.id], p.x, p.y, this.zoneHpMul(zt), 1, this.directorSense(), this.elapsed);
+    // 보스가 살아 있는 동안에는 일반 몹·카운터 몹을 새로 내보내지 않는다 (보스전에 집중, 사용자 결정 12/23). 보스가 직접 부르는 부하는 그대로
+    const quiet = this.spawnQuiet;
+    if (this.transitionT <= 0 && !quiet) this.spawner.update(dt, zt, zt, (wavesData as Record<string, Wave[]>)[this.zone.id], p.x, p.y, this.zoneHpMul(zt), 1, this.directorSense(), this.elapsed);
     this.updateZoneRule(dt);
-    if (this.transitionT <= 0) this.updateCounters(dt, zt);
+    if (this.transitionT <= 0 && !quiet) this.updateCounters(dt, zt);
     this.updateStations(dt, zt);
     if (this.transitionT <= 0) this.updateSupply(dt);
     this.thornT -= dt;
@@ -3803,7 +3806,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         // 너무 멀어진 적은 플레이어 주변으로 재배치
         if (d > gameData.spawn.despawnDistance && e.maxHp < 1000) {
           e.kill();
-          this.spawner.spawnAround(e.id, p.x, p.y, this.enemyHpMul(this.elapsed - this.zoneStart), true);
+          if (!this.spawnQuiet) this.spawner.spawnAround(e.id, p.x, p.y, this.enemyHpMul(this.elapsed - this.zoneStart), true);
           continue;
         }
       }
@@ -4171,6 +4174,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (e.isBoss) {
       const def = this.bossDef!;
       this.boss = null;
+      this.clearBossSfx();
+      // 보스전 동안 밀린 습격이 처치하자마자 시작되지 않게 한 번 쉬어 간다
+      this.nextRaid = Math.max(this.nextRaid, this.elapsed + gameData.raid.minGap);
       this.hookChain?.setVisible(false);
       this.hookHead?.setVisible(false);
       this.hookTrail?.setVisible(false);
@@ -6627,17 +6633,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.tpFrom = { x: b.x, y: b.y };
             this.bossPhase = 'tpOut';
             this.bossTimer = T.out / rage;
-            Sound.play('lungewarn');
+            Sound.boss('lungewarn');
           } else if (act === 'clones') {
             this.andLastClones = this.elapsed;
             this.bossPhase = 'clones';
             this.bossTimer = az.clones.cast / rage;
-            Sound.play('bosscharge');
           } else if (act === 'flash') {
             this.andLastFlash = this.elapsed;
             this.bossPhase = 'flashWarn';
             this.bossTimer = az.flash.warn;
-            Sound.play('bosswarn');
+            Sound.boss('bosswarn');
           }
         }
       }
@@ -6670,12 +6675,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.burst(b.x, b.y - 20, Number(az.glitch.color2), 10);
           b.x = this.tpTo.x;
           b.y = this.tpTo.y;
-          Sound.play('glitch');
+          Sound.boss('corezap', { vol: 1.3, detune: 300 });
         } else if (ph === 'tpGap') {
           // 표시 자리 위에서 지지직 나타남 → tpIn 끝에 떨어지기 시작
           this.bossPhase = 'tpIn';
           this.bossTimer = (T.appear ?? 0.3) / rage;
-          Sound.play('glitch');
+          Sound.boss('corezap', { vol: 1.3, detune: 600 });
         } else if (ph === 'tpIn') {
           this.bossPhase = 'tpAir';
           this.bossTimer = T.air / rage;
@@ -6686,7 +6691,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.shake(200, 0.01);
           this.burst(b.x, b.y, 0xffffff, 16);
           this.glow(b.x, b.y, 70, 0xffffff, 0.9);
-          Sound.play('slash');
           this.bossPhase = 'tpLand';
           this.bossTimer = this.bossEnraged && this.tpChain < T.rage.count ? T.rage.gap : T.recover;
         }
@@ -6704,7 +6708,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.bossDir = { x: dx / d, y: dy / d };
         this.bossPhase = 'tpOut';
         this.bossTimer = (T.out * T.rage.mul) / (this.bossEnraged ? ((def as { enrage?: EnrageDef }).enrage?.mul ?? 1) : 1);
-        Sound.play('lungewarn');
+        Sound.boss('lungewarn');
       } else {
         if (this.tpChain > 1) this.bossLastKind = 'tp3';
         toWalk();
@@ -6720,7 +6724,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           const a = a0 + (i / n) * Math.PI * 2;
           this.spawnHolo(b.x + Math.cos(a) * az.clones.spread, b.y + Math.sin(a) * az.clones.spread * 0.7, az.clones.life);
         }
-        Sound.play('glitch');
+        Sound.boss('corezap', { vol: 1.3, detune: 300 });
         toWalk();
       }
       return true;
@@ -6748,7 +6752,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           const a = a0 + (i / az.flash.count) * Math.PI * 2;
           this.spawnHolo(p.x + Math.cos(a) * 230, p.y + Math.sin(a) * 150, az.flash.dark + 2);
         }
-        Sound.play('glitch');
+        Sound.boss('coreemp', { detune: 400 });
         // 정면을 본 그림을 burst초 보여 준 뒤 걷기로 (걷기로 돌아갈 때 콤보 창이 열린다)
       }
       return true;
@@ -6844,7 +6848,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (s.t <= 0) {
         s.ph = 'go';
         s.id = ++this.slashId;
-        Sound.play('lunge');
+        Sound.boss('lunge', { vol: 1.2 });
       }
     } else if (s.ph === 'go') {
       const st = Math.min(s.left, def.chargeSpeed * this.odSlowMul * dt);
@@ -7109,7 +7113,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.tweens.add({ targets: ring, scale: 1.25, alpha: 0, duration: 420, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
     this.burst(b.x, b.y, 0xffa040, 24);
     this.shake(300, 0.016);
-    Sound.play('explode');
+    this.bossBoom();
     // 말풍선: 머리 위 (그림 높이만큼 올림), 등장 연출 동안
     const cineDef = (this.bossDef as { cine?: CineDef } | null)?.cine;
     if (cineDef?.intro) this.startCine(b, [ent.line, ...cineDef.intro], 0.3);
@@ -7151,7 +7155,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (this.bossTimer <= 0) {
         this.bossPhase = 'hookFly';
         h.t = 0;
-        Sound.play('lunge');
+        Sound.boss('lunge', { vol: 1.6 });
         this.playSheet('fx_hook_flash', 3, hand.x, hand.y, 0.5, 0.5, 20, 13);
       }
     } else if (ph === 'hookFly') {
@@ -7170,6 +7174,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         h.len = along;
         this.playSheet('fx_hook_hit', 3, cx, cy, 0.5, 0.5, 20, 13);
         this.shake(120, 0.01);
+        Sound.boss('trooperland');
         this.bossPhase = 'hookPull';
         this.bossTimer = hk.pullTime;
         h.t = 0;
@@ -7348,7 +7353,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.walkInStep = bz.walkIn.step;
         this.shake(90, 0.007);
         this.playSheet('fx_land_dust', 18, b.x, b.y + b.radius, 56 / 112, 30 / 40, 14, 9.5);
-        Sound.play('trooperland');
+        Sound.boss('trooperland', { vol: 1.3 });
       }
       if (b.x <= this.walkInTo) {
         this.bossLastAttack = this.elapsed;
@@ -7413,12 +7418,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
             if (this.gatFocus) this.basiliLastFocus = this.elapsed;
             this.gatAcc = 0;
             this.gatShotFrame = -1;
-            Sound.play('lungewarn');
+            Sound.boss('lungewarn');
           } else if (act === 'stomp') {
             this.bossLastAttack = this.elapsed;
             this.bossPhase = 'stomp';
             this.bossTimer = bz.stomp.lift;
-            Sound.play('lungewarn');
+            Sound.boss('lungewarn');
           } else if (act === 'call') {
             this.bossPhase = 'call';
             this.bossTimer = bz.call.gesture;
@@ -7468,7 +7473,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           // 반동도 같은 발사에 한 번 (몸이 뒤로 밀렸다가 돌아옴)
           this.basiliKick = 1;
           if (!this.textures.exists('fx_boss_muzzle')) this.burst(mx, my, 0xfff23a, 2);
-          if (Math.random() < 0.35) Sound.play('enemyshot');
+          Sound.boss('enemyshot', { detune: -250 });
         }
         // 총구 불꽃 (화염 그림이 없을 때만 도형으로)
         if (!this.textures.exists('fx_boss_muzzle')) this.fx.fillStyle(0xfff23a, 0.5 + Math.random() * 0.4).fillCircle(mx, my, 3 + Math.random() * 2);
@@ -7503,7 +7508,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           if (e) this.basiliGuards.push(e);
         }
         this.bossPulse(b);
-        Sound.play('bosswarn');
+        Sound.boss('bosswarn');
       }
       return true;
     }
@@ -7523,6 +7528,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           for (let i = 0; i < Math.min(bz.p2.stompRings, offs.length); i++) {
             const delay = RF ? (RF.delayFrames?.[i] ?? 0) / RF.fps : i * bz.p2.ringGap;
             this.stompRings.push({ x: footX + offs[i] * ringDir, y: b.y, t: -delay, hit: false });
+            if (delay > 0) this.bossCue('explode', delay, { detune: -350 });
           }
         } else this.stompRings.push({ x: footX, y: b.y, t: 0, hit: false });
         this.shake(260, 0.016);
@@ -7553,7 +7559,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.playSheet('fx_land_dust', 18, b.x, b.y + b.radius, 56 / 112, 30 / 40, 12, 9.5);
           this.burst(b.x, b.y + b.radius * 0.5, 0x8a7a6a, 18);
         }
-        Sound.play('explode');
+        this.bossBoom();
         // 착지 후 낮게 버티는 자세 (그림: 착지 장 → 버팀 장)
         this.bossPhase = 'stompRec';
         this.bossTimer = bz.anim.stompRecover;
@@ -7720,6 +7726,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   /** XM-4 그림 겹 (아래·뒷다리·앞다리·기관총 반사광). 몸통은 보스 스프라이트 */
   private xmLayers: { under: Phaser.GameObjects.Image; back: Phaser.GameObjects.Image; front: Phaser.GameObjects.Image; leg: Phaser.GameObjects.Image; foot: Phaser.GameObjects.Image; lit: Phaser.GameObjects.Image } | null = null;
   private xmWalkPh = 0;
+  /** 등장 걸음 소리: 지금 걷기 그림의 앞 반(0)/뒤 반(1) */
+  private xmStepHalf = -1;
   /** XM-4 몸통 동작: 포탑 상승(rise)·하강(lower)·2페이즈 전개(deploy) 재생 시간, 재생 fps, 02 방향으로 돌리는 중인지, 등장 상승·전개를 했는지 */
   private xmAnimT = 0;
   private xmAnimFps = 8;
@@ -7847,7 +7855,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         c.img?.setPosition(c.x, c.y + CONTAINER_FOOT).setDepth(9.5);
         this.playSheet('fx_land_dust', 18, c.x, c.y + 4, 56 / 112, 30 / 40, 14, 9.5);
         this.shake(140, 0.01);
-        Sound.play('explode');
+        Sound.boss('explode', { vol: 1.2, detune: -200 });
       }
     }
     // 떨어진 컨테이너는 잠깐 남았다가 흐려지며 사라짐 (막지는 않음)
@@ -7891,7 +7899,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.playSheet('fx_land_dust', 18, c.x, c.y + 8, 56 / 112, 30 / 40, 16, 12.2);
         this.burst(c.x, c.y - 10, 0xffc060, 12);
         this.shake(80, 0.005);
-        Sound.play('trooperland');
+        Sound.boss('trooperland', { vol: 1.3 });
         c.img?.destroy();
         c.img = undefined;
         c.t = -99;
@@ -7963,7 +7971,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (this.bossTimer <= 0) {
         this.bossPhase = 'throw';
         this.bossTimer = S.swing;
-        Sound.play('slash');
       }
       return false;
     }
@@ -7974,7 +7981,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       o.k = 0;
       o.fx = palm.x;
       o.fy = palm.y;
-      Sound.play('bosscharge');
+      // 날아가 떨어지는 순간에 가장 크게
+      this.bossCue('bosscharge', Math.hypot(o.tx - o.fx, o.ty - o.fy) / S.speed);
     }
     if (o.k < 1) {
       const L = Math.hypot(o.tx - o.fx, o.ty - o.fy) || 1;
@@ -8004,7 +8012,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.playSheet('fx_land_dust', 18, x, y + 4, 56 / 112, 30 / 40, 14, 9.5);
         this.burst(x, y - 8, 0xffa040, 12);
         this.shake(160, 0.011);
-        Sound.play('explode');
+        Sound.boss('explode', { vol: 1.3, detune: -200 });
       }
       return false;
     }
@@ -8096,6 +8104,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const ph = this.bossPhase;
     const A = art.walk;
     if (ph === 'walk' || ph === 'walkIn') this.xmWalkPh = (this.xmWalkPh + dt * A.fps * (ph === 'walkIn' ? Math.min(2.5, xz.walkInSpeed / Math.max(1, b.speed)) : 1)) % A.frames;
+    if (ph === 'walkIn' && Math.floor((this.xmWalkPh / A.frames) * 2) !== this.xmStepHalf) {
+      this.xmStepHalf = Math.floor((this.xmWalkPh / A.frames) * 2);
+      Sound.boss('trooperland', { vol: 1.2, detune: -300 });
+    }
     // 다리 찍기 그림은 걷기 0번 장에서 떼었으므로 그 장으로 맞춘다
     if (ph === 'stab') this.xmWalkPh = 0;
     const f = Math.floor(this.xmWalkPh) % A.frames;
@@ -8243,7 +8255,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
           s.fy = mz.y;
           this.playDirSheet('fx_boss2_cannon_flash', this.xmDir(), 3, 16, mz.x, mz.y, 0.5, 0.5, 30, mz.hidden ? 11.98 : 12.05);
           this.shake(60, 0.004);
-          Sound.play('enemyshot');
+          // 주포: 잡몹 총소리와 다르게 낮고 굵게
+          Sound.boss('shotgun', { vol: 1.8, detune: -400 });
         }
         const k = Phaser.Math.Clamp(-s.t / P.fly, 0, 1);
         const x = Phaser.Math.Linear(s.fx, s.x, k);
@@ -8274,7 +8287,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.tweens.add({ targets: ring, scale: 1.2, alpha: 0, duration: 300, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
         }
         this.shake(120, 0.008);
-        Sound.play('explode');
+        Sound.boss('explode', { vol: 1.2 });
       }
     }
     this.plasmaShells = this.plasmaShells.filter((s) => !s.hit);
@@ -8327,8 +8340,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const up = this.add.image(pod.x, pod.y, 'fx_boss2_missile', '12').setDepth(16).setVisible(false);
       this.tweens.add({ targets: up, x: pod.x + sx * 30, y: pod.y - 230, duration: 380, delay: i * 50, ease: 'Quad.easeIn', onStart: () => up.setVisible(true), onUpdate: () => this.glow(up.x, up.y, 30, 0xff9a3a, 0.5), onComplete: () => up.destroy() });
     }
-    Sound.play('enemyshot');
-    Sound.play('lungewarn');
+    Sound.boss('enemyshot', { vol: 1.5 });
+    Sound.boss('lungewarn');
   }
 
   /** XM-4 드론 부대: 모두 플레이어 둘레를 돌다가 gap초마다 한 대씩 차례로 돌진 (droneAi의 돌진 대기 시간을 여기서 잡아 둔다) */
@@ -8499,7 +8512,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           if (act === 'mg') {
             this.bossPhase = 'mgAim';
             this.bossTimer = xz.mg.aim;
-            Sound.play('lungewarn');
+            Sound.boss('lungewarn');
           } else if (act === 'plasma') {
             this.bossPhase = 'plasma';
             this.xmPlasmaLeft = p2 ? xz.p2.plasmaShots : xz.plasma.shots;
@@ -8509,7 +8522,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.bossPhase = 'stab';
             this.bossTimer = xz.stab.aim + xz.stab.recover;
             this.xmStab = { x: p.x, y: p.y, hit: false };
-            Sound.play('lungewarn');
+            Sound.boss('lungewarn');
           } else if (act === 'block') {
             this.xmLastBlock = this.elapsed;
             this.bossPhase = 'block';
@@ -8567,7 +8580,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.playSheet('fx_boss_stomp_p2', 37, st.x, st.y, 0.5, 74 / 99, 20, 12.1);
         this.burst(st.x, st.y, 0xffa040, 10);
         this.shake(140, 0.01);
-        Sound.play('trooperland');
+        this.bossBoom(0.8);
       }
       if (this.bossTimer <= 0) toWalk();
       return true;
@@ -8614,7 +8627,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.xmCasingRow = (this.xmCasingRow + 1) % 3;
           this.playSheet('fx_boss2_casing', 34, (ma.x + mb.x) / 2, (ma.y + mb.y) / 2, (flip ? F.cell[0] - F.start[0] : F.start[0]) / F.cell[0], F.start[1] / F.cell[1], F.fps, 12.04, flip, 1, this.xmCasingRow * 34);
         } else this.fx.fillStyle(0xfff23a, 0.9).fillCircle(mz.x, mz.y, 3);
-        if (Math.random() < 0.5) Sound.play('enemyshot');
+        Sound.boss('enemyshot', { detune: -100 });
       }
       if (this.bossTimer <= 0) toWalk();
       return true;
@@ -8631,7 +8644,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.plasmaShells.push({ x: tgx, y: tgy, t: p2 ? xz.p2.plasmaWarn : P.warn, fx: b.x, fy: b.y, hit: false });
         this.xmPlasmaLeft--;
         this.xmPlasmaNext = P.gap;
-        Sound.play('lungewarn');
+        Sound.boss('lungewarn');
       }
       // 마지막 발 예고를 놓은 뒤 잠깐 있다가 걷기 (예고·발사는 계속 진행)
       if (this.xmPlasmaLeft <= 0 && this.xmPlasmaNext <= 0) toWalk();
@@ -8701,16 +8714,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.bossPhase = 'magnetAim';
             this.bossTimer = gz.magnet.aim / rage;
             this.magnetTick = 0;
-            Sound.play('bosscharge');
           } else if (act === 'throw') {
             this.bossPhase = 'throwAim';
             this.bossTimer = gz.throw.aim / rage;
             this.startToss(b, gz);
-            Sound.play('bosswarn');
+            Sound.boss('bosswarn');
           } else if (act === 'sweep') {
             this.bossPhase = 'sweepAim';
             this.bossTimer = gz.sweep.aim / rage;
-            Sound.play('lungewarn');
+            Sound.boss('lungewarn');
           } else if (act === 'drop') {
             // 컨테이너: 하나는 플레이어 자리, 나머지는 주변에 흩어서, 조금씩 시차를 두고
             const n = this.bossEnraged ? gz.drop.countRage : gz.drop.count;
@@ -8722,7 +8734,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.bossPhase = 'drop';
             this.bossTimer = GREGOR_CALL_TIME;
             this.bossPulse(b);
-            Sound.play('bosswarn');
+            Sound.boss('bosswarn');
           }
         }
       }
@@ -8758,7 +8770,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.bossPhase = 'magnet';
           this.bossTimer = M.pull;
           this.magnetTick = 0;
-          Sound.play('glitch');
         }
         return true;
       }
@@ -8813,7 +8824,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.sweepHit = false;
           this.sweepPrevA = this.sweepRay(b, def, 0).a;
           this.scorchT = 0;
-          Sound.play('slash');
         }
       } else {
         // 손바닥 레이저: 집게를 뒤로 뺀 장부터 앞으로 뻗은 마지막 장까지, 전완부 방향으로 쏜다 (끝이 닿는 바닥은 지져짐)
@@ -9140,7 +9150,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 코박: 불붙은 칼이 박힌 자리가 잠깐 탄다
     if (sl.fire) this.addBossFire(b.x + this.bossDir.x * 20, b.y + 10, sl.fire.r, 0, sl.fire.life, sl.fire.damage);
     this.shake(220, 0.014);
-    Sound.play('explode');
+    this.bossBoom();
   }
 
   /** 분노한 코박의 마지막 내리찍기: 착지점에서 플레이어 쪽으로 불길이 차례로 솟는다 (바닥 예고 뒤) */
@@ -9175,6 +9185,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           if (f.delay < 0.3) this.glow(f.missile.x, f.missile.y, 30, 0xff9a3a, 0.5);
         }
         if (f.delay > 0) continue;
+        const hadMissile = !!f.missile;
         if (f.missile) {
           f.missile.destroy();
           f.missile = null;
@@ -9182,7 +9193,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.shake(80, 0.005);
         }
         this.burst(f.x, f.y - 4, 0xffa040, 8);
-        Sound.play('lunge');
+        // 불길은 솟는 소리, 미사일은 한 발마다 터지는 소리
+        if (hadMissile) Sound.boss('missileboom', { vol: 1.2 });
+        else Sound.boss('lunge');
       }
       f.life -= dt;
       const v = groundFireFor(f.r);
@@ -9289,7 +9302,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.staggerFx = 0;
     this.roamV = { x: 0, y: 0 };
     this.burst(b.x, b.y - 20, 0xffe14a, 12);
-    Sound.play('block');
+    // 때릴 기회를 알리는 소리라 또렷하게
+    Sound.boss('block', { vol: 3, detune: 400 });
+    Sound.boss('kill', { vol: 1.6 });
     return true;
   }
 
@@ -9608,7 +9623,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     if (!this.raid && !this.boss && this.warnedRaid !== this.nextRaid && this.elapsed >= this.nextRaid - lead) {
       // 보스가 곧 나올 차례면 습격은 미뤄지므로 그때는 알리지 않는다
-      const bossSoon = nextBoss && zt >= nextBoss.time - lead;
+      const bossSoon = this.bossWithin(Math.max(lead, gameData.raid.bossQuiet));
       if (!bossSoon) {
         this.warnedRaid = this.nextRaid;
         // 첫 블랙 실드 레이드만 전용 무전 (아르코난이 산 진압대 소개)
@@ -9878,6 +9893,17 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   // ───────────────────────────── 블랙 실드 진압대 습격 ─────────────────────────────
   // (이송기 그림 112x55: 착지 지점보다 SHIP_LIFT만큼 떠서 그림자 위에 있는다)
+  /** 일반 몹 소환을 쉬는 중인가 (보스전, 마지막 보스를 잡고 엔딩을 기다리는 동안) */
+  private get spawnQuiet(): boolean {
+    return this.endingPending || (!!this.boss && !gameData.spawn.duringBoss);
+  }
+
+  /** 다음 보스가 sec초 안에 나올 차례인가 */
+  private bossWithin(sec: number): boolean {
+    const nb = gameData.bosses.filter((b) => b.zone === this.zone.id)[this.bossesSpawned];
+    return !!nb && this.elapsed - this.zoneStart >= nb.time - sec;
+  }
+
   private updateRaid(dt: number): void {
     const R = gameData.raid;
     const p = this.player;
@@ -9895,7 +9921,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.nextRaid = this.elapsed + Phaser.Math.Linear(R.maxGap, R.minGap, score);
         this.raidHpMul = Phaser.Math.Linear(R.hpMin, R.hpMax, score);
       }
-      if (this.boss || this.elapsed < this.nextRaid) return;
+      // 보스 등장 bossQuiet초 전부터는 새 습격도 미룬다 (내린 요원이 보스전에 섞이지 않게)
+      if (this.boss || this.elapsed < this.nextRaid || this.bossWithin(R.bossQuiet)) return;
       const a = Math.random() * Math.PI * 2;
       const tx = p.x + Math.cos(a) * 110;
       const ty = p.y + Math.sin(a) * 80;
@@ -10167,6 +10194,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private spawnBoss(def: BossDef): void {
     this.bossesSpawned++;
     this.bossDef = def;
+    this.clearBossSfx();
     const p = this.player;
     const warn = this.add
       .text(VIEW_W / 2, VIEW_H / 2 - 40, tr('boss.warn', { title: def.title }), { ...TEXT, fontSize: '18px', color: '#ff2a3a', align: 'center' })
@@ -10233,6 +10261,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.xmDeployed = false;
     this.xmRotating = false;
     this.xmWalkPh = 0;
+    this.xmStepHalf = -1;
     this.xmFlashT = 0;
     this.hideXm4Layers();
     this.startCore(def);
@@ -10277,8 +10306,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.xmEntering = true;
     }
     this.hud.bossName.setText(enemiesData[id].name).setColor(def.final ? '#ff2a3a' : '#ff8a1f');
-    Sound.play('bosswarn');
-    this.time.delayedCall(450, () => Sound.play('bosswarn'));
+    Sound.boss('bosswarn');
+    // 경고음 하나가 0.79초라 끝난 뒤 한 번 더
+    this.time.delayedCall(800, () => {
+      if (this.boss) Sound.boss('bosswarn');
+    });
     Sound.music('boss', 1200);
     // 등장 연출이 따로 없는 보스(그레고르 등): 나타나자마자 클로즈업 + 등장 대사
     this.clearContainers();
@@ -10322,6 +10354,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.player.zapMul = mul;
           this.player.zapT = t;
         },
+        cue: (key, hitIn, o) => this.bossCue(key, hitIn, o),
       },
       D,
     );
@@ -10405,6 +10438,64 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.bossPhase = 'core';
   }
 
+  /** 예약된 보스 소리 (t초 뒤 재생, 보스 시계로 잰다) */
+  private bossCues: { t: number; key: SfxKey; o: BossSfx }[] = [];
+  /** 마지막으로 소리를 처리한 보스 동작 */
+  private sfxPhase = '';
+  /** 동작이 이어지는 동안만 나는 소리 (전자석 등) */
+  private bossHum: Vol | null = null;
+
+  /** hitIn초 뒤에 소리가 가장 커지게 예약한다. 남은 시간이 모자라면 소리의 앞부분을 건너뛴다 */
+  private bossCue(key: SfxKey, hitIn: number, o: BossSfx = {}): void {
+    const lead = Sound.lead(key, o.detune);
+    if (hitIn > lead) this.bossCues.push({ t: hitIn - lead, key, o });
+    else Sound.boss(key, { ...o, skip: lead - Math.max(0, hitIn) });
+  }
+
+  private clearBossSfx(): void {
+    this.bossCues = [];
+    this.sfxPhase = '';
+    this.bossHum = null;
+    Sound.bossStop();
+  }
+
+  /** 보스 착지·발구르기: 폭발음을 낮추고 쿵 소리를 겹쳐 수류탄과 구분한다 */
+  private bossBoom(k = 1): void {
+    Sound.boss('explode', { vol: 1.3 * k, detune: -350 });
+    Sound.boss('trooperland', { vol: 0.8 * k });
+  }
+
+  /** 보스 소리 한 프레임: 예약된 소리를 내고, 동작이 바뀌면 그 동작의 예고음을 낸다 */
+  private updateBossSfx(def: BossDef, dt: number): void {
+    for (const c of this.bossCues) if ((c.t -= dt) <= 0) Sound.boss(c.key, c.o);
+    this.bossCues = this.bossCues.filter((c) => c.t > 0);
+    const ph = this.bossPhase;
+    const was = this.sfxPhase;
+    if (ph === was) return;
+    this.sfxPhase = ph;
+    if (this.bossHum) Sound.bossStop(this.bossHum);
+    this.bossHum = null;
+    const T = this.bossTimer;
+    const rage = this.bossEnraged ? ((def as { enrage?: EnrageDef }).enrage?.mul ?? 1) : 1;
+    const D = def as { gregor?: GregorDef; android?: AndroidDef; xm4?: Xm4Def };
+    const warn = () => Sound.boss('lungewarn', { gap: 100 });
+    if (ph === 'aim' || ph === 'magnetAim' || ph === 'clones') {
+      // 예고음 뒤 힘을 모으는 소리가 출발 순간에 가장 커진다
+      warn();
+      this.bossCue('bosscharge', T);
+    } else if (ph === 'lower' || (ph === 'leap' && was !== 'lower') || ph === 'hookAim' || ph === 'call') warn();
+    else if (ph === 'air') this.bossCue('bosscharge', T);
+    else if (ph === 'tpAir') this.bossCue('slash', T, { vol: 1.6 });
+    else if (ph === 'flashWarn') this.bossCue('bosscharge', T + (D.android?.flash.rise ?? 0.4));
+    else if (ph === 'throw') this.bossCue('slash', T * 0.55, { vol: 1.4 });
+    else if (ph === 'drop' && D.gregor) this.bossCue('bosscharge', D.gregor.drop.warn / rage);
+    else if (ph === 'block' && D.xm4) this.bossCue('bosscharge', D.xm4.block.warn);
+    // 1초 동안 쓸고 가는 레이저: 절단음을 낮고 길게
+    else if (ph === 'sweep') Sound.boss('corecut', { detune: -500, vol: 0.8 });
+    // 당기는 2초 동안 웅웅거리다가 끝나면 끊는다
+    else if (ph === 'magnet') this.bossHum = Sound.boss('shiphover', { detune: -200, vol: 0.8 });
+  }
+
   private updateBoss(dt: number): void {
     const b = this.boss!;
     const def = this.bossDef!;
@@ -10416,6 +10507,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const dy = tg.y - b.y;
     const d = Math.hypot(dx, dy) || 1;
     this.bossTimer -= dt;
+    this.updateBossSfx(def, dt);
     const ph = (def as { phase2?: Phase2 }).phase2;
     if (ph && !this.bossPhase2 && b.hp < b.maxHp * ph.at) {
       // 2페이즈: 연속 돌진 + 탄막
@@ -10426,7 +10518,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         .setScrollFactor(0)
         .setDepth(120);
       this.tweens.add({ targets: t, scale: 1.4, alpha: 0, duration: 1100, onComplete: () => t.destroy() });
-      Sound.play('bosswarn');
+      Sound.boss('bosswarn', { gap: 200 });
       this.screenFlash(0xff2a3a, 0.25, 400);
       this.shake(300, 0.01);
       this.bossVolley = 1;
@@ -10481,7 +10573,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         if (xz) bl.turn = Phaser.Math.DegToRad(xz.missileTurn);
         if (pod && this.textures.exists('fx_boss2_missile')) bl.useDirSheet('fx_boss2_missile', 5);
       }
-      Sound.play('enemyshot');
+      Sound.boss('enemyshot', { vol: 1.5 });
     }
     if (this.bossAtkT > 0) this.bossAtkT -= dt;
     const p2 = this.bossPhase2 && ph ? ph : null;
@@ -10491,7 +10583,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (en && !this.bossEnraged && b.hp < b.maxHp * en.at) {
       this.bossEnraged = true;
       b.sprite.setTint(Number(en.tint));
-      Sound.play('bosswarn');
+      Sound.boss('bosswarn', { gap: 200 });
       this.screenFlash(0xff2a3a, 0.2, 300);
       this.shake(350, 0.012);
       this.bossPulse(b);
@@ -10634,7 +10726,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
         if (this.bossPhase === 'leap') {
           this.bossPhase = 'air';
           this.bossTimer = sl.air / rage;
-          Sound.play('bosscharge');
         } else {
           this.bossPhase = 'slam';
           this.bossTimer = sl.recover;
@@ -10676,7 +10767,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
       }
       if (this.bossTimer <= 0) {
         this.bossPhase = 'charge';
-        Sound.play('bosscharge');
         // 분노면 속도가 rage배 빨라지는 만큼 시간을 줄여 돌진 거리는 그대로 (빠르게만)
         this.bossTimer = (p2 ? p2.chargeTime : def.chargeTime) / rage;
         // 코박: 돌진 거리 = 플레이어까지 거리 + chargeOver px (속도는 그대로, 시간이 달라짐)
@@ -10720,7 +10810,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         const a = this.volleyRot + (i / vol.volleyCount) * Math.PI * 2;
         this.eShot(b.id).fire(b.x, b.y, a, vol.bulletSpeed, vol.bulletDamage, 5);
       }
-      Sound.play('enemyshot');
+      Sound.boss('enemyshot', { vol: 1.5 });
     }
     if (this.arena && this.bossPhase !== 'walkIn') {
       const a = this.arena;

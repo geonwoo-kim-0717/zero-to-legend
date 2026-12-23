@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import rigJson from '../data/core_rig.json';
 import { Settings } from '../systems/Settings';
-import { Sound, type SfxKey } from '../systems/Sound';
+import { Sound, type BossSfx, type SfxKey } from '../systems/Sound';
 import type { Enemy } from '../entities/Enemy';
 import type { Player } from '../entities/Player';
 import { CoreLegs, type LegDef, type LegRig } from './CoreLegs';
@@ -46,6 +46,8 @@ export interface CoreHost {
   burst: (x: number, y: number, color: number, n: number) => void;
   lock: (dash: number, weapon: number) => void;
   slow: (mul: number, t: number) => void;
+  /** hitIn초 뒤에 소리가 가장 커지게 예약 */
+  cue: (key: SfxKey, hitIn: number, o?: BossSfx) => void;
 }
 
 type Pt = [number, number, number];
@@ -56,7 +58,7 @@ const TAU = Math.PI * 2;
 const FLAT = 0.62;
 const nn = (i: number) => String(i).padStart(2, '0');
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const sfx = (k: string) => Sound.play(k as SfxKey);
+const sfx = (k: SfxKey, o?: BossSfx) => Sound.boss(k, o);
 
 type Zone = { x: number; y: number; t: number; warn: number; pit?: Phaser.GameObjects.Image; back?: Phaser.GameObjects.Image; front?: Phaser.GameObjects.Image; rocks?: Phaser.GameObjects.Image; hit: boolean };
 /** 중력장 그림 장 수: 시전 WARN_F, 찍힌 뒤 구덩이 PIT_F, 원기둥 WALL_F (떨어짐 2장부터, 뒷면은 앞면 다음), 돌 ROCK_F */
@@ -132,26 +134,29 @@ export class CoreBoss {
       // 체력이 낮을수록 연속 횟수가 는다: [이 비율 이하, 횟수]
       this.left = D.grav.chain.reduce((n, [at, c]) => (hp <= at ? c : n), 1);
       if (this.left >= D.grav.big) name = 'grav3';
-      Sound.play('lungewarn');
+      sfx('lungewarn');
     } else if (k === 'emp') {
       this.left = p2 ? D.emp.p2.waves : 1;
-      Sound.play('bosscharge');
+      sfx('lungewarn');
+      this.h.cue('bosscharge', D.emp.cast);
     } else if (k === 'scan') {
       this.left = p2 ? D.scan.p2.lines : D.scan.lines;
-      Sound.play('lungewarn');
+      sfx('lungewarn');
     } else if (k === 'cut') {
       const tg = this.h.target();
       this.aim = Math.atan2((tg.y - this.gy) / FLAT, tg.x - this.gx);
       this.aimV = 0;
       this.cutHit = false;
-      Sound.play('lungewarn');
+      sfx('lungewarn');
+      // 휘두르는 가운데에서 소리가 가장 크게
+      this.h.cue('corecut', D.cut.wind + D.cut.swing * 0.5);
     } else if (k === 'needle') {
       this.left = p2 ? D.needle.p2.shots : D.needle.shots;
       const tg = this.h.target();
       this.ret = { x: tg.x + (Math.random() < 0.5 ? -60 : 60), y: tg.y - 40, ang: 0 };
       this.gun = Math.atan2(Math.sin(this.aim) * (FLAT / RIG.sin), Math.cos(this.aim));
-      Sound.play('lungewarn');
-    } else if (k === 'hunt') Sound.play('lunge');
+      sfx('lungewarn');
+    } else if (k === 'hunt') sfx('lunge');
     return name;
   }
 
@@ -216,6 +221,7 @@ export class CoreBoss {
             this.lines.push({ h: this.spun % 2 === 0, pos: 0, t: C.warn, done: false, ox: 0, oy: 0 });
             this.spun++;
             this.left--;
+            this.h.cue('corescan', C.warn);
             if (this.left <= 0) next();
           }
         } else if (!this.lines.some((l) => !l.done) && this.t >= C.end) this.sk = null;
@@ -304,7 +310,8 @@ export class CoreBoss {
     }
     if (s.textures.exists('fx_core_debris')) z.rocks = s.add.image(x, y, 'fx_core_debris', '0').setOrigin(0.5, 104 / 160).setDepth(20.4).setScale(k).setVisible(false);
     this.zones.push(z);
-    sfx('coregrav');
+    // 내리찍는 순간까지 점점 커진다
+    sfx('coregrav', { detune: -200, vol: 1.2, rise: warn * 0.9 });
   }
 
   private stepZones(b: Enemy, dt: number): void {
@@ -336,6 +343,8 @@ export class CoreBoss {
           this.h.shake(240, 0.016);
           this.h.burst(z.x, z.y - 6, 0xa58cff, 14);
           sfx('corecrush');
+          // 저음뿐인 소리라 작은 스피커에서도 들리게 폭발음을 얕게 겹친다
+          sfx('explode', { vol: 0.6, detune: -500 });
         }
         // 바닥에 닿은 원기둥은 그대로 땅속으로 사라지고 구덩이가 남는다
         const age = -z.t;
@@ -390,6 +399,7 @@ export class CoreBoss {
     this.h.shake(220, 0.01);
     this.legs?.kick(0, 0, 4.5);
     sfx('coreemp');
+    if (this.left > 0) this.h.cue('bosscharge', this.D.emp.p2.gap);
   }
   private stepWaves(b: Enemy, dt: number): void {
     const E = this.D.emp;
@@ -470,7 +480,6 @@ export class CoreBoss {
           const off = l.h ? Math.abs(p.y - 2 - l.pos) : Math.abs(p.x - l.pos);
           if (!this.safe() && off <= C.width + 3) this.h.hurt(C.damage, b.id);
           this.h.shake(110, 0.008);
-          sfx('corescan');
           for (let i = 0; i < 7; i++) this.h.burst(l.h ? p.x + (i - 3) * 50 : l.pos, l.h ? l.pos : p.y + (i - 3) * 34, 0xff6a50, 2);
         }
         // 절단: 흰 심이 확 켜졌다가 가늘어진다
@@ -501,7 +510,6 @@ export class CoreBoss {
         next();
         this.cutFrom = this.aim - half;
         this.legs?.kick(Math.cos(this.aim) * 90, Math.sin(this.aim) * 50, 2);
-        sfx('corecut');
         this.h.shake(160, 0.009);
       }
     } else if (this.stage === 1) {
@@ -588,6 +596,8 @@ export class CoreBoss {
       } else {
         // 멈추는 순간 조준점을 총열의 연장선 위로 맞춘다: 빛줄기가 총구에서 똑바로 나간다
         if (!this.lockD) {
+          // 조준 고정: 짧고 높은 경고
+          sfx('lungewarn', { detune: 700 });
           const r = this.point('breech');
           this.lockA = Math.atan2(mz.y - r.y, mz.x - r.x);
           this.lockD = Math.max(26, (this.ret.x - mz.x) * Math.cos(this.lockA) + (this.ret.y - mz.y) * Math.sin(this.lockA));
@@ -758,7 +768,7 @@ export class CoreBoss {
           const hit = this.inEllipse(p.x, p.y, u.x, u.y + 20, H.reach) <= 1 && !this.safe();
           u.t = this.p2 ? H.p2.every : H.every;
           u.mode = u.left > 0 ? 'fly' : 'back';
-          sfx('corezap');
+          sfx('corezap', { gap: 90 });
           if (hit) {
             this.h.hurt(H.damage, b.id);
             this.h.slow(H.slow, H.slowTime);
@@ -914,7 +924,7 @@ export class CoreBoss {
   private dust: { x: number; y: number; t: number; p: number }[] = [];
   /** 발이 바닥을 찍는 순간: 쿵 소리, 짧은 흔들림, 양옆으로 퍼지는 먼지 */
   private footfall(x: number, y: number, pw: number): void {
-    if (pw > 0.45) sfx('corestep');
+    if (pw > 0.45) sfx('corestep', { gap: 160 });
     this.h.shake(70, 0.0018 + 0.0022 * pw);
     this.dust.push({ x, y, t: 0, p: pw });
     this.h.burst(x, y, 0x8a8a94, Math.round(1 + 3 * pw));

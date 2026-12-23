@@ -4,7 +4,19 @@ import { Ads } from './Ads';
 
 export type SfxKey = keyof typeof audio.sfx;
 export type MusicKey = keyof typeof audio.music;
-type Vol = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound;
+export type Vol = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound;
+/** 보스 소리 옵션. vol: audio.json 크기에 곱함, gap: 같은 소리 최소 간격(ms), skip: 앞부분 건너뛰기(초), rise: 이 시간(초) 동안 점점 커짐 */
+export interface BossSfx {
+  vol?: number;
+  detune?: number;
+  gap?: number;
+  skip?: number;
+  rise?: number;
+}
+const PEAKS = audio.peaks as unknown as Record<string, number | undefined>;
+const centsRate = (c: number) => 2 ** (c / 1200);
+/** 지금 나는 보스 소리 (보스가 죽으면 끊는다) */
+const bossVoices = new Set<Vol>();
 
 const STORAGE_KEY = 'ztl-muted';
 /** 설정 창 음량 (0~100%, 슬라이더). 100이 audio.json에 맞춘 원래 크기. 예전 10칸 저장값('ztl-volume')은 ×10으로 옮김 */
@@ -72,6 +84,9 @@ const target = (key: MusicKey) => (musicLevel / 100) * audio.musicVolume * audio
 
 /** 소리 파일 버전: 파일을 같은 이름으로 바꾸면 audio.json assetVersion을 올려 브라우저 캐시에 남은 옛 소리를 피한다 */
 const AV = `?v=${(audio as { assetVersion?: number }).assetVersion ?? 1}`;
+
+const duckFor = (key: SfxKey, now: number) =>
+  (key !== 'slowmo' && now < sfxDuckUntil ? audio.slowmoDuck.factor : 1) * (raidFocusOn() && !RAID_KEYS.includes(key) ? audio.raidDuck.factor : 1);
 
 /** 효과음·배경음악 관리. 모든 장면이 같은 전역 사운드 매니저를 쓴다 */
 export const Sound = {
@@ -164,10 +179,49 @@ export const Sound = {
     lastPlayed.set(key, now);
     if (!game.cache.audio.exists(`sfx-${key}`)) return;
     if (key === 'slowmo') sfxDuckUntil = now + audio.slowmoDuck.ms;
-    const duck = (key !== 'slowmo' && now < sfxDuckUntil ? audio.slowmoDuck.factor : 1) * (raidFocusOn() && !RAID_KEYS.includes(key) ? audio.raidDuck.factor : 1);
+    const duck = duckFor(key, now);
     // 슬로우 모션 전용 소리는 원래 속도로, 나머지는 오버클럭 중이면 느리고 낮게
     const rate = key === 'slowmo' || key === 'slowmo_out' ? 1 : sfxRate;
     game.sound.play(`sfx-${key}`, { volume: def.volume * audio.sfxVolume * (sfxLevel / 100) * duck, detune: detune ?? (Math.random() * 2 - 1) * def.detune, rate });
+  },
+
+  /** 보스 소리. 최소 간격을 무기·잡몹 소리와 따로 재서, 같은 소리를 플레이어가 방금 냈어도 빠지지 않는다. 멈출 수 있게 소리를 돌려준다 */
+  boss(key: SfxKey, o: BossSfx = {}): Vol | null {
+    if (!game || game.sound.mute || sfxLevel === 0) return null;
+    const now = performance.now();
+    const id = `boss:${key}`;
+    if (now - (lastPlayed.get(id) ?? -1e9) < (o.gap ?? 40)) return null;
+    lastPlayed.set(id, now);
+    if (!game.cache.audio.exists(`sfx-${key}`)) return null;
+    const def = audio.sfx[key];
+    const detune = (o.detune ?? 0) + (Math.random() * 2 - 1) * def.detune * 0.5;
+    const volume = def.volume * (o.vol ?? 1) * audio.sfxVolume * (sfxLevel / 100) * duckFor(key, now);
+    const s = game.sound.add(`sfx-${key}`) as Vol;
+    const end = () => {
+      bossVoices.delete(s);
+      if (s.manager) s.destroy();
+    };
+    s.once(Phaser.Sound.Events.COMPLETE, end);
+    s.once(Phaser.Sound.Events.STOP, end);
+    bossVoices.add(s);
+    s.play({ volume, detune, rate: sfxRate, seek: (o.skip ?? 0) * centsRate(o.detune ?? 0) * sfxRate });
+    if (o.rise && 'volumeNode' in s && s.volumeNode) {
+      const g = s.volumeNode.gain;
+      const t = (game.sound as Phaser.Sound.WebAudioSoundManager).context.currentTime;
+      g.setValueAtTime(volume * 0.3, t);
+      g.linearRampToValueAtTime(volume, t + o.rise / sfxRate);
+    }
+    return s;
+  },
+
+  /** 소리 시작부터 가장 큰 순간까지 걸리는 시간(초) */
+  lead(key: SfxKey, detune = 0): number {
+    return (PEAKS[key] ?? 0) / (centsRate(detune) * sfxRate);
+  },
+
+  /** 보스 소리를 서서히 끈다. s를 주면 그 소리만, 없으면 전부 (보스 처치) */
+  bossStop(s?: Vol | null, ms = 150): void {
+    for (const v of s ? [s] : [...bossVoices]) if (bossVoices.has(v)) fade(v, v.volume, 0, ms, () => v.stop());
   },
 
   /** 배경음악 교체 (교차 페이드). null이면 끈다 */

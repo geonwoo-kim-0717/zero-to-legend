@@ -387,7 +387,8 @@
     "ringExtra": 24,
     "ringJitter": 40,
     "despawnDistance": 700,
-    "maxEnemies": 600
+    "maxEnemies": 600,
+    "duringBoss": false
   },
   "zoneCurve": {
     "note": "2·3챕터 일반 적 체력: 레벨이 이어지므로 직전 챕터 끝 체력 배율의 carry배에서 시작해 len초(챕터 보스 시각) 동안 (1+growth)배까지 오름. 1챕터는 hpCurve 그대로 (사용자 결정 11/29: 챕터에 들어갈 때 떨어지지 않게 끝 값 그대로(1.0배)에서 시작해 계속 오름. 예전 0.8배, growth 0.72 → 0.4)",
@@ -493,6 +494,7 @@
     }
   ],
   "raid": {
+    "bossQuiet": 60,
     "start": 264,
     "firstDelayMax": 40,
     "minGap": 40,

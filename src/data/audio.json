@@ -176,7 +176,7 @@
       "detune": 0
     },
     "bosscharge": {
-      "volume": 0.55,
+      "volume": 0.75,
       "minGap": 300,
       "detune": 0
     },
@@ -251,7 +251,7 @@
       "detune": 0
     },
     "trooperland": {
-      "volume": 0.95,
+      "volume": 0.45,
       "minGap": 80,
       "detune": 120
     },
@@ -261,6 +261,7 @@
       "detune": 150
     }
   },
+  "peaks": { "note": "소리 시작부터 가장 크게 들리는 순간까지(초). 보스 소리를 타격 순간에 맞출 때 쓴다 (Sound.lead)", "bosscharge": 0.47, "corescan": 0.36, "corecut": 0.17, "slash": 0.1 },
   "slowmoDuck": {
     "ms": 1500,
     "factor": 0.5
