@@ -197,6 +197,9 @@ type BasiliDef = {
 const GUN_PIVOT = [28, 42];
 const GUN_TILT = Phaser.Math.DegToRad(35);
 /** 바실리 동작 중 조준 그림(_aim)을 쓰는 단계 (새 그림이 오기 전 임시) */
+/** 보스별 돌진 소리·착지 소리 (tools/audio/boss_cut.py로 자른 조각). 없는 보스는 공통 소리를 쓴다 */
+const BOSS_AIM: Partial<Record<string, SfxKey>> = { midboss: 'kvcharge', boss: 'bscharge', midboss2: 'ggcharge' };
+const BOSS_LAND: Partial<Record<string, SfxKey>> = { midboss: 'kvslam', boss: 'bsstomp', boss2: 'xmland' };
 const BASILI_AIM = new Set(['gatling', 'call', 'stomp', 'stompRec', 'phaseShift', 'drop', 'sweepAim', 'sweep', 'mgAim', 'mg', 'plasma', 'missileFire']);
 /** 그레고르 패턴 (game.json bosses[].gregor) */
 /** XM-4 패턴 (game.json bosses[].xm4) */
@@ -7173,7 +7176,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         h.len = along;
         this.playSheet('fx_hook_hit', 3, cx, cy, 0.5, 0.5, 20, 13);
         this.shake(120, 0.01);
-        Sound.boss('trooperland');
+        Sound.boss('kvhook');
         this.bossPhase = 'hookPull';
         this.bossTimer = hk.pullTime;
         h.t = 0;
@@ -7212,7 +7215,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         if (sl) {
           this.bossPhase = 'slam';
           this.bossTimer = sl.recover;
-          this.slamLand(b, sl);
+          this.slamLand(b, sl, 'kvhookslam');
         } else {
           this.bossPhase = 'walk';
           this.bossTimer = def.walkTime;
@@ -7422,7 +7425,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
             this.bossLastAttack = this.elapsed;
             this.bossPhase = 'stomp';
             this.bossTimer = bz.stomp.lift;
-            Sound.boss('lungewarn');
           } else if (act === 'call') {
             this.bossPhase = 'call';
             this.bossTimer = bz.call.gesture;
@@ -7472,8 +7474,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
           // 반동도 같은 발사에 한 번 (몸이 뒤로 밀렸다가 돌아옴)
           this.basiliKick = 1;
           if (!this.textures.exists('fx_boss_muzzle')) this.burst(mx, my, 0xfff23a, 2);
-          // 두 녹음을 번갈아 써서 연사가 기계음처럼 들리지 않게 한다
-          Sound.boss(this.gatAcc % 2 ? 'basiligun' : 'basiligun2');
+          // 연사 소리는 첫 발에 한 번 켜고, 사격이 끝나거나 끊기면 멈춘다
+          if (this.gatAcc === 1) this.bossHold(this.gatFocus ? 'bsgun2' : 'bsgun');
         }
         // 총구 불꽃 (화염 그림이 없을 때만 도형으로)
         if (!this.textures.exists('fx_boss_muzzle')) this.fx.fillStyle(0xfff23a, 0.5 + Math.random() * 0.4).fillCircle(mx, my, 3 + Math.random() * 2);
@@ -7528,7 +7530,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           for (let i = 0; i < Math.min(bz.p2.stompRings, offs.length); i++) {
             const delay = RF ? (RF.delayFrames?.[i] ?? 0) / RF.fps : i * bz.p2.ringGap;
             this.stompRings.push({ x: footX + offs[i] * ringDir, y: b.y, t: -delay, hit: false });
-            if (delay > 0) this.bossCue('explode', delay, { detune: -350 });
+            if (delay > 0) this.bossCue('bsstomp', delay, { vol: 0.8 });
           }
         } else this.stompRings.push({ x: footX, y: b.y, t: 0, hit: false });
         this.shake(260, 0.016);
@@ -7857,7 +7859,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
         c.img?.setPosition(c.x, c.y + CONTAINER_FOOT).setDepth(9.5);
         this.playSheet('fx_land_dust', 18, c.x, c.y + 4, 56 / 112, 30 / 40, 14, 9.5);
         this.shake(140, 0.01);
-        Sound.boss('explode', { vol: 1.2, detune: -200 });
+        // 0.15초 간격으로 이어 떨어지는 상자들은 한 덩어리 소리로
+        Sound.boss('ggdrop', { gap: 600 });
       }
     }
     // 떨어진 컨테이너는 잠깐 남았다가 흐려지며 사라짐 (막지는 않음)
@@ -7983,8 +7986,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
       o.k = 0;
       o.fx = palm.x;
       o.fy = palm.y;
-      // 날아가 떨어지는 순간에 가장 크게
-      this.bossCue('bosswind', Math.hypot(o.tx - o.fx, o.ty - o.fy) / S.speed);
     }
     if (o.k < 1) {
       const L = Math.hypot(o.tx - o.fx, o.ty - o.fy) || 1;
@@ -8014,7 +8015,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.playSheet('fx_land_dust', 18, x, y + 4, 56 / 112, 30 / 40, 14, 9.5);
         this.burst(x, y - 8, 0xffa040, 12);
         this.shake(160, 0.011);
-        Sound.boss('explode', { vol: 1.3, detune: -200 });
+        Sound.boss('ggcrash');
       }
       return false;
     }
@@ -8289,7 +8290,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.tweens.add({ targets: ring, scale: 1.2, alpha: 0, duration: 300, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
         }
         this.shake(120, 0.008);
-        Sound.boss('explode', { vol: 1.2 });
+        Sound.boss('xmblast');
       }
     }
     this.plasmaShells = this.plasmaShells.filter((s) => !s.hit);
@@ -8342,7 +8343,6 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const up = this.add.image(pod.x, pod.y, 'fx_boss2_missile', '12').setDepth(16).setVisible(false);
       this.tweens.add({ targets: up, x: pod.x + sx * 30, y: pod.y - 230, duration: 380, delay: i * W.step * 1000, ease: 'Quad.easeIn', onStart: () => up.setVisible(true), onUpdate: () => this.glow(up.x, up.y, 30, 0xff9a3a, 0.5), onComplete: () => up.destroy() });
     }
-    Sound.boss('enemyshot', { vol: 1.5 });
     Sound.boss('lungewarn');
   }
 
@@ -8583,7 +8583,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         this.playSheet('fx_boss_stomp_p2', 37, st.x, st.y, 0.5, 74 / 99, 20, 12.1);
         this.burst(st.x, st.y, 0xffa040, 10);
         this.shake(140, 0.01);
-        this.bossBoom(0.8);
+        this.bossBoom(1, 'xmstab');
       }
       if (this.bossTimer <= 0) toWalk();
       return true;
@@ -9130,7 +9130,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   /** 점프 내리찍기 착지: 범위 안이면 피해 + 밀려남, 충격파·흔들림 */
-  private slamLand(b: Enemy, sl: SlamDef): void {
+  private slamLand(b: Enemy, sl: SlamDef, sfx?: SfxKey): void {
     const p = this.player;
     // 바닥 범위는 납작한 타원(가로 radius, 세로 0.6배)
     const nx = (p.x - b.x) / sl.radius;
@@ -9154,7 +9154,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 코박: 불붙은 칼이 박힌 자리가 잠깐 탄다
     if (sl.fire) this.addBossFire(b.x + this.bossDir.x * 20, b.y + 10, sl.fire.r, 0, sl.fire.life, sl.fire.damage);
     this.shake(220, 0.014);
-    this.bossBoom();
+    this.bossBoom(1, sfx);
   }
 
   /** 분노한 코박의 마지막 내리찍기: 착지점에서 플레이어 쪽으로 불길이 차례로 솟는다 (바닥 예고 뒤) */
@@ -10443,11 +10443,13 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   /** 예약된 보스 소리 (t초 뒤 재생, 보스 시계로 잰다) */
-  private bossCues: { t: number; key: SfxKey; o: BossSfx }[] = [];
+  private bossCues: { t: number; key: SfxKey; o: BossSfx; hold?: boolean }[] = [];
   /** 마지막으로 소리를 처리한 보스 동작 */
   private sfxPhase = '';
   /** 동작이 이어지는 동안만 나는 소리 (전자석 등) */
   private bossHum: Vol | null = null;
+  /** 이 동작들로 넘어가도 위 소리를 끊지 않는다 (예고 → 돌진 → 걷기처럼 한 조각으로 이어지는 소리) */
+  private bossHumKeep: BossPhase[] = [];
 
   /** hitIn초 뒤에 소리가 가장 커지게 예약한다. 남은 시간이 모자라면 소리의 앞부분을 건너뛴다 */
   private bossCue(key: SfxKey, hitIn: number, o: BossSfx = {}): void {
@@ -10456,39 +10458,79 @@ export class GameScene extends Phaser.Scene implements GameContext {
     else Sound.boss(key, { ...o, skip: lead - Math.max(0, hitIn) });
   }
 
+  /** 동작에 묶인 긴 소리: hitIn초 뒤에 peaks 순간이 오게 틀고, keep에 없는 동작으로 바뀌면(빈틈 등) 끊는다 */
+  private bossHold(key: SfxKey, hitIn = 0, keep: BossPhase[] = []): void {
+    const wait = hitIn - Sound.lead(key);
+    this.bossHumKeep = keep;
+    if (wait > 0) this.bossCues.push({ t: wait, key, o: {}, hold: true });
+    else this.bossHum = Sound.boss(key, { skip: -wait });
+  }
+
+  private dropHold(): void {
+    if (this.bossHum) Sound.bossStop(this.bossHum);
+    this.bossHum = null;
+    this.bossHumKeep = [];
+    this.bossCues = this.bossCues.filter((c) => !c.hold);
+  }
+
   private clearBossSfx(): void {
+    this.bossHumKeep = [];
     this.bossCues = [];
     this.sfxPhase = '';
     this.bossHum = null;
     Sound.bossStop();
   }
 
-  /** 보스 착지·발구르기: 폭발음을 낮추고 쿵 소리를 겹쳐 수류탄과 구분한다 */
-  private bossBoom(k = 1): void {
+  /** 보스 착지·발구르기: 보스별 소리(BOSS_LAND)나 key. 없으면 폭발음을 낮추고 쿵 소리를 겹친다 */
+  private bossBoom(k = 1, key: SfxKey | undefined = BOSS_LAND[this.boss?.id ?? '']): void {
+    if (key) {
+      Sound.boss(key, { vol: k });
+      return;
+    }
     Sound.boss('explode', { vol: 1.3 * k, detune: -350 });
     Sound.boss('trooperland', { vol: 0.8 * k });
   }
 
   /** 보스 소리 한 프레임: 예약된 소리를 내고, 동작이 바뀌면 그 동작의 예고음을 낸다 */
   private updateBossSfx(def: BossDef, dt: number): void {
-    for (const c of this.bossCues) if ((c.t -= dt) <= 0) Sound.boss(c.key, c.o);
+    for (const c of this.bossCues) {
+      if ((c.t -= dt) > 0) continue;
+      const v = Sound.boss(c.key, c.o);
+      if (c.hold) this.bossHum = v;
+    }
     this.bossCues = this.bossCues.filter((c) => c.t > 0);
     const ph = this.bossPhase;
     const was = this.sfxPhase;
     if (ph === was) return;
     this.sfxPhase = ph;
-    if (this.bossHum) Sound.bossStop(this.bossHum);
-    this.bossHum = null;
+    if (!this.bossHumKeep.includes(ph)) this.dropHold();
+    if (was === 'phaseShift') Sound.boss('bsburst');
+    const id = this.boss!.id;
     const T = this.bossTimer;
     const rage = this.bossEnraged ? ((def as { enrage?: EnrageDef }).enrage?.mul ?? 1) : 1;
-    const D = def as { gregor?: GregorDef; android?: AndroidDef; xm4?: Xm4Def };
+    const D = def as { basili?: BasiliDef; gregor?: GregorDef; android?: AndroidDef };
     const warn = () => Sound.boss('lungewarn', { gap: 100 });
-    if (ph === 'aim' || ph === 'magnetAim' || ph === 'clones') {
+    if (ph === 'aim' && BOSS_AIM[id]) {
+      // 예고부터 돌진 끝까지 한 조각. 그레고르 것은 앞이 조용해 예고음을 함께 낸다
+      if (id === 'midboss2') warn();
+      this.bossHold(BOSS_AIM[id]!, T, ['charge', 'chargeEnd', 'walk']);
+    } else if (ph === 'aim' || ph === 'clones') {
       // 예고음 뒤 힘을 모으는 소리가 출발 순간에 가장 커진다
       warn();
       this.bossCue('bosswind', T);
-    } else if (ph === 'lower' || (ph === 'leap' && was !== 'lower') || ph === 'hookAim' || ph === 'call') warn();
-    else if (ph === 'air') this.bossCue('bosswind', T);
+    } else if (ph === 'magnetAim') {
+      warn();
+      this.bossHold('ggmagnet', T, ['magnet']);
+    } else if (ph === 'lower' || (ph === 'leap' && was !== 'lower')) this.bossHold(id === 'boss2' ? 'xmjump' : 'kvleap', 0, ['leap', 'air']);
+    else if (ph === 'hookAim') {
+      warn();
+      this.bossHold('kvchain', T, ['hookFly']);
+    } else if (ph === 'call') warn();
+    else if (ph === 'stomp') this.bossHold('bsstompup');
+    else if (ph === 'gatling' && D.basili) {
+      if (this.gatFocus) Sound.boss('bsaim');
+      else this.bossCue('bsspin', D.basili.gatling.spin);
+    }
     else if (ph === 'tpAir') this.bossCue('slash', T, { vol: 1.6 });
     else if (ph === 'flashWarn') {
       // 얼굴에서 섬광이 터지는 순간에 맞춘다
@@ -10496,12 +10538,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.bossCue('bosswind', at);
       this.bossCue('whiteflash', at);
     }
-    else if (ph === 'throw') this.bossCue('slash', T * 0.55, { vol: 1.4 });
+    else if (ph === 'throw') Sound.boss('ggthrow');
     else if (ph === 'drop' && D.gregor) this.bossCue('bosswind', D.gregor.drop.warn / rage);
-    else if (ph === 'block' && D.xm4) this.bossCue('bosswind', D.xm4.block.warn);
-    else if (ph === 'sweep') this.bossHum = Sound.boss('palmlaser');
-    // 당기는 2초 동안 울리다가 끝나면 끊는다
-    else if (ph === 'magnet') this.bossHum = Sound.boss('magnetpull');
+    // 미사일이 줄지어 솟고 떨어지는 동안의 굉음
+    else if (ph === 'block') this.bossHold('xmwall', 0, ['plasma', 'walk']);
+    else if (ph === 'sweep') this.bossHold('ggsweep');
   }
 
   private updateBoss(dt: number): void {
@@ -10539,9 +10580,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (bz2) {
         this.bossPhase = 'phaseShift';
         this.bossTimer = bz2.phaseShift;
-        // 외투가 찢어지는 동안 커지는 울림 (클로즈업을 넘기면 끊긴다)
+        // 외투가 찢어지는 소리 (클로즈업을 넘기면 끊긴다). 끝나는 순간은 updateBossSfx의 bsburst
         this.sfxPhase = 'phaseShift';
-        this.bossHum = Sound.boss('phaseshift');
+        this.dropHold();
+        this.bossHold('bsphase');
         // 전환 동작(코트 찢기)을 클로즈업으로 보여 준 뒤 대사
         const cd = (def as { cine?: CineDef }).cine;
         if (cd?.p2) this.startCine(b, cd.p2, bz2.phaseShift);
@@ -10742,7 +10784,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
           this.bossTimer = sl.recover;
           b.x = this.bossTo.x;
           b.y = this.bossTo.y;
-          this.slamLand(b, sl);
+          this.slamLand(b, sl, this.bossEnraged && sl.rage && this.slamChain >= sl.rage.count ? 'kvslam2' : undefined);
           // 분노 전용: 마지막 내리찍기 뒤 플레이어 쪽으로 불길이 뻗는다. 그 앞의 착지는 짧게 끝나고 다시 뛴다
           if (this.bossEnraged && sl.rage) {
             if (this.slamChain < sl.rage.count) this.bossTimer = sl.rage.gap;

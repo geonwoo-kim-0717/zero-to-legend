@@ -4,7 +4,6 @@
 가장 큰 순간(초)은 audio.json peaks와 같아야 한다: 자르는 자리를 바꾸면 출력된 값으로 peaks도 고친다.
 """
 import sys, subprocess, numpy as np
-from scipy.signal import butter, sosfilt
 
 I, O = sys.argv[1:3]
 SR = 44100
@@ -36,15 +35,5 @@ def save(name, x, a=.006, b=.1):
 # 돌진·점프 힘 모으기: 바람처럼 차오르다가 0.6초에 쿵 하고 터진다
 x = load('gravity_implosion_2', 1.16, 2.1)
 save('bosswind', env(x, [(0, .15), (.45, .8), (.59, 1), (.6, 1.25), (.7, 1), (.94, .5)]), b=.25)
-# 전자석이 당기는 동안: 전기 울림에 낮은 전원음을 깐다
-x = load('emp_burst_3', .3, 2.7)
-t = np.arange(len(x)) / SR
-hum = np.sign(np.sin(2 * np.pi * 110 * t)) * .5 + np.sin(2 * np.pi * 220 * t) * .4
-hum = sosfilt(butter(2, 900, 'low', fs=SR, output='sos'), hum) * (1 + .25 * np.sin(2 * np.pi * 11 * t)) / 1.25
-save('magnetpull', x + hum * .45 * np.minimum(1, t / .25), b=.25)
-# 손바닥 레이저: 1초 동안 이어지는 지짐
-save('palmlaser', load('laser_slice_2', .45, 1.52), b=.14)
 # 화면을 덮는 섬광: 0.2초 차오르고 번쩍
 save('whiteflash', env(load('emp_burst_2', .45, 1.27), [(0, .3), (.2, 1), (.82, 1)]), b=.3)
-# 바실리 외투가 찢어지는 전환: 낮은 울림이 3초 동안 커진다
-save('phaseshift', env(load('gravity_implosion_1', 1.7, 5.15), [(0, .7), (2.6, .9), (3.0, 1), (3.45, 1)]), a=.05, b=.35)

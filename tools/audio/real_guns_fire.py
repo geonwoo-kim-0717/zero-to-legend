@@ -1,6 +1,6 @@
 """보스 총소리·불길 소리 (CC0 실제 녹음을 잘라 씀). usage: real_guns_fire.py <AK-47 wav 폴더> <장작 wav> <public/audio/sfx>
 
-총: The Free Firearm Sound Library (CC0) https://opengameart.org/content/the-free-firearm-sound-library 의 AK-47 C_28P·C_31P
+총: The Free Firearm Sound Library (CC0) https://opengameart.org/content/the-free-firearm-sound-library 의 AK-47 C_31P
 불: Fireplace Sound loop (StarNinjas, CC0) https://opengameart.org/content/fireplace-sound-loop
 """
 import sys, subprocess, numpy as np
@@ -47,9 +47,6 @@ def shot(f, near, pitch, dur, tail, low, crack, squash):
     return y * np.where(t < .035, 1, np.exp(-(t - .035) / tail))
 
 
-# 바실리 개틀링: 묵직한 실총. 두 발을 번갈아 써서 기계음처럼 들리지 않게 한다
-save('basiligun', shot('AK-47_C_28P', 3.26, .84, .32, .075, .8, .5, .6), 1.8)
-save('basiligun2', shot('AK-47_C_28P', 9.15, .84, .32, .075, .8, .5, .6), 1.8)
 # XM-4 기관총: 더 짧고 날카롭게
 save('xmgun', shot('AK-47_C_31P', .35, 1.02, .28, .065, .3, .8, .68), 1.7)
 save('xmgun2', shot('AK-47_C_31P', 4.42, 1.02, .28, .065, .3, .8, .68), 1.7)

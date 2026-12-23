@@ -175,16 +175,6 @@
       "minGap": 500,
       "detune": 0
     },
-    "basiligun": {
-      "volume": 0.42,
-      "minGap": 40,
-      "detune": 120
-    },
-    "basiligun2": {
-      "volume": 0.42,
-      "minGap": 40,
-      "detune": 120
-    },
     "xmgun": {
       "volume": 0.6,
       "minGap": 40,
@@ -200,29 +190,149 @@
       "minGap": 300,
       "detune": 60
     },
+    "kvcharge": {
+      "volume": 0.41,
+      "minGap": 40,
+      "detune": 60
+    },
+    "kvleap": {
+      "volume": 0.34,
+      "minGap": 40,
+      "detune": 60
+    },
+    "kvslam": {
+      "volume": 0.66,
+      "minGap": 40,
+      "detune": 60
+    },
+    "kvchain": {
+      "volume": 0.76,
+      "minGap": 40,
+      "detune": 60
+    },
+    "kvhook": {
+      "volume": 0.42,
+      "minGap": 40,
+      "detune": 60
+    },
+    "kvhookslam": {
+      "volume": 0.71,
+      "minGap": 40,
+      "detune": 60
+    },
+    "kvslam2": {
+      "volume": 0.67,
+      "minGap": 40,
+      "detune": 60
+    },
+    "bscharge": {
+      "volume": 0.53,
+      "minGap": 40,
+      "detune": 60
+    },
+    "bsspin": {
+      "volume": 0.34,
+      "minGap": 40,
+      "detune": 60
+    },
+    "bsgun": {
+      "volume": 0.49,
+      "minGap": 40,
+      "detune": 0
+    },
+    "bsstompup": {
+      "volume": 0.25,
+      "minGap": 40,
+      "detune": 60
+    },
+    "bsstomp": {
+      "volume": 0.59,
+      "minGap": 40,
+      "detune": 60
+    },
+    "bsphase": {
+      "volume": 0.5,
+      "minGap": 40,
+      "detune": 0
+    },
+    "bsburst": {
+      "volume": 0.69,
+      "minGap": 40,
+      "detune": 60
+    },
+    "bsaim": {
+      "volume": 0.4,
+      "minGap": 40,
+      "detune": 60
+    },
+    "ggcharge": {
+      "volume": 0.43,
+      "minGap": 40,
+      "detune": 60
+    },
+    "ggmagnet": {
+      "volume": 0.33,
+      "minGap": 40,
+      "detune": 60
+    },
+    "ggthrow": {
+      "volume": 0.48,
+      "minGap": 40,
+      "detune": 60
+    },
+    "ggcrash": {
+      "volume": 0.57,
+      "minGap": 40,
+      "detune": 60
+    },
+    "ggsweep": {
+      "volume": 0.42,
+      "minGap": 40,
+      "detune": 60
+    },
+    "ggdrop": {
+      "volume": 0.64,
+      "minGap": 40,
+      "detune": 60
+    },
+    "xmblast": {
+      "volume": 0.47,
+      "minGap": 40,
+      "detune": 60
+    },
+    "xmstab": {
+      "volume": 0.55,
+      "minGap": 40,
+      "detune": 60
+    },
+    "xmjump": {
+      "volume": 0.36,
+      "minGap": 40,
+      "detune": 60
+    },
+    "xmland": {
+      "volume": 0.76,
+      "minGap": 40,
+      "detune": 60
+    },
+    "xmwall": {
+      "volume": 0.27,
+      "minGap": 40,
+      "detune": 60
+    },
+    "bsgun2": {
+      "volume": 0.39,
+      "minGap": 40,
+      "detune": 0
+    },
     "bosswind": {
       "volume": 0.6,
       "minGap": 200,
       "detune": 60
     },
-    "magnetpull": {
-      "volume": 0.45,
-      "minGap": 300,
-      "detune": 0
-    },
-    "palmlaser": {
-      "volume": 0.4,
-      "minGap": 300,
-      "detune": 60
-    },
     "whiteflash": {
       "volume": 0.65,
       "minGap": 300,
-      "detune": 0
-    },
-    "phaseshift": {
-      "volume": 0.55,
-      "minGap": 1000,
       "detune": 0
     },
     "bosscharge": {
@@ -311,7 +421,7 @@
       "detune": 150
     }
   },
-  "peaks": { "note": "소리 시작부터 가장 크게 들리는 순간까지(초). 보스 소리를 타격 순간에 맞출 때 쓴다 (Sound.lead)", "bosswind": 0.62, "whiteflash": 0.21, "corescan": 0.36, "corecut": 0.17, "slash": 0.1 },
+  "peaks": { "note": "소리 시작부터 가장 크게 들리는 순간까지(초). 보스 소리를 타격 순간에 맞출 때 쓴다 (Sound.lead)", "bosswind": 0.62, "kvcharge": 0.617, "kvchain": 0.62, "bscharge": 0.84, "bsspin": 0.27, "ggcharge": 0.73, "ggmagnet": 0.95, "whiteflash": 0.21, "corescan": 0.36, "corecut": 0.17, "slash": 0.1 },
   "slowmoDuck": {
     "ms": 1500,
     "factor": 0.5
