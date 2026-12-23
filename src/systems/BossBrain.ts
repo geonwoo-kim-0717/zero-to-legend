@@ -300,3 +300,52 @@ export function pickXm4(s: Xm4Sense): { act: Xm4Act; scores: Record<Xm4Act, numb
   const act = pickMixed(scores, s.current, undefined, cb.length > 0, ['mg', 'plasma', 'missile', 'jump', 'stab', 'block'] as const);
   return { act, scores };
 }
+
+// ─── 아르코난 코어(3챕터 최종 보스) ───
+export type CoreAct = 'walk' | 'grav' | 'emp' | 'scan' | 'cut' | 'needle' | 'hunt';
+
+export interface CoreSense {
+  d: number;
+  playerHp: number;
+  moving: number;
+  fleeing: number;
+  /** 플레이어가 대시를 막 썼거나 EMP로 잠겼는지 */
+  dashSpent: boolean;
+  sinceAttack: number;
+  sinceEmp: number;
+  /** 지난 드론 사출 뒤 지난 시간 (드론이 아직 나가 있으면 0) */
+  sinceHunt: number;
+  p2: boolean;
+  /** 지난번에 쓴 스킬 (같은 스킬 연속 억제) */
+  last: string;
+  current: CoreAct;
+  combo?: string[];
+}
+
+export function pickCore(s: CoreSense): { act: CoreAct; scores: Record<CoreAct, number> } {
+  const Z = B.core;
+  const R = Z.range;
+  const ready = ramp(s.sinceAttack, B.minGap, s.p2 ? B.maxGap2 : B.maxGap);
+  const finish = clamp01(1 - s.playerHp) ** 1.5;
+  const opening = Math.max(1 - s.moving, s.dashSpent ? 1 : 0);
+  // 고열 커터: 바짝 붙으면 받아친다
+  const cut = band(s.d, 0, R.cutMax, R.soft) * ready * (0.85 + 0.15 * finish) * Z.w.cut;
+  // 중력장: 어디서든, 멈춰 있거나 대시를 쓴 뒤면 더
+  const grav = band(s.d, 0, R.gravMax, R.soft * 2) * ready * (0.7 + 0.3 * opening) * Z.w.grav;
+  // EMP: 고리가 닿는 거리에서 가끔. 대시가 남아 있을수록 빼앗으려 한다
+  const emp = band(s.d, R.empMin, R.empMax, R.soft) * ready * ramp(s.sinceEmp, Z.empMin, Z.empMax) * (0.75 + 0.25 * (s.dashSpent ? 0 : 1)) * Z.w.emp;
+  // 스캔라인: 중간 거리부터, 움직이는 상대에게도
+  const scan = ramp(s.d, R.scanMin - R.soft, R.scanMin + R.soft) * ready * (0.8 + 0.2 * s.moving) * Z.w.scan;
+  // 락온 니들: 멀리서, 도망치거나 멈춰 있을 때
+  const needle = ramp(s.d, R.needleMin - R.soft, R.needleMin + R.soft) * ready * (0.7 + 0.3 * Math.max(opening, s.fleeing)) * Z.w.needle;
+  // 헌터 드론: 드론이 어깨에 있고 한동안 안 썼으면
+  const hunt = ready * ramp(s.sinceHunt, Z.huntMin, Z.huntMax) * Z.w.hunt;
+  const cb = s.combo ?? [];
+  const walk = (cb.length ? B.combo.walk : B.walkBase + B.walkIdle * (1 - ready)) * B.w.walk;
+  const scores: Record<CoreAct, number> = { walk: clamp01(walk), grav: clamp01(grav), emp: clamp01(emp), scan: clamp01(scan), cut: clamp01(cut), needle: clamp01(needle), hunt: clamp01(hunt) };
+  const C = s.p2 ? B.combo.weight2 : B.combo.weight;
+  const CR = B.combo.range.core as Record<string, number[]>;
+  for (const a of cb as CoreAct[]) if (CR[a]) scores[a] = clamp01(Math.max(scores[a], band(s.d, CR[a][0], CR[a][1], B.combo.range.soft) * C));
+  const act = pickMixed(scores, s.current, s.last, cb.length > 0, ['grav', 'emp', 'scan', 'cut', 'needle', 'hunt'] as const);
+  return { act, scores };
+}

@@ -6,6 +6,7 @@ import { Ads } from '../systems/Ads';
 import enemies from '../data/enemies.json';
 import zeroRig from '../data/zero_rig.json';
 import girlRig from '../data/girl_rig.json';
+import coreRig from '../data/core_rig.json';
 // src/assets/*.png 를 모두 data URI로 포함하고, 파일 이름을 텍스처 키로 쓴다
 const PNGS = import.meta.glob('../assets/*.png', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
 const PIXEL_ART: [string, string][] = Object.entries(PNGS).map(([path, url]) => [path.split('/').pop()!.replace('.png', ''), url]);
@@ -28,6 +29,13 @@ async function loadRig(scene: Phaser.Scene): Promise<void> {
     } catch {
       /* 실패하면 예전 8방향 그림으로 그린다 */
     }
+  }
+  // 아르코난 코어: 보스는 엔진 조명을 받지 않아 노멀맵이 없다
+  try {
+    const t = scene.textures.addImage(coreRig.tex, await loadImg(RIG[`../assets/rig/${coreRig.tex}.png`]));
+    if (t) for (const [k, r] of Object.entries(coreRig.at as Record<string, number[]>)) t.add(k, 0, r[0], r[1], r[2], r[3]);
+  } catch {
+    /* 실패하면 예전 코어 그림으로 그린다 */
   }
 }
 function mirrored(img: HTMLImageElement, normal: boolean): HTMLCanvasElement {
@@ -127,6 +135,8 @@ function rimLight(img: HTMLImageElement): HTMLCanvasElement {
 
 /** 프레임 시트: [칸 너비, 칸 높이, 프레임 수, 열 수] */
 const SHEETS: Record<string, [number, number, number, number]> = {
+  // 코어 중력장: 0~7 끌어당기는 고리, 8~17 무너짐 (반지름 80px)
+  fx_core_grav: [176, 112, 18, 6],
   fx_ship_wash: [136, 120, 12, 4],
   fx_ship_wash_move: [136, 120, 12, 4],
   fx_ship_dust: [176, 40, 24, 3],

@@ -327,56 +327,30 @@
       "title": "스카이라인의 심장 아르코난 코어",
       "chargeSpeed": 260,
       "summon": "gunner",
-      "summonCount": 6,
+      "summonCount": 0,
       "summonEvery": 8,
       "rewardXp": 0,
-      "firstWalk": 4,
-      "walkTime": 5,
+      "firstWalk": 2,
+      "walkTime": 2,
       "aimTime": 1.0,
       "chargeTime": 0.6,
       "firstSummon": 5,
-      "cine": { "note": "클로즈업 연출: 꼭대기 코어 등장 intro, 2페이즈 방어벽 전개 뒤 p2. 확대 배율 zoom, 대사 한 줄 lineTime초, 말풍선 높이 lift. 그동안 세상 시간 정지", "intro": ["boss.intro.boss3.1", "boss.intro.boss3.2"], "p2": ["boss.p2.boss3"], "zoom": 1.5, "lineTime": 1.8, "lift": 30 },
-      "volley": {
-        "volleyEvery": 2.5,
-        "volleyCount": 16,
-        "bulletSpeed": 105,
-        "bulletDamage": 13
-      },
-      "phase2": {
-        "at": 0.5,
-        "chargeCount": 2,
-        "aimTime": 0.5,
-        "chargeTime": 0.55,
-        "chargeSpeed": 340,
-        "volleyEvery": 1.2,
-        "volleyCount": 22,
-        "bulletSpeed": 120,
-        "bulletDamage": 15,
-        "shield": 4
-      },
-      "arena": {
-        "w": 1120,
-        "h": 300
-      },
-      "summons": [
-        {
-          "id": "trooper_tank",
-          "count": 1
-        },
-        {
-          "id": "trooper_melee",
-          "count": 1
-        },
-        {
-          "id": "trooper_hacker",
-          "count": 1
-        },
-        {
-          "id": "trooper_sniper",
-          "count": 1
-        }
-      ],
-      "refill": true
+      "brain": "core",
+      "cine": { "note": "클로즈업 연출: 꼭대기 코어 등장 intro, 2페이즈 방어벽 전개 뒤 p2. 확대 배율 zoom, 대사 한 줄 lineTime초, 말풍선 높이 lift, 화면 가운데를 판정 중심에서 올리는 높이 focus. 그동안 세상 시간 정지", "intro": ["boss.intro.boss3.1", "boss.intro.boss3.2"], "p2": ["boss.p2.boss3"], "zoom": 1.3, "lineTime": 1.8, "lift": 68, "focus": 38 },
+      "phase2": { "note": "체력 at 아래에서 방어벽 shield초(무적). 돌진·탄막·소환은 쓰지 않는다 (12/22 사용자 결정)", "at": 0.5, "chargeCount": 1, "aimTime": 0.5, "chargeTime": 0.55, "chargeSpeed": 340, "shield": 4 },
+      "arena": { "w": 1120, "h": 300 },
+      "core": {
+        "note": "아르코난 코어 스킬 6종 (src/scenes/CoreBoss.ts). 거리는 px, 시간은 초, 바닥 원은 세로 0.62배로 눌림. turn 상체 회전(도/초), footOff 판정 중심에서 발까지",
+        "turn": 110,
+        "footOff": 40,
+        "ground": 0.62,
+        "grav": { "note": "중력장: 발밑 구덩이가 warn초(연속은 warnNext) 뒤 무너진다. pull 끌어당기는 힘(처음→끝, px/초). chain [체력 비율 이하, 연속 횟수]. big번 이상이면 끝난 뒤 빈틈(grav3)", "cast": 0.7, "radius": 72, "warn": 1.2, "warnNext": 0.8, "gap": 0.15, "pull": [15, 60], "damage": 24, "end": 0.5, "chain": [[1, 1], [0.8, 2], [0.5, 3], [0.38, 4], [0.26, 5], [0.12, 8]], "big": 3 },
+        "emp": { "note": "EMP: inner 안쪽은 안전한 도넛 파동이 outer까지 speed로 퍼진다. 맞으면 대시·OS lockDash초, 무기 lockWeapon초 잠금 (사용자 결정 3 / 1.5)", "cast": 1.1, "inner": 84, "outer": 210, "speed": 190, "width": 14, "damage": 10, "lockDash": 3, "lockWeapon": 1.5, "end": 0.5, "p2": { "waves": 2, "gap": 0.8, "outer": 260 } },
+        "scan": { "note": "스캔라인: 가로·세로 조준선이 번갈아 따라오다 lock초 전에 멈추고 warn초에 절단. width는 선 반폭", "cast": 0.6, "warn": 1.05, "lock": 0.35, "gap": 0.6, "width": 9, "damage": 22, "end": 0.45, "lines": 2, "p2": { "lines": 4, "gap": 0.45 } },
+        "cut": { "note": "고열 커터: wind초 예고 뒤 앞쪽 arc도를 swing초에 휩쓴다. lunge만큼 파고들고 맞으면 knock만큼 밀림", "wind": 0.8, "swing": 0.24, "end": 0.7, "radius": 124, "inner": 18, "arc": 190, "lunge": 34, "damage": 26, "knock": 24 },
+        "needle": { "note": "락온 니들: 조준점이 track초(연속은 trackNext) 따라오다 멈추고 lock초 뒤 관통 저격. turn은 따라오는 빠르기", "track": 1.1, "trackNext": 0.6, "lock": 0.35, "turn": 5, "length": 900, "width": 7, "damage": 24, "end": 0.5, "shots": 1, "p2": { "shots": 2 } },
+        "hunt": { "note": "미니 헌터 드론 2대: 플레이어 곁 orbit에서 돌다 every초마다 warn초 예고 뒤 reach 안을 지진다. zaps번 쏘고 어깨로 돌아온다. 맞으면 slowTime초 동안 이동 속도 ×slow", "cast": 0.5, "speed": 150, "orbit": 62, "warn": 0.5, "every": 1.9, "zaps": 3, "reach": 44, "damage": 6, "slow": 0.6, "slowTime": 0.8, "p2": { "every": 1.4 } }
+      }
     }
   ],
   "hpCurve": [[0, 1], [48, 1.05], [96, 1.1], [120, 1.13], [168, 1.4], [216, 1.75], [264, 2.15], [312, 2.6], [360, 3.1], [408, 3.65], [456, 4.2], [480, 4.45]],
@@ -769,12 +743,13 @@
       "weight": 0.6,
       "weight2": 0.9,
       "walk": 0.5,
-      "range": { "soft": 30, "kovac": { "charge": [0, 190], "slam": [190, 2000], "hook": [80, 260] }, "basili": { "stomp": [0, 160], "gatling": [60, 400] }, "gregor": { "drop": [0, 2000], "sweep": [0, 230], "magnet": [70, 300] }, "android": { "dash": [0, 260], "tp": [0, 2000] }, "xm4": { "mg": [0, 220], "plasma": [0, 2000], "jump": [60, 2000], "missile": [100, 2000] } },
+      "range": { "soft": 30, "kovac": { "charge": [0, 190], "slam": [190, 2000], "hook": [80, 260] }, "basili": { "stomp": [0, 160], "gatling": [60, 400] }, "gregor": { "drop": [0, 2000], "sweep": [0, 230], "magnet": [70, 300] }, "android": { "dash": [0, 260], "tp": [0, 2000] }, "xm4": { "mg": [0, 220], "plasma": [0, 2000], "jump": [60, 2000], "missile": [100, 2000] }, "core": { "grav": [0, 400], "emp": [60, 230], "scan": [80, 2000], "cut": [0, 130], "needle": [110, 2000] } },
       "kovac": { "hookMiss": ["charge", "slam"], "slam": ["hook"] },
       "basili": { "charge": ["stomp"], "stomp": ["gatling"] },
       "gregor": { "sweepMiss": ["drop"], "charge": ["sweep"], "magnet": ["sweep"], "drop": ["magnet"] },
       "android": { "flash": ["dash"], "clones": ["dash", "tp"], "tpMiss": ["dash"] },
       "xm4": { "jump": ["mg", "plasma", "missile"], "mg": ["plasma", "jump", "missile"], "plasma": ["jump", "mg", "missile"], "missile": ["mg", "plasma", "jump"] },
+      "core": { "emp": ["needle", "cut", "scan"], "scan": ["needle"], "cut": ["emp", "grav"], "hunt": ["grav", "scan", "needle"], "grav": ["scan"] },
       "maxChain": { "xm4": 3 }
     },
     "range": { "chargeMax": 190, "hookMin": 90, "hookMax": 240, "slamMin": 130, "soft": 40 },
@@ -801,6 +776,12 @@
       "blockMin": 9,
       "blockMax": 13,
       "repeat": 0.7
+    },
+    "core": {
+      "note": "아르코난 코어 점수 AI: 고열 커터 0~cutMax, 중력장 0~gravMax, EMP empMin~empMax(지난 EMP 뒤 empMin~empMax초에 걸쳐 준비), 스캔라인 scanMin부터, 락온 니들 needleMin부터(soft만큼 부드럽게), 헌터 드론은 지난 사출 뒤 huntMin~huntMax초",
+      "range": { "cutMax": 110, "gravMax": 340, "empMin": 70, "empMax": 210, "scanMin": 110, "needleMin": 150, "soft": 40 },
+      "empMin": 8, "empMax": 14, "huntMin": 12, "huntMax": 18,
+      "w": { "grav": 0.85, "emp": 1, "scan": 0.85, "cut": 1, "needle": 0.85, "hunt": 0.8 }
     },
     "basili": {
       "note": "바실리 점수 AI: 개틀링 gatlingMin~gatlingMax, 박치기 0~chargeMax, 발구르기 0~stompMax(soft만큼 부드럽게). 호출은 호위가 모두 죽었을 때 지난 호출 뒤 callMin~callMax초. repeat: 방금 쓴 공격 점수 배율(같은 공격 연속 억제)",
@@ -830,13 +811,14 @@
     "boss": { "near": 0, "far": 200, "press": 0.85, "back": 0, "strafe": 0.3, "mul": 1, "flip": [2, 3.5], "guard": { "near": 150, "press": 0.2, "back": 0.6, "strafe": 0.6 } },
     "midboss2": { "near": 0, "far": 120, "press": 0.9, "back": 0, "strafe": 0.35, "mul": 1.1, "flip": [2, 4] },
     "boss2": { "near": 110, "far": 180, "press": 0.3, "back": 0.6, "strafe": 0.9, "mul": 1, "flip": [1.8, 3.2] },
-    "midboss3": { "near": 90, "far": 230, "press": 0.3, "back": 0.4, "strafe": 1, "mul": 1.4, "flip": [0.7, 1.5] }
+    "midboss3": { "near": 90, "far": 230, "press": 0.3, "back": 0.4, "strafe": 1, "mul": 1.4, "flip": [0.7, 1.5] },
+    "boss3": { "near": 0, "far": 190, "press": 0.55, "back": 0, "strafe": 0.55, "mul": 1.25, "flip": [2.5, 4.5] }
   },
   "bossStagger": {
     "note": "큰 공격이 빗나가면 빈틈: act[보스 id][공격]초 동안 멈추고 받는 피해 ×mul. 맞혔으면 빈틈 없이 콤보로 이어진다. 빈틈이 난 공격 뒤에는 콤보가 열리지 않음. always에 적은 공격은 맞혔어도 빈틈이 난다",
     "mul": 1.2,
-    "always": ["focus", "tp3"],
-    "act": { "midboss": { "charge": 0.7, "slam": 1 }, "boss": { "charge": 1, "focus": 1.5 }, "midboss2": { "charge": 0.8, "throw": 0.9 }, "boss2": { "jump": 1 }, "midboss3": { "dash": 0.8, "tp3": 1.5 } }
+    "always": ["focus", "tp3", "grav3"],
+    "act": { "midboss": { "charge": 0.7, "slam": 1 }, "boss": { "charge": 1, "focus": 1.5 }, "midboss2": { "charge": 0.8, "throw": 0.9 }, "boss2": { "jump": 1 }, "midboss3": { "dash": 0.8, "tp3": 1.5 }, "boss3": { "cut": 1, "needle": 0.7, "grav3": 1.6 } }
   },
   "bossArrow": { "note": "보스 돌진 예고 홀로그램 화살표: 길이는 실제 돌진 거리. alpha(여기에 bossMarkAlpha를 곱함), color 바탕·edge 테두리 색, width 띠 굵기, head 화살촉 길이(px)", "alpha": 0.6, "color": "0xff2a3a", "edge": "0xffa8b0", "width": 10, "head": 20 },
   "cityNote": "1챕터 도시 시안 (사용자 결정): 도로망·구조물 배치 규칙(src/systems/CityMap.ts), 구조물이 플레이어·적·탄을 막음. 엔진 조명(노멀맵)은 바닥·도로·구조물에만, 빛은 총·미사일·폭발·간판. ambient = 빛이 없는 곳의 밝기 (사용자 결정: 너무 어두워 바닥 빛과 끊겨 보여 #5c5a78 → #7c7a96), stationTint = 가게 컨테이너 몸체 밝기 (조명을 안 받으므로 앞 바닥 빛과 어울리게 바탕보다 조금 밝게)",

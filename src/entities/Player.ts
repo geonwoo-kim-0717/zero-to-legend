@@ -68,6 +68,13 @@ export class Player {
   sinceDash = 99;
   /** 해커에게 해킹당한 남은 시간: 느려지고 대시를 못 씀 */
   hackT = 0;
+  /** 아르코난 코어 EMP: 대시·OS가 잠긴 시간, 무기가 잠긴 시간, 잠금 전체 길이(표시용) */
+  empDashT = 0;
+  empGunT = 0;
+  empMax = 1;
+  /** 헌터 드론 테이저: 느려진 시간과 이동 속도 배율 */
+  zapT = 0;
+  zapMul = 1;
   /** 순간 재부팅 쉴드: 남은 흡수량과 남은 시간 */
   shield = 0;
   shieldT = 0;
@@ -322,7 +329,7 @@ export class Player {
   }
 
   tryDash(): boolean {
-    if (this.dashCd > 0 || this.hackT > 0) return false;
+    if (this.dashCd > 0 || this.hackT > 0 || this.empDashT > 0) return false;
     this.dashTime = PLAYER.dashTime;
     this.dashCd = this.dashCooldownMax;
     this.sinceDash = 0;
@@ -351,6 +358,9 @@ export class Player {
     this.dashTime = Math.max(0, this.dashTime - dt);
     this.sinceDash += dt;
     this.hackT = Math.max(0, this.hackT - dt);
+    this.empDashT = Math.max(0, this.empDashT - dt);
+    this.empGunT = Math.max(0, this.empGunT - dt);
+    this.zapT = Math.max(0, this.zapT - dt);
     this.shieldT = Math.max(0, this.shieldT - dt);
     this.cloakT = Math.max(0, this.cloakT - dt);
     if (this.shieldT <= 0) this.shield = 0;

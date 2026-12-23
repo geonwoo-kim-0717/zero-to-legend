@@ -16,7 +16,8 @@ import { SpatialGrid } from '../systems/SpatialGrid';
 import { Spawner, hpScaleAt } from '../systems/Spawner';
 import { MagnetWarp } from '../systems/MagnetWarp';
 import { SilhouetteShade } from '../systems/SilhouetteShade';
-import { pickBoss, pickBasili, pickGregor, pickXm4, pickAndroid, type AndroidAct, type BossAct, type BasiliAct, type GregorAct, type Xm4Act } from '../systems/BossBrain';
+import { CoreBoss, type CoreDef, type CoreSkill } from './CoreBoss';
+import { pickBoss, pickBasili, pickGregor, pickXm4, pickAndroid, pickCore, type CoreAct, type AndroidAct, type BossAct, type BasiliAct, type GregorAct, type Xm4Act } from '../systems/BossBrain';
 import { InputController, type SubUse } from '../systems/InputController';
 import { createWeapon, WEAPON_IDS, type WeaponBase, type WeaponId } from '../weapons';
 import { groundFireFor, weaponSlot } from '../weapons/WeaponBase';
@@ -134,7 +135,7 @@ const GREGOR_CALL_TIME = 0.8;
 const SCORCH_GAP = 0.012;
 /** 그레고르 돌진 달리기 반복(dash 4~11) 초당 장 수 */
 const GREGOR_RUN_FPS = 8;
-type BossPhase = 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpIn' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst' | 'chargeEnd' | 'throwAim' | 'throw' | 'stagger' | 'stab' | 'block';
+type BossPhase = 'core' | 'walk' | 'aim' | 'charge' | 'leap' | 'air' | 'slam' | 'enter' | 'taunt' | 'hookAim' | 'hookFly' | 'hookPull' | 'hookGap' | 'hookBack' | 'walkIn' | 'phaseShift' | 'gatling' | 'call' | 'stomp' | 'stompRec' | 'drop' | 'sweepAim' | 'sweep' | 'mgAim' | 'mg' | 'plasma' | 'missileFire' | 'rise' | 'lower' | 'deploy' | 'magnetAim' | 'magnet' | 'tpOut' | 'tpGap' | 'tpIn' | 'tpAir' | 'tpLand' | 'clones' | 'flashWarn' | 'flashBurst' | 'chargeEnd' | 'throwAim' | 'throw' | 'stagger' | 'stab' | 'block';
 /** 블랙 실드 요원 공격 그림·이펙트 (아트 tools/art/sprites2026/scripts/troopers6/keys/atk_meta.json) */
 const TROOPER_ATK = {
   tank: { ms: [90, 110, 140, 70, 90, 120, 110, 100], size: [54, 48], fxStart: 4, anchor: [47, 27], fx: 'fx_shield_bash', fxN: 8, fxSize: [64, 40], pivot: [32, 18] },
@@ -229,7 +230,7 @@ type FaceExpr = 'normal' | 'attack' | 'hit' | 'angry' | 'warning' | 'flash';
 const FACE_GLOW: Record<FaceExpr, number> = { normal: 0xc8fbff, attack: 0xffc21a, hit: 0xffffff, angry: 0xff3030, warning: 0xffc21a, flash: 0xffffff };
 type MagnetDef = { angle: number; range: number; aim: number; lockBefore: number; pull: number; tick: number; step: number; stopDist: number; box: { speed: number; radius: number; damage: number } };
 /** 보스 클로즈업 연출 (game.json bosses[].cine): 등장·2페이즈 대사(문구 키), 확대 배율, 대사 한 줄 시간, 말풍선 높이 */
-type CineDef = { intro?: string[]; p2?: string[]; zoom: number; lineTime: number; lift: number; standFrame?: number };
+type CineDef = { focus?: number; intro?: string[]; p2?: string[]; zoom: number; lineTime: number; lift: number; standFrame?: number };
 /** 분노 (game.json bosses[].enrage) */
 type EnrageDef = { at: number; mul: number; tint: string };
 /** 보스 동작별 프레임 설정 (game.json bosses[].anim) */
@@ -603,6 +604,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private cine: { b: Enemy; t: number; dur: number; delay: number; lines: string[]; said: number; each: number; zoom: number; lift: number; hidden: Phaser.GameObjects.GameObject[]; bars: Phaser.GameObjects.Rectangle[]; sx: number; sy: number } | null = null;
   /** 콤보: 마지막 공격 종류, 열린 콤보(이어 쓸 수 있는 공격의 출발점)와 마감 시각, 지금 공격이 콤보로 나간 것인지 */
   private bossLastKind = '';
+  /** 아르코난 코어: 스킬 진행·그리기(CoreBoss.ts), 지난 EMP·드론 시각 */
+  private coreBoss: CoreBoss | null = null;
+  private coreLastEmp = -99;
+  private coreLastHunt = -99;
   private comboFrom = '';
   private comboUntil = 0;
   /** 지금 이어지는 콤보에서 몇 번째 공격인지 (콤보가 아닌 공격이면 1) */
@@ -1058,6 +1063,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.clearPlasma();
     this.basiliGlow = null;
     this.xmLayers = null;
+    this.coreBoss = null;
     this.basiliCore = null;
     this.basiliShadow = null;
     this.bossShade = null;
@@ -2142,6 +2148,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.clearBossFires();
       this.clearPlasma();
       this.hideXm4Layers();
+      this.clearCore();
       this.bossDef = null;
       e.kill();
       this.hud.bossName.setText('');
@@ -3401,7 +3408,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       subColor: subW ? Phaser.Display.Color.HexStringToColor(rarityById(subW.rarity).color).color : undefined,
       os: { id: this.os.id, color: Phaser.Display.Color.HexStringToColor(this.os.def.color).color, hasActive: this.os.hasActive, gauge: this.odGauge, on: this.specialOn, cdT: this.osCdT },
     };
-    this.controls.update(1 - p.dashCd / p.dashCooldownMax, !this.specialOn && this.odGauge >= 100, subW?.readiness() ?? 0, subW?.activeOn ?? false, {
+    this.controls.update(Math.min(1 - p.dashCd / p.dashCooldownMax, this.empFree), !this.specialOn && this.odGauge >= 100 && p.empDashT <= 0, subW?.readiness() ?? 0, subW?.activeOn ?? false, {
       x: p.x - cam0.scrollX,
       y: p.y - cam0.scrollY,
     });
@@ -3439,7 +3446,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.shadeLightT = 0.1;
       p.shadowLight = this.strongestFixedLight(p.x, p.y + 16);
     }
-    p.update(dt, this.controls.moveX, this.controls.moveY, this.stats.moveMul * hackMul * guard);
+    const zapMul = p.zapT > 0 ? p.zapMul : 1;
+    p.update(dt, this.controls.moveX, this.controls.moveY, this.stats.moveMul * hackMul * zapMul * guard);
+    this.drawEmpLock();
     this.dashPath = null;
     if (this.wasDashing && !p.dashing) {
       this.dashPath = { x1: this.dashFrom.x, y1: this.dashFrom.y, x2: p.x, y2: p.y };
@@ -3462,6 +3471,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (hidden && !this.wasUntracked && !this.specialOn) Sound.play('glitch');
     this.wasUntracked = hidden;
     if (p.hackT > 0) p.sprite.setTint(0x39ff88);
+    else if (p.empDashT > 0 || p.zapT > 0) p.sprite.setTint(Math.floor(this.elapsed * 12) % 2 ? 0x8ae8ff : 0xc8f6ff);
     else if (p.sprite.isTinted) p.sprite.clearTint();
     if (this.arena) {
       const a = this.arena;
@@ -3541,10 +3551,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 보스 기절(궤도 폭격·해커 5줄) 중에는 보스가 멈춤
     if (this.boss && this.bossStunT <= 0) this.updateBoss(dt);
     this.updateAim();
-    for (const w of this.weapons) {
-      this.dmgSrc = w.id;
-      w.update(dt);
-    }
+    // EMP에 맞으면 잠깐 모든 무기가 멈춘다
+    if (p.empGunT <= 0)
+      for (const w of this.weapons) {
+        this.dmgSrc = w.id;
+        w.update(dt);
+      }
     this.dmgSrc = null;
     this.updateSynergy(dt);
     this.updateBullets(dt);
@@ -3993,7 +4005,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     p.hp -= dmg;
     p.invuln = bossHit ? PLAYER.bossHurtInvuln : PLAYER.hurtInvuln;
     // 광전사 5줄: 체력이 낮아지면 게이지가 차 있을 때 자동 발동
-    if (this.specialId === 'berserk' && this.os.has('berserk.last') && !this.specialOn && this.odGauge >= 100 && p.hp > 0 && p.hp <= (p.maxHp * this.os.v('hpPct', 30)) / 100) this.activateSpecial();
+    if (this.specialId === 'berserk' && this.os.has('berserk.last') && !this.specialOn && this.odGauge >= 100 && p.empDashT <= 0 && p.hp > 0 && p.hp <= (p.maxHp * this.os.v('hpPct', 30)) / 100) this.activateSpecial();
     Sound.play('hurt');
     // 불굴: 치명상을 입으면 체력 1로 버티고 3초 무적 (챕터마다 1번)
     if (p.hp <= 0 && this.pHas('undying') && !this.undyingUsed) {
@@ -4176,6 +4188,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.darkT = 0;
       // XM-4 다리·반사광 겹 (몸통은 보스 스프라이트라 e.kill()로 사라짐)
       this.hideXm4Layers();
+      this.clearCore();
       this.bossDef = null;
       e.kill();
       const color = def.final ? 0xff2a3a : COLORS.orange;
@@ -4658,7 +4671,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.osCdT = Math.max(0, this.osCdT - dt);
     if (!this.os.hasActive) this.odGauge = 0;
     else if (!this.specialOn && this.osCdT > 0) this.odGauge = Math.min(this.odGauge, 99);
-    if (this.os.hasActive && !this.specialOn && this.odGauge >= 100 && (wantSkill || this.controls.autoAim)) this.activateSpecial();
+    if (this.os.hasActive && !this.specialOn && this.odGauge >= 100 && this.player.empDashT <= 0 && (wantSkill || this.controls.autoAim)) this.activateSpecial();
     if (this.specialOn) {
       this.odTime -= dt;
       this.odGauge = Phaser.Math.Clamp((this.odTime / this.specialDuration) * 100, 0, 100);
@@ -5666,6 +5679,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const z = this.laser;
     const p = this.player;
     const cam = this.cameras.main;
+    // 코어전 동안에는 새 보안 레이저를 쏘지 않는다: 코어의 스캔라인과 똑같은 붉은 선이라 구분되지 않는다
+    if (this.coreBoss && z.phase === 'idle') {
+      z.t = Math.max(z.t, 2);
+      return;
+    }
     z.t -= dt;
     if (z.phase === 'idle' && z.t <= 0 && !this.dialog) {
       // 가로 또는 세로 줄 몇 개를 화면 안에 고르게 배치 (한 줄은 플레이어 근처)
@@ -5967,6 +5985,10 @@ export class GameScene extends Phaser.Scene implements GameContext {
   }
 
   private animateBossArt(b: Enemy, def: BossDef, dt: number): void {
+    if (this.coreBoss?.ready) {
+      this.coreBoss.draw(b, this.bossPhase, dt);
+      return;
+    }
     if (this.animateXm4(b, def, dt)) return;
     if (this.animateGregorFrames(b, def, dt)) return;
     if (this.animateAndroidFrames(b, def, dt)) return;
@@ -7634,7 +7656,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const vh = (VIEW_H * ZOOM) / z;
     const p = this.player;
     const tx = Phaser.Math.Linear(p.x, b.x, k);
-    const ty = Phaser.Math.Linear(p.y, b.y - 10, k);
+    const ty = Phaser.Math.Linear(p.y, b.y - (cd?.focus ?? 10), k);
     cam.setZoom(z);
     cam.setScroll(tx - vw / 2, ty - vh / 2);
     // 화면 고정 배경 타일은 카메라 위치를 따라 무늬만 옮긴다 (평소 step과 같음)
@@ -7681,7 +7703,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private comboTable(def: BossDef | null): Record<string, string[]> {
     const CB = gameData.bossBrain.combo as unknown as Record<string, Record<string, string[]>>;
     const brain = (def as { brain?: unknown } | null)?.brain;
-    return CB[brain === 'basili' || brain === 'gregor' || brain === 'xm4' || brain === 'android' ? brain : 'kovac'] ?? {};
+    return CB[brain === 'basili' || brain === 'gregor' || brain === 'xm4' || brain === 'android' || brain === 'core' ? brain : 'kovac'] ?? {};
   }
 
   /** XM-4 포탑 방향(라디안), 기관총 발사 수·번갈아 쓰는 포신, 플라즈마 남은 발·다음 발까지, 지난 공격 */
@@ -10209,6 +10231,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.xmWalkPh = 0;
     this.xmFlashT = 0;
     this.hideXm4Layers();
+    this.startCore(def);
     this.andLastClones = this.elapsed;
     this.andLastFlash = this.elapsed;
     this.clearHolo();
@@ -10261,6 +10284,123 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (this.boss && cdi?.intro && !(def as { entrance?: unknown }).entrance && !(def as { basili?: unknown }).basili) this.startCine(this.boss, cdi.intro, 0.4);
   }
 
+  // ── 아르코난 코어 (3챕터 최종 보스) ──
+  private startCore(def: BossDef): void {
+    this.clearCore();
+    const D = (def as { core?: CoreDef }).core;
+    if (!D) return;
+    this.coreLastEmp = this.elapsed;
+    this.coreLastHunt = this.elapsed - 6;
+    this.coreBoss = new CoreBoss(
+      {
+        scene: this,
+        player: () => this.player,
+        target: () => (this.untrackedElite ? this.decoy : this.player),
+        pvel: () => this.bossPVel,
+        elapsed: () => this.elapsed,
+        arena: () => this.arena,
+        fx: () => this.fx,
+        ground: () => this.groundFx,
+        glow: (x, y, r, color, i) => this.glow(x, y, r, color, i),
+        hurt: (dmg, id) => {
+          if (this.player.invuln <= 0) this.hurtPlayer(dmg, { kind: 'boss', id });
+        },
+        shake: (ms, i) => this.shake(ms, i),
+        flash: (color, a, ms) => this.screenFlash(color, a, ms),
+        burst: (x, y, color, n) => this.burst(x, y, color, n),
+        lock: (dash, weapon) => {
+          if (this.god || (this.untracked && (this.player.cloakT > 0 || this.os.has('cloak.invuln')))) return;
+          this.player.empDashT = dash;
+          this.player.empGunT = weapon;
+          this.player.empMax = dash;
+        },
+        slow: (mul, t) => {
+          this.player.zapMul = mul;
+          this.player.zapT = t;
+        },
+      },
+      D,
+    );
+  }
+
+  private clearCore(): void {
+    this.coreBoss?.clear();
+    this.coreBoss = null;
+  }
+
+  /** 대시 준비도 표시용: EMP로 잠긴 동안은 풀릴 때까지 차오른다 (1이면 안 잠김) */
+  private get empFree(): number {
+    const p = this.player;
+    return p.empDashT > 0 ? 1 - p.empDashT / Math.max(0.01, p.empMax) : 1;
+  }
+
+  /** EMP에 맞은 표시: 발밑 청록 고리가 줄어드는 동안 대시·OS 잠금, 몸에 튀는 방전은 무기 잠금 */
+  private drawEmpLock(): void {
+    const p = this.player;
+    if (p.empDashT <= 0) return;
+    const k = p.empDashT / Math.max(0.01, p.empMax);
+    const y = p.y + 13;
+    const g = this.groundFx;
+    g.lineStyle(1, 0x2a6c88, 0.7).strokeEllipse(p.x, y, 34, 15);
+    g.lineStyle(2, 0x7af4ff, 0.95).beginPath();
+    for (let i = 0; i <= 24; i++) {
+      const a = -Math.PI / 2 + (i / 24) * Math.PI * 2 * k;
+      if (i) g.lineTo(p.x + Math.cos(a) * 17, y + Math.sin(a) * 7.5);
+      else g.moveTo(p.x + Math.cos(a) * 17, y + Math.sin(a) * 7.5);
+    }
+    g.strokePath();
+    this.glow(p.x, p.y, 34, 0x7af4ff, 0.5);
+    const n = Settings.reducedFx ? 1 : p.empGunT > 0 ? 4 : 1;
+    for (let i = 0; i < n; i++) {
+      const x0 = p.x + Phaser.Math.Between(-9, 9);
+      const y0 = p.y + Phaser.Math.Between(-15, 10);
+      const x1 = x0 + Phaser.Math.Between(-6, 6);
+      const y1 = y0 + Phaser.Math.Between(-6, 6);
+      this.fx.lineStyle(1, i % 2 ? 0xffffff : 0x7af4ff, 0.9).lineBetween(x0, y0, x1, y1).lineBetween(x1, y1, x1 + Phaser.Math.Between(-6, 6), y1 + Phaser.Math.Between(-5, 5));
+    }
+  }
+
+  private updateCore(b: Enemy, def: BossDef, C: CoreBoss, dt: number, dx: number, dy: number, d: number, slow: number, p2: boolean): void {
+    if (this.bossPhase === 'core') {
+      if (!C.update(b, dt)) {
+        this.bossPhase = 'walk';
+        this.bossTimer = def.walkTime;
+      }
+      return;
+    }
+    this.bossPhase = 'walk';
+    this.bossRoam(b, def, dt, dx, dy, d, slow);
+    if ((this.bossThinkT -= dt) > 0) return;
+    this.bossThinkT = gameData.bossBrain.think;
+    const p = this.player;
+    const { act: picked, scores } = pickCore({
+      d,
+      playerHp: Math.max(0, p.hp) / p.maxHp,
+      moving: Phaser.Math.Clamp(Math.hypot(this.bossPVel.x, this.bossPVel.y) / PLAYER.speed, 0, 1),
+      fleeing: Phaser.Math.Clamp((this.bossPVel.x * dx + this.bossPVel.y * dy) / d / PLAYER.speed, 0, 1),
+      dashSpent: p.dashCd > 0 || p.empDashT > 0,
+      sinceAttack: this.elapsed - this.bossLastAttack,
+      sinceEmp: this.elapsed - this.coreLastEmp,
+      sinceHunt: C.docked ? this.elapsed - this.coreLastHunt : 0,
+      p2,
+      last: this.bossLastKind,
+      current: 'walk',
+      combo: this.comboNow(),
+    });
+    const act: CoreAct = this.takeDevAct(picked);
+    this.bossScores = scores as Partial<Record<BossAct, number>>;
+    if (act === 'walk') return;
+    this.comboCount = this.comboNow().includes(act) ? this.comboCount + 1 : 1;
+    this.comboFrom = '';
+    this.bossLastAttack = this.elapsed;
+    if (act === 'emp') this.coreLastEmp = this.elapsed;
+    if (act === 'hunt') this.coreLastHunt = this.elapsed;
+    this.bossDir = { x: dx / d, y: dy / d };
+    this.roamV = { x: 0, y: 0 };
+    this.bossLastKind = C.start(act as CoreSkill, b.hp / b.maxHp, p2);
+    this.bossPhase = 'core';
+  }
+
   private updateBoss(dt: number): void {
     const b = this.boss!;
     const def = this.bossDef!;
@@ -10303,8 +10443,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (this.bossShieldT > 0) {
       this.bossShieldT -= dt;
       const k = 0.5 + Math.sin(this.elapsed * 14) * 0.25;
-      this.fx.lineStyle(3, 0x00f0ff, k).strokeCircle(b.x, b.y, b.radius + 14);
-      this.fx.fillStyle(0x00f0ff, 0.12).fillCircle(b.x, b.y, b.radius + 14);
+      if (this.coreBoss?.ready) this.coreBoss.drawShield();
+      else {
+        this.fx.lineStyle(3, 0x00f0ff, k).strokeCircle(b.x, b.y, b.radius + 14);
+        this.fx.fillStyle(0x00f0ff, 0.12).fillCircle(b.x, b.y, b.radius + 14);
+      }
     }
     // 헥사워드: 플레이어를 일정 거리만큼 쫓아가는 유도 미사일
     const ms = (def as { missile?: { every: number; count?: number; spread?: number; speed: number; damage: number; homingDist: number } }).missile;
@@ -10366,8 +10509,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
     }
     if (xz) this.updatePlasma(b, xz, dt);
     this.updateBossFires(b, dt);
+    this.coreBoss?.always(b, dt);
     if (this.bossPhase === 'stagger') {
       this.updateStagger(b, dt);
+    } else if (this.coreBoss) {
+      this.updateCore(b, def, this.coreBoss, dt, dx, dy, d, slow, !!p2);
     } else if (bz && this.updateBasili(b, def, bz, dt, dx, dy, d, tg, p2)) {
       // 바실리 전용 단계 처리됨 (조준·돌진은 아래 공통 코드)
     } else if (gz && this.updateGregor(b, def, gz, dt, dx, dy, d, rage)) {
@@ -10673,7 +10819,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       odGauge: this.odGauge,
       specialOn: this.specialOn,
       osCdT: this.osCdT,
-      dash: 1 - p.dashCd / p.dashCooldownMax,
+      dash: Math.min(1 - p.dashCd / p.dashCooldownMax, this.empFree),
       touch: isTouch(),
     });
 
@@ -10683,7 +10829,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const sy = p.y - cam.scrollY + 19;
     g.fillStyle(0x300010).fillRect(sx, sy, 24, 3);
     g.fillStyle(COLORS.magenta).fillRect(sx, sy, (24 * Math.max(0, p.hp)) / p.maxHp, 3);
-    g.fillStyle(COLORS.cyan, 0.8).fillRect(sx, sy + 4, 24 * (1 - p.dashCd / p.dashCooldownMax), 1);
+    g.fillStyle(COLORS.cyan, 0.8).fillRect(sx, sy + 4, 24 * Math.min(1 - p.dashCd / p.dashCooldownMax, this.empFree), 1);
     // 보조무기 준비 (노랑). 켜짐 창 무기가 켜져 있으면 깜빡임
     const sub = this.weapons.find((w) => w.slot === 'secondary');
     if (sub) {

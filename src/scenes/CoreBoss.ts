@@ -1,0 +1,923 @@
+import Phaser from 'phaser';
+import rigJson from '../data/core_rig.json';
+import { Settings } from '../systems/Settings';
+import { Sound, type SfxKey } from '../systems/Sound';
+import type { Enemy } from '../entities/Enemy';
+import type { Player } from '../entities/Player';
+
+/**
+ * 아르코난 코어(3챕터 최종 보스). 3D 뼈대로 뽑은 상체 16방향 + 다리 8방향 그림(core_rig)과 스킬 6종.
+ * GameScene은 언제 어떤 스킬을 쓸지(점수 AI)와 공통 규칙(빈틈·콤보·무적)을 맡고, 이 파일은 스킬 진행과 그리기를 맡는다.
+ * 수치는 모두 game.json bosses[boss3].core
+ */
+export type CoreSkill = 'grav' | 'emp' | 'scan' | 'cut' | 'needle' | 'hunt';
+
+export interface CoreDef {
+  turn: number;
+  footOff: number;
+  ground: number;
+  grav: { cast: number; radius: number; warn: number; warnNext: number; gap: number; pull: number[]; damage: number; end: number; chain: number[][]; big: number };
+  emp: { cast: number; inner: number; outer: number; speed: number; width: number; damage: number; lockDash: number; lockWeapon: number; end: number; p2: { waves: number; gap: number; outer: number } };
+  scan: { cast: number; warn: number; lock: number; gap: number; width: number; damage: number; end: number; lines: number; p2: { lines: number; gap: number } };
+  cut: { wind: number; swing: number; end: number; radius: number; inner: number; arc: number; lunge: number; damage: number; knock: number };
+  needle: { track: number; trackNext: number; lock: number; turn: number; length: number; width: number; damage: number; end: number; shots: number; p2: { shots: number } };
+  hunt: { cast: number; speed: number; orbit: number; warn: number; every: number; zaps: number; reach: number; damage: number; slow: number; slowTime: number; p2: { every: number } };
+}
+
+/** GameScene이 넘겨주는 도구 */
+export interface CoreHost {
+  scene: Phaser.Scene;
+  player: () => Player;
+  /** 노릴 자리 (투명 중이면 마지막으로 본 자리) */
+  target: () => { x: number; y: number };
+  pvel: () => { x: number; y: number };
+  elapsed: () => number;
+  arena: () => { x: number; y: number; w: number; h: number } | null;
+  fx: () => Phaser.GameObjects.Graphics;
+  ground: () => Phaser.GameObjects.Graphics;
+  glow: (x: number, y: number, r: number, color: number, i: number) => void;
+  hurt: (dmg: number, id: string) => void;
+  shake: (ms: number, i: number) => void;
+  flash: (color: number, a: number, ms: number) => void;
+  burst: (x: number, y: number, color: number, n: number) => void;
+  lock: (dash: number, weapon: number) => void;
+  slow: (mul: number, t: number) => void;
+}
+
+type Pt = [number, number, number];
+type RigF = { o: number[]; d?: number[] | null; c?: number[] | null; p?: Pt[]; b?: number[] };
+const RIG = rigJson as unknown as { tex: string; pt: string[]; stride: number[]; squash: number; n: Record<string, number>; f: Record<string, RigF>; at: Record<string, number[]> };
+const TAU = Math.PI * 2;
+/** 바닥 범위의 세로 눌림 */
+const FLAT = 0.62;
+const nn = (i: number) => String(i).padStart(2, '0');
+const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const sfx = (k: string) => Sound.play(k as SfxKey);
+
+type Zone = { x: number; y: number; t: number; warn: number; img?: Phaser.GameObjects.Image; hit: boolean };
+type Wave = { x: number; y: number; r: number; outer: number; hit: boolean };
+type Line = { h: boolean; pos: number; t: number; done: boolean; ox: number; oy: number };
+type Shot = { x0: number; y0: number; x1: number; y1: number; t: number };
+type Hunter = { x: number; y: number; vx: number; vy: number; mode: 'fly' | 'warn' | 'back'; t: number; left: number; side: number; img?: Phaser.GameObjects.Image; zap: number; dir: number };
+
+export class CoreBoss {
+  /** 상체가 향하는 각도 (바닥 기준 라디안) */
+  aim = Math.PI / 2;
+  private legDir = 2;
+  private legT = 0;
+  private walkPh = 0;
+  private stepWas = -1;
+  private px = 0;
+  private py = 0;
+  private moving = 0;
+  /** 진행 중인 스킬과 그 단계 */
+  private sk: CoreSkill | null = null;
+  private stage = 0;
+  private t = 0;
+  private left = 0;
+  private spun = 0;
+  private p2 = false;
+  private cutHit = false;
+  private cutFrom = 0;
+  private ret = { x: 0, y: 0, ang: 0 };
+  private zones: Zone[] = [];
+  private waves: Wave[] = [];
+  private lines: Line[] = [];
+  private shots: Shot[] = [];
+  private hunters: Hunter[] = [];
+  private layers: { legs: Phaser.GameObjects.Image; coil: Phaser.GameObjects.Image; hot: Phaser.GameObjects.Image; dock: Phaser.GameObjects.Image } | null = null;
+  private pose: RigF | null = null;
+  private gx = 0;
+  private gy = 0;
+
+  constructor(
+    private h: CoreHost,
+    private D: CoreDef,
+  ) {}
+
+  get ready(): boolean {
+    return this.h.scene.textures.exists(RIG.tex);
+  }
+  get busy(): boolean {
+    return this.sk !== null;
+  }
+  get docked(): boolean {
+    return this.hunters.length === 0;
+  }
+
+  // ───────── 스킬 ─────────
+  /** 스킬 시작. 끝날 때까지 update가 true를 돌려준다. 돌려주는 값은 빈틈·콤보용 이름 */
+  start(k: CoreSkill, hp: number, p2: boolean): string {
+    const D = this.D;
+    this.sk = k;
+    this.stage = 0;
+    this.t = 0;
+    this.p2 = p2;
+    this.left = 0;
+    this.spun = 0;
+    let name: string = k;
+    if (k === 'grav') {
+      // 체력이 낮을수록 연속 횟수가 는다: [이 비율 이하, 횟수]
+      this.left = D.grav.chain.reduce((n, [at, c]) => (hp <= at ? c : n), 1);
+      if (this.left >= D.grav.big) name = 'grav3';
+      Sound.play('lungewarn');
+    } else if (k === 'emp') {
+      this.left = p2 ? D.emp.p2.waves : 1;
+      Sound.play('bosscharge');
+    } else if (k === 'scan') {
+      this.left = p2 ? D.scan.p2.lines : D.scan.lines;
+      Sound.play('lungewarn');
+    } else if (k === 'cut') {
+      const tg = this.h.target();
+      this.aim = Math.atan2((tg.y - this.gy) / FLAT, tg.x - this.gx);
+      this.cutHit = false;
+      Sound.play('lungewarn');
+    } else if (k === 'needle') {
+      this.left = p2 ? D.needle.p2.shots : D.needle.shots;
+      const tg = this.h.target();
+      this.ret = { x: tg.x + (Math.random() < 0.5 ? -60 : 60), y: tg.y - 40, ang: 0 };
+      Sound.play('lungewarn');
+    } else if (k === 'hunt') Sound.play('lunge');
+    return name;
+  }
+
+  /** 스킬 한 프레임. 끝났으면 false */
+  update(b: Enemy, dt: number): boolean {
+    this.t += dt;
+    const D = this.D;
+    const next = () => {
+      this.stage++;
+      this.t = 0;
+    };
+    const tg = this.h.target();
+    switch (this.sk) {
+      case 'grav': {
+        const G = D.grav;
+        this.turn(tg, dt, 0.5);
+        if (this.stage === 0) {
+          if (this.t >= G.cast) {
+            next();
+            this.addZone(G.warn);
+          }
+        } else if (this.stage === 1) {
+          const last = this.zones[this.zones.length - 1];
+          // 앞 구덩이가 무너지고 gap초 뒤 다음 구덩이
+          if (!last || last.t <= -G.gap) {
+            if (this.left > 0) this.addZone(G.warnNext);
+            else next();
+          }
+        } else if (this.t >= G.end) this.sk = null;
+        break;
+      }
+      case 'emp': {
+        const E = D.emp;
+        if (this.stage === 0) {
+          this.drawDonut(b, clamp01(this.t / E.cast));
+          if (this.t >= E.cast) {
+            next();
+            this.pulse();
+          }
+        } else if (this.stage === 1) {
+          if (this.left > 0) {
+            this.drawDonut(b, clamp01(this.t / E.p2.gap));
+            if (this.t >= E.p2.gap) {
+              this.t = 0;
+              this.pulse();
+            }
+          } else next();
+        } else if (this.t >= E.end) this.sk = null;
+        break;
+      }
+      case 'scan': {
+        const C = D.scan;
+        this.turn(tg, dt, 0.7);
+        if (this.stage === 0) {
+          if (this.t >= C.cast) {
+            next();
+            this.t = 99;
+          }
+        } else if (this.stage === 1) {
+          if (this.t >= (this.p2 ? C.p2.gap : C.gap)) {
+            this.t = 0;
+            this.lines.push({ h: this.spun % 2 === 0, pos: 0, t: C.warn, done: false, ox: 0, oy: 0 });
+            this.spun++;
+            this.left--;
+            if (this.left <= 0) next();
+          }
+        } else if (!this.lines.some((l) => !l.done) && this.t >= C.end) this.sk = null;
+        break;
+      }
+      case 'cut':
+        this.stepCut(b, dt, next);
+        break;
+      case 'needle':
+        this.stepNeedle(b, dt, tg, next);
+        break;
+      case 'hunt':
+        this.turn(tg, dt, 1);
+        if (this.stage === 0 && this.t >= D.hunt.cast) {
+          next();
+          this.launch();
+        } else if (this.stage === 1 && this.t >= 0.35) this.sk = null;
+        break;
+      default:
+        return false;
+    }
+    return this.sk !== null;
+  }
+
+  /** 스킬과 상관없이 늘 진행: 이미 깔린 구덩이·파동·절단선·저격 빛·드론 */
+  always(b: Enemy, dt: number): void {
+    this.stepZones(b, dt);
+    this.stepWaves(b, dt);
+    this.stepLines(b, dt);
+    this.stepShots(dt);
+    this.stepHunters(b, dt);
+    if (!this.busy) this.turn(this.h.target(), dt, 1);
+  }
+
+  private turn(tg: { x: number; y: number }, dt: number, mul: number): void {
+    const a = Math.atan2((tg.y - this.gy) / FLAT, tg.x - this.gx);
+    this.aim = Phaser.Math.Angle.RotateTo(this.aim, a, Phaser.Math.DegToRad(this.D.turn) * mul * dt);
+  }
+
+  /** 납작한 바닥 원 안 거리 비율 (1이면 가장자리) */
+  private inEllipse(x: number, y: number, cx: number, cy: number, r: number): number {
+    return Math.hypot(x - cx, (y - cy) / FLAT) / r;
+  }
+  private get foot(): { x: number; y: number } {
+    const p = this.h.player();
+    return { x: p.x, y: p.y + 10 };
+  }
+  private safe(): boolean {
+    const p = this.h.player();
+    return p.invuln > 0 || p.dashing;
+  }
+
+  // ── 중력장 ──
+  private addZone(warn: number): void {
+    const s = this.h.scene;
+    const f = this.foot;
+    const v = this.h.pvel();
+    // 첫 구덩이는 지금 자리, 다음부터는 달리는 쪽으로 조금 앞
+    const lead = this.spun > 0 ? 0.3 : 0;
+    this.spun++;
+    this.left--;
+    let x = f.x + v.x * lead;
+    let y = f.y + v.y * lead;
+    const a = this.h.arena();
+    if (a) {
+      x = Phaser.Math.Clamp(x, a.x + 20, a.x + a.w - 20);
+      y = Phaser.Math.Clamp(y, a.y + 20, a.y + a.h - 10);
+    }
+    const z: Zone = { x, y, t: warn, warn, hit: false };
+    if (s.textures.exists('fx_core_grav')) z.img = s.add.image(x, y, 'fx_core_grav', '0').setDepth(9.4).setScale(this.D.grav.radius / 80);
+    this.zones.push(z);
+    sfx('coregrav');
+  }
+
+  private stepZones(b: Enemy, dt: number): void {
+    const G = this.D.grav;
+    const p = this.h.player();
+    for (const z of this.zones) {
+      z.t -= dt;
+      if (z.t > 0) {
+        const k = 1 - z.t / z.warn;
+        z.img?.setFrame(String(Math.floor(this.h.elapsed() * 14) % 8)).setAlpha(0.55 + 0.45 * clamp01(k * 3));
+        this.h.glow(z.x, z.y, G.radius * 1.3, 0x5a3cff, 0.5 + 0.7 * k);
+        // 무너질 때까지 남은 시간: 가장자리에서 가운데로 줄어드는 고리
+        const r = G.radius * (1 - k);
+        this.h.ground().lineStyle(2, 0xd8ccff, 0.5 + 0.4 * k).strokeEllipse(z.x, z.y, r * 2, r * 2 * FLAT);
+        const f = this.foot;
+        const e = this.inEllipse(f.x, f.y, z.x, z.y, G.radius);
+        if (e < 1.15 && e > 0.05 && !p.dashing) {
+          const d = Math.hypot(z.x - f.x, z.y - f.y) || 1;
+          const pull = Phaser.Math.Linear(G.pull[0], G.pull[1], k) * dt;
+          p.x += ((z.x - f.x) / d) * Math.min(d, pull);
+          p.y += ((z.y - f.y) / d) * Math.min(d, pull * FLAT);
+        }
+      } else {
+        if (!z.hit) {
+          z.hit = true;
+          const f = this.foot;
+          if (!this.safe() && this.inEllipse(f.x, f.y, z.x, z.y, G.radius) <= 0.95) this.h.hurt(G.damage, b.id);
+          this.h.shake(200, 0.012);
+          this.h.burst(z.x, z.y - 6, 0xa58cff, 14);
+          sfx('corecrush');
+        }
+        const fr = 8 + Math.floor(-z.t * 16);
+        if (fr > 17) {
+          z.img?.destroy();
+          z.img = undefined;
+        } else {
+          z.img?.setFrame(String(fr)).setAlpha(1);
+          this.h.glow(z.x, z.y, G.radius * 1.5, 0x9a80ff, 1.6 * (1 - (fr - 8) / 9));
+        }
+      }
+    }
+    this.zones = this.zones.filter((z) => z.t > -0.7);
+  }
+
+  // ── EMP ──
+  private get empOuter(): number {
+    return this.p2 ? this.D.emp.p2.outer : this.D.emp.outer;
+  }
+  private drawDonut(_b: Enemy, k: number): void {
+    const E = this.D.emp;
+    const g = this.h.ground();
+    const R = this.empOuter;
+    const N = 64;
+    const at = (a: number, r: number) => ({ x: this.gx + Math.cos(a) * r, y: this.gy + Math.sin(a) * r * FLAT });
+    // 도넛 바탕: 안쪽 빈 자리는 비워 둔다
+    g.fillStyle(0x40e8ff, 0.07 + 0.1 * k);
+    for (let i = 0; i < N; i++) {
+      const a0 = (i / N) * TAU;
+      const a1 = ((i + 1) / N) * TAU;
+      g.fillPoints([at(a0, E.inner), at(a0, R), at(a1, R), at(a1, E.inner)], true);
+    }
+    // 채워지는 띠: 안에서 바깥으로
+    const r = Phaser.Math.Linear(E.inner, R, k);
+    g.lineStyle(1.5, 0xe0ffff, 0.4 + 0.5 * k).strokeEllipse(this.gx, this.gy, r * 2, r * 2 * FLAT);
+    g.lineStyle(2, 0x40e8ff, 0.5 + 0.35 * Math.sin(this.h.elapsed() * 24)).strokeEllipse(this.gx, this.gy, R * 2, R * 2 * FLAT);
+    g.lineStyle(1.5, 0x9affc0, 0.8).strokeEllipse(this.gx, this.gy, E.inner * 2, E.inner * 2 * FLAT);
+    this.h.glow(this.gx, this.gy, R, 0x40e8ff, 0.4 + 0.5 * k);
+  }
+  private pulse(): void {
+    this.left--;
+    this.waves.push({ x: this.gx, y: this.gy, r: this.D.emp.inner, outer: this.empOuter, hit: false });
+    this.h.flash(0xc8ffff, 0.16, 220);
+    this.h.shake(220, 0.01);
+    sfx('coreemp');
+  }
+  private stepWaves(b: Enemy, dt: number): void {
+    const E = this.D.emp;
+    const g = this.h.ground();
+    for (const w of this.waves) {
+      const was = w.r;
+      w.r += E.speed * dt;
+      const fade = clamp01((w.outer - w.r) / 40 + 0.35);
+      const N = 72;
+      const t = Math.floor(this.h.elapsed() * 20);
+      // 전기 고리: 세 겹 톱니 (바깥 흰빛, 안쪽 청록·파랑)
+      for (const [off, col, lw, al] of [
+        [0, 0xf0ffff, 3, 1],
+        [-7, 0x40e8ff, 3, 0.8],
+        [-15, 0x2a6cff, 2, 0.5],
+      ] as const) {
+        const pts: { x: number; y: number }[] = [];
+        for (let i = 0; i <= N; i++) {
+          const a = (i / N) * TAU;
+          const j = Math.sin((i % N) * 12.9898 + t * 78.233 + off) * 43758.5453;
+          const r = Math.max(4, w.r + off + (Settings.reducedFx ? 0 : (j - Math.floor(j) - 0.5) * 9));
+          pts.push({ x: w.x + Math.cos(a) * r, y: w.y + Math.sin(a) * r * FLAT });
+        }
+        g.lineStyle(lw, col, al * fade).strokePoints(pts);
+      }
+      for (let i = 0; i < 6; i++) this.h.glow(w.x + Math.cos((i / 6) * TAU) * w.r, w.y + Math.sin((i / 6) * TAU) * w.r * FLAT, 60, 0x7af4ff, 0.8 * fade);
+      if (!w.hit) {
+        const f = this.foot;
+        const d = Math.hypot(f.x - w.x, (f.y - w.y) / FLAT);
+        // 파동의 띠가 이번 프레임에 지나간 자리에 있으면 맞는다. 안쪽 빈 자리와 바깥은 안전
+        if (d >= Math.max(E.inner, was - E.width) && d <= Math.min(w.outer, w.r) && !this.safe()) {
+          w.hit = true;
+          this.h.hurt(E.damage, b.id);
+          this.h.lock(E.lockDash, E.lockWeapon);
+        }
+      }
+    }
+    this.waves = this.waves.filter((w) => w.r < w.outer);
+  }
+
+  // ── 스캔라인 ──
+  private stepLines(b: Enemy, dt: number): void {
+    const C = this.D.scan;
+    const g = this.h.fx();
+    const p = this.h.player();
+    const a = this.h.arena() ?? { x: p.x - 340, y: p.y - 200, w: 680, h: 400 };
+    const eye = this.point('visor');
+    for (const l of this.lines) {
+      l.t -= dt;
+      const tg = this.h.target();
+      if (l.t > C.lock) {
+        // 플레이어 몸 높이로 따라붙다가 lock초 전에 멈춘다
+        const want = l.h ? tg.y - 2 : tg.x;
+        if (!l.pos) l.pos = want + (l.h ? -46 : -70);
+        l.pos += (want - l.pos) * Math.min(1, dt * 9);
+      }
+      const x0 = l.h ? a.x : l.pos;
+      const x1 = l.h ? a.x + a.w : l.pos;
+      const y0 = l.h ? l.pos : a.y - 20;
+      const y1 = l.h ? l.pos : a.y + a.h;
+      if (l.t > 0) {
+        const locked = l.t <= C.lock;
+        const k = 1 - l.t / C.warn;
+        // 바이저에서 선까지 뻗는 얇은 주사 빛
+        const s = Math.sin(this.h.elapsed() * 9) * 0.5 + 0.5;
+        const px = Phaser.Math.Linear(Math.max(x0, p.x - 170), Math.min(x1, p.x + 170), l.h ? s : 0.5);
+        const py = l.h ? l.pos : Phaser.Math.Linear(Math.max(y0, p.y - 110), Math.min(y1, p.y + 110), s);
+        g.lineStyle(1, 0xff3a30, locked ? 0.15 : 0.4).lineBetween(eye.x, eye.y, px, py);
+        g.fillStyle(0xffffff, 0.9).fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3);
+        const blink = locked ? (Math.floor(l.t * 28) % 2 ? 1 : 0.45) : 0.35 + 0.35 * k;
+        g.lineStyle(locked ? 2 : 1, locked ? 0xff8a70 : 0xff2a3a, blink).lineBetween(x0, y0, x1, y1);
+        // 맞는 폭
+        g.fillStyle(0xff2a3a, 0.05 + 0.12 * k).fillRect(l.h ? x0 : x0 - C.width, l.h ? y0 - C.width : y0, l.h ? x1 - x0 : C.width * 2, l.h ? C.width * 2 : y1 - y0);
+        this.h.glow(eye.x, eye.y, 40, 0xff3a30, 0.6 + 0.6 * k);
+      } else {
+        if (!l.done) {
+          l.done = true;
+          const off = l.h ? Math.abs(p.y - 2 - l.pos) : Math.abs(p.x - l.pos);
+          if (!this.safe() && off <= C.width + 3) this.h.hurt(C.damage, b.id);
+          this.h.shake(110, 0.008);
+          sfx('corescan');
+          for (let i = 0; i < 7; i++) this.h.burst(l.h ? p.x + (i - 3) * 50 : l.pos, l.h ? l.pos : p.y + (i - 3) * 34, 0xff6a50, 2);
+        }
+        // 절단: 흰 심이 확 켜졌다가 가늘어진다
+        const q = clamp01(1 + l.t / 0.26);
+        g.lineStyle(11 * q, 0xff2a3a, 0.35 * q).lineBetween(x0, y0, x1, y1);
+        g.lineStyle(5 * q, 0xff8a70, 0.85 * q).lineBetween(x0, y0, x1, y1);
+        g.lineStyle(Math.max(1, 2.5 * q), 0xffffff, q).lineBetween(x0, y0, x1, y1);
+        for (let i = -2; i <= 2; i++) this.h.glow(l.h ? p.x + i * 90 : l.pos, l.h ? l.pos : p.y + i * 60, 70, 0xff4a3a, 1.2 * q);
+      }
+    }
+    this.lines = this.lines.filter((l) => l.t > -0.26);
+  }
+
+  // ── 고열 커터 ──
+  private stepCut(b: Enemy, dt: number, next: () => void): void {
+    const C = this.D.cut;
+    const g = this.h.ground();
+    const half = Phaser.Math.DegToRad(C.arc / 2);
+    if (this.stage === 0) {
+      const k = clamp01(this.t / C.wind);
+      // 전방 부채꼴 예고: 안에서 바깥으로 채워짐
+      this.fan(g, this.aim - half, this.aim + half, C.inner, C.radius, 0xff4a2a, 0.12);
+      this.fan(g, this.aim - half, this.aim + half, C.inner, Phaser.Math.Linear(C.inner, C.radius, k), 0xff7a3a, 0.2);
+      this.fanEdge(g, this.aim - half, this.aim + half, C.radius, 0.6 + 0.3 * Math.sin(this.h.elapsed() * 28));
+      const c = this.point('claw');
+      this.h.glow(c.x, c.y, 60, 0xff5a2a, 0.6 + 0.9 * k);
+      if (this.t >= C.wind) {
+        next();
+        this.cutFrom = this.aim - half;
+        sfx('corecut');
+        this.h.shake(160, 0.009);
+      }
+    } else if (this.stage === 1) {
+      const k = clamp01(this.t / C.swing);
+      const e = k * k * (3 - 2 * k);
+      // 몸을 던지며 파고든다
+      b.x += Math.cos(this.aim) * (C.lunge / C.swing) * dt;
+      b.y += Math.sin(this.aim) * FLAT * (C.lunge / C.swing) * dt;
+      const cur = this.aim - half + e * half * 2;
+      const f = this.foot;
+      const d = Math.hypot(f.x - this.gx, (f.y - this.gy) / FLAT);
+      const rel = Phaser.Math.Angle.Wrap(Math.atan2((f.y - this.gy) / FLAT, f.x - this.gx) - this.aim) + half;
+      if (!this.cutHit && d <= C.radius && rel >= 0 && rel <= e * half * 2 + 0.15 && !this.safe()) {
+        this.cutHit = true;
+        this.h.hurt(C.damage, b.id);
+        const p = this.h.player();
+        p.x += ((f.x - this.gx) / (d || 1)) * C.knock;
+        p.y += ((f.y - this.gy) / (d || 1)) * C.knock;
+      }
+      this.trail(cur, 1);
+      if (k >= 1) next();
+    } else {
+      const k = 1 - clamp01(this.t / 0.22);
+      if (k > 0) this.trail(this.aim + half, k);
+      if (this.t >= C.end) this.sk = null;
+    }
+  }
+  private pol(a: number, r: number, lift = 0): { x: number; y: number } {
+    return { x: this.gx + Math.cos(a) * r, y: this.gy + Math.sin(a) * r * FLAT - lift };
+  }
+  private fan(g: Phaser.GameObjects.Graphics, a0: number, a1: number, r0: number, r1: number, col: number, al: number, lift = 0): void {
+    const n = Math.max(2, Math.ceil((a1 - a0) / 0.12));
+    const pts: { x: number; y: number }[] = [];
+    for (let i = 0; i <= n; i++) pts.push(this.pol(a0 + ((a1 - a0) * i) / n, r1, lift));
+    for (let i = n; i >= 0; i--) pts.push(this.pol(a0 + ((a1 - a0) * i) / n, r0, lift));
+    g.fillStyle(col, al).fillPoints(pts, true);
+  }
+  private fanEdge(g: Phaser.GameObjects.Graphics, a0: number, a1: number, r: number, al: number): void {
+    const pts: { x: number; y: number }[] = [];
+    for (let i = 0; i <= 24; i++) pts.push(this.pol(a0 + ((a1 - a0) * i) / 24, r));
+    g.lineStyle(2, 0xff5a3a, al).strokePoints(pts);
+  }
+  /** 달궈진 날의 궤적: 끝으로 갈수록 하얗게, 뒤로 갈수록 붉고 가늘게 */
+  private trail(cur: number, k: number): void {
+    const C = this.D.cut;
+    const g = this.h.fx();
+    const LIFT = 26;
+    const span = Math.min(cur - this.cutFrom, 1.9);
+    const N = 14;
+    for (let i = 0; i < N; i++) {
+      const q = (i + 1) / N;
+      const a0 = cur - span * (1 - i / N);
+      const a1 = cur - span * (1 - q);
+      const w = q * q;
+      this.fan(g, a0, a1, C.radius - 46 * w - 2, C.radius + 1, 0xd8281a, 0.55 * q * k, LIFT);
+      this.fan(g, a0, a1, C.radius - 30 * w - 2, C.radius - 1, 0xff7a2a, 0.75 * q * k, LIFT);
+      if (i > N / 2) this.fan(g, a0, a1, C.radius - 13 * w - 1, C.radius - 3, 0xfff0c0, q * k, LIFT);
+    }
+    for (let i = 0; i < 4; i++) {
+      const o = this.pol(cur - i * 0.35, C.radius * 0.8, LIFT);
+      this.h.glow(o.x, o.y, 80, 0xff5a2a, (1.5 - i * 0.3) * k);
+    }
+    if (k === 1) {
+      const e = this.pol(cur, C.radius - 6, LIFT);
+      this.h.burst(e.x, e.y, 0xffa050, 2);
+    }
+  }
+
+  // ── 락온 니들 ──
+  private stepNeedle(b: Enemy, dt: number, tg: { x: number; y: number }, next: () => void): void {
+    const N = this.D.needle;
+    const track = this.spun ? N.trackNext : N.track;
+    const g = this.h.fx();
+    const mz = this.point('muzzle');
+    if (this.stage === 0) {
+      // 조준점이 따라붙다가(track) 멈춘 뒤(lock) 발사
+      const locked = this.t >= track;
+      if (!locked) {
+        const k = Math.min(1, dt * N.turn);
+        this.ret.x += (tg.x - this.ret.x) * k;
+        this.ret.y += (tg.y - this.ret.y) * k;
+      }
+      this.turn(this.ret, dt, 1.6);
+      const k = clamp01(this.t / track);
+      const q = locked ? clamp01((this.t - track) / N.lock) : 0;
+      const a = Math.atan2(this.ret.y - mz.y, this.ret.x - mz.x);
+      const ex = mz.x + Math.cos(a) * N.length;
+      const ey = mz.y + Math.sin(a) * N.length;
+      const on = !locked || Math.floor(this.t * 26) % 2 === 0;
+      g.lineStyle(1, 0xff2a3a, on ? 0.35 + 0.4 * k : 0.2).lineBetween(mz.x, mz.y, locked ? ex : this.ret.x, locked ? ey : this.ret.y);
+      if (locked) g.lineStyle(N.width * 2, 0xff2a3a, 0.14 + 0.12 * q).lineBetween(mz.x, mz.y, ex, ey);
+      this.reticle(g, this.ret.x, this.ret.y, locked ? 9 : Phaser.Math.Linear(26, 13, k), locked);
+      this.h.glow(this.ret.x, this.ret.y, 34, 0xff2a3a, 0.7);
+      // 레일 끝에 빛이 모인다
+      const r = 2 + 4 * (locked ? q : k * 0.5);
+      g.fillStyle(0xff5a4a, 0.5).fillCircle(mz.x, mz.y, r * 1.7);
+      g.fillStyle(0xffffff, 0.9).fillCircle(mz.x, mz.y, r * 0.7);
+      this.h.glow(mz.x, mz.y, 50, 0xff4a3a, 0.4 + 1.2 * q);
+      if (this.t >= track + N.lock) {
+        this.shots.push({ x0: mz.x, y0: mz.y, x1: ex, y1: ey, t: 0 });
+        const p = this.h.player();
+        const u = Phaser.Math.Clamp((p.x - mz.x) * Math.cos(a) + (p.y - mz.y) * Math.sin(a), 0, N.length);
+        const off = Math.hypot(p.x - (mz.x + Math.cos(a) * u), p.y - (mz.y + Math.sin(a) * u));
+        if (!this.safe() && off <= N.width + p.radius * 0.7) this.h.hurt(N.damage, b.id);
+        this.h.burst(mz.x, mz.y, 0xffd0c0, 10);
+        this.h.shake(150, 0.011);
+        sfx('coreneedle');
+        this.left--;
+        this.spun++;
+        next();
+      }
+    } else if (this.t >= 0.28 && this.left > 0) {
+      this.stage = 0;
+      this.t = 0;
+    } else if (this.t >= N.end) this.sk = null;
+  }
+  private reticle(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, locked: boolean): void {
+    const c = locked ? 0xffffff : 0xff2a3a;
+    x = Math.round(x);
+    y = Math.round(y);
+    r = Math.round(r);
+    const L = Math.max(4, Math.round(r * 0.55));
+    g.fillStyle(c, 0.95);
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1]) {
+        g.fillRect(sx < 0 ? x - r : x + r - L, sy < 0 ? y - r : y + r - 2, L, 2);
+        g.fillRect(sx < 0 ? x - r : x + r - 2, sy < 0 ? y - r : y + r - L, 2, L);
+      }
+    g.fillStyle(0xff2a3a, 1).fillRect(x - 1, y - 1, 3, 3);
+  }
+  private stepShots(dt: number): void {
+    const g = this.h.fx();
+    for (const s of this.shots) {
+      s.t += dt;
+      const q = 1 - clamp01(s.t / 0.32);
+      g.lineStyle(14 * q, 0xff2a3a, 0.3 * q).lineBetween(s.x0, s.y0, s.x1, s.y1);
+      g.lineStyle(6 * q, 0xff9a80, 0.9 * q).lineBetween(s.x0, s.y0, s.x1, s.y1);
+      g.lineStyle(Math.max(1, 3 * q), 0xffffff, q).lineBetween(s.x0, s.y0, s.x1, s.y1);
+      const dx = s.x1 - s.x0;
+      const dy = s.y1 - s.y0;
+      const L = Math.hypot(dx, dy) || 1;
+      // 관통 자국: 선을 따라 퍼지는 충격 고리
+      for (let i = 1; i <= 5; i++) {
+        const u = i / 6;
+        const w = (4 + 12 * (1 - q)) * (1 - u * 0.4);
+        const cx = s.x0 + dx * u;
+        const cy = s.y0 + dy * u;
+        g.lineStyle(1, 0xffc0b0, 0.7 * q).lineBetween(cx - (dy / L) * w, cy + (dx / L) * w, cx + (dy / L) * w, cy - (dx / L) * w);
+        this.h.glow(cx, cy, 80, 0xff5a4a, 1.3 * q);
+      }
+    }
+    this.shots = this.shots.filter((s) => s.t < 0.32);
+  }
+
+  // ── 미니 헌터 드론 ──
+  private launch(): void {
+    const H = this.D.hunt;
+    for (const side of [-1, 1]) {
+      const o = this.point(side > 0 ? 'drR' : 'drL');
+      const img = this.h.scene.add.image(o.x, o.y, RIG.tex, 'dr_fly_04_00').setDepth(16);
+      this.hunters.push({ x: o.x, y: o.y, vx: side * 40, vy: -120, mode: 'fly', t: (this.p2 ? H.p2.every : H.every) * (side > 0 ? 0.7 : 1.1), left: H.zaps, side, img, zap: 0, dir: 4 });
+      this.h.burst(o.x, o.y, 0x9ad8ff, 8);
+    }
+    sfx('dash');
+  }
+  private stepHunters(b: Enemy, dt: number): void {
+    if (!this.hunters.length) return;
+    const H = this.D.hunt;
+    const p = this.h.player();
+    const g = this.h.fx();
+    const el = this.h.elapsed();
+    let home = 0;
+    for (const u of this.hunters) {
+      u.t -= dt;
+      const th = el * 1.1 * u.side + (u.side > 0 ? 0 : Math.PI);
+      const dock = this.point(u.side > 0 ? 'drR' : 'drL');
+      const tx = u.mode === 'back' ? dock.x : p.x + Math.cos(th) * H.orbit;
+      const ty = u.mode === 'back' ? dock.y - 2 : p.y - 26 + Math.sin(th) * H.orbit * FLAT;
+      const d = Math.hypot(tx - u.x, ty - u.y) || 1;
+      const sp = Math.min(H.speed, d * 5) * (u.mode === 'warn' ? 0.35 : 1);
+      const k = Math.min(1, dt * 6);
+      u.vx += ((tx - u.x) / d * sp - u.vx) * k;
+      u.vy += ((ty - u.y) / d * sp - u.vy) * k;
+      u.x += u.vx * dt;
+      u.y += u.vy * dt;
+      const near = Math.hypot(p.x - u.x, p.y - u.y);
+      if (u.mode === 'fly' && u.t <= 0 && near < H.reach) {
+        u.mode = 'warn';
+        u.t = H.warn;
+      } else if (u.mode === 'warn') {
+        const q = 1 - clamp01(u.t / H.warn);
+        g.lineStyle(1, 0xffe14a, 0.35 + 0.4 * q).strokeEllipse(u.x, u.y + 20, H.reach * 2 * 0.98, H.reach * 2 * FLAT);
+        g.fillStyle(0x9af0ff, 0.9).fillRect(Math.round(u.x) - 1, Math.round(u.y) + 3, 2 + Math.round(q * 3), 2 + Math.round(q * 3));
+        this.h.glow(u.x, u.y, 36, 0x9af0ff, 0.5 + q);
+        if (u.t <= 0) {
+          u.zap = 0.2;
+          u.left--;
+          const hit = this.inEllipse(p.x, p.y, u.x, u.y + 20, H.reach) <= 1 && !this.safe();
+          u.t = this.p2 ? H.p2.every : H.every;
+          u.mode = u.left > 0 ? 'fly' : 'back';
+          sfx('corezap');
+          if (hit) {
+            this.h.hurt(H.damage, b.id);
+            this.h.slow(H.slow, H.slowTime);
+          } else u.zap = -0.2;
+        }
+      }
+      if (Math.abs(u.zap) > 0.01) this.zapLine(g, u, p);
+      u.zap = u.zap > 0 ? Math.max(0, u.zap - dt) : Math.min(0, u.zap + dt);
+      if (u.mode === 'back' && d < 12) home++;
+      // 그림: 싸울 땐 플레이어를, 돌아갈 땐 나는 쪽을 본다
+      const a = u.mode === 'back' ? Math.atan2(u.vy, u.vx) : Math.atan2((p.y - u.y) / FLAT, p.x - u.x);
+      u.dir = ((Math.round(a / (Math.PI / 8)) % 16) + 16) % 16;
+      this.put(u.img!, `dr_fly_${nn(u.dir)}_00`, u.x, u.y + Math.sin(el * 7 + u.side) * 1.5);
+      // 어두운 바닥에서도 보이게: 꼬리 분사 불꽃 두 점과 붉은 눈
+      const fa = (u.dir * Math.PI) / 8;
+      const flick = 1 + Math.sin(el * 40 + u.side) * 0.3;
+      for (const s of [-3, 3]) {
+        const bx = u.x - Math.cos(fa) * 10 - Math.sin(fa) * s;
+        const by = u.y - Math.sin(fa) * 7 + Math.cos(fa) * s * FLAT;
+        g.fillStyle(0x40c8ff, 0.55).fillCircle(bx, by, 3 * flick);
+        g.fillStyle(0xe8fbff, 0.95).fillCircle(bx, by, 1.4);
+      }
+      this.h.glow(u.x, u.y, 34, 0x5ac8ff, 0.55);
+      this.h.glow(u.x + Math.cos(fa) * 8, u.y + 4, 22, 0xff4a3a, 0.5);
+      this.h.ground().fillStyle(0x000000, 0.25).fillEllipse(u.x, u.y + 44, 20, 8);
+    }
+    if (home === this.hunters.length) this.dropHunters();
+  }
+  private dropHunters(): void {
+    for (const u of this.hunters) u.img?.destroy();
+    this.hunters = [];
+  }
+  private zapLine(g: Phaser.GameObjects.Graphics, u: Hunter, p: Player): void {
+    // 맞으면 플레이어까지, 빗나가면 아래 바닥으로 짧게 튄다
+    const hit = u.zap > 0;
+    const ex = hit ? p.x : u.x + Phaser.Math.Between(-22, 22);
+    const ey = hit ? p.y : u.y + 26;
+    for (const [w, c, a] of [
+      [4, 0x4ab8ff, 0.45],
+      [1.5, 0xf4ffff, 1],
+    ] as const) {
+      g.lineStyle(w, c, a).beginPath();
+      g.moveTo(u.x, u.y + 4);
+      for (let i = 1; i < 6; i++) g.lineTo(Phaser.Math.Linear(u.x, ex, i / 6) + Phaser.Math.Between(-5, 5), Phaser.Math.Linear(u.y + 4, ey, i / 6) + Phaser.Math.Between(-5, 5));
+      g.lineTo(ex, ey);
+      g.strokePath();
+    }
+    this.h.glow((u.x + ex) / 2, (u.y + ey) / 2, 60, 0x8ae4ff, 1.4);
+  }
+
+  // ───────── 그리기 ─────────
+  /** 그림 위 점(총구·바이저·코일 등)의 월드 좌표 */
+  private point(name: string): { x: number; y: number; front: boolean } {
+    const q = this.pose?.p?.[RIG.pt.indexOf(name)];
+    return q ? { x: this.sx + q[0], y: this.sy + q[1], front: q[2] > 0 } : { x: this.gx, y: this.gy - 80, front: true };
+  }
+  private sx = 0;
+  private sy = 0;
+  private put(im: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, key: string, x: number, y: number, o?: number[] | null): void {
+    const r = RIG.at[key];
+    const at = o ?? RIG.f[key]?.o;
+    if (!r || !at) {
+      im.setVisible(false);
+      return;
+    }
+    im.setTexture(RIG.tex, key).setOrigin(at[0] / r[2], at[1] / r[3]).setPosition(x, y);
+  }
+
+  /** 상체 동작 이름과 장 */
+  private motion(ph: string): [string, number, number] {
+    const D = this.D;
+    const el = this.h.elapsed();
+    const seq = (k: number, a: number, b: number) => a + Math.min(b - a, Math.floor(clamp01(k) * (b - a + 1)));
+    if (ph === 'stagger') return ['stun', 0, 2];
+    const buzz = Settings.reducedFx ? 3 : 2 + (Math.floor(el * 16) % 2);
+    switch (this.sk) {
+      case 'grav':
+        return this.stage === 0 ? ['lift', seq(this.t / D.grav.cast, 0, 2), 0] : this.stage === 1 ? ['lift', buzz, 1] : ['lift', seq(1 - this.t / D.grav.end, 0, 2), 0];
+      case 'emp':
+        return this.stage === 0 ? ['cast', this.t < 0.25 ? seq(this.t / 0.25, 0, 2) : buzz, 0] : ['cast', this.stage === 1 ? 3 : seq(1 - this.t / D.emp.end, 0, 2), 1];
+      case 'scan':
+        return this.stage === 0 ? ['scan', seq(this.t / D.scan.cast, 0, 2), seq(this.t / D.scan.cast, 0, 2)] : ['scan', 3, 2];
+      case 'cut':
+        return this.stage === 0 ? ['cut', seq(this.t / D.cut.wind, 0, 2), 0] : this.stage === 1 ? ['cut', seq(this.t / D.cut.swing, 3, 6), 1] : ['cut', this.t < D.cut.end * 0.6 ? 6 : 7, this.t < D.cut.end * 0.6 ? 1 : 0];
+      case 'needle':
+        return this.stage === 0 ? ['aim', this.t < 0.18 && !this.spun ? 0 : 1, 0] : ['aim', this.t < 0.1 ? 2 : this.t < 0.22 ? 3 : 1, 0];
+      case 'hunt':
+        return ['cast', this.stage === 0 ? 0 : 1, 0];
+      default:
+        return ['idle', Math.floor(el * 3.2) % RIG.n.up_idle, -1];
+    }
+  }
+
+  draw(b: Enemy, ph: string, dt: number): void {
+    const s = this.h.scene;
+    const D = this.D;
+    b.footOff = D.footOff;
+    this.gx = b.x;
+    this.gy = b.y + D.footOff;
+    if (!this.layers) {
+      const mk = (d: number) => s.add.image(0, 0, RIG.tex, 'lo_stand_00_00').setDepth(d);
+      this.layers = { legs: mk(11.97), coil: mk(12.01), hot: mk(12.015).setBlendMode(Phaser.BlendModes.ADD), dock: mk(12.02) };
+      this.px = b.x;
+      this.py = b.y;
+    }
+    const L = this.layers;
+    // 다리: 실제로 움직인 방향과 거리만큼만 걷는다
+    const mx = b.x - this.px;
+    const my = b.y - this.py;
+    this.px = b.x;
+    this.py = b.y;
+    const mv = Math.hypot(mx, my);
+    this.moving = dt > 0 ? Phaser.Math.Linear(this.moving, mv / dt, Math.min(1, dt * 8)) : this.moving;
+    const [mo, idx, low] = this.motion(ph);
+    let back = false;
+    const legA = Phaser.Math.Angle.Wrap((this.legDir * Math.PI) / 4);
+    if (this.moving > 5 && mv > 0.01) {
+      const a = Math.atan2(my / FLAT, mx);
+      // 상체와 반대로 움직이면 뒷걸음: 다리는 상체 쪽을 보고 걸음만 거꾸로
+      back = Math.abs(Phaser.Math.Angle.Wrap(a - this.aim)) > 1.9;
+      const want = back ? a + Math.PI : a;
+      const df = Phaser.Math.Angle.Wrap(want - legA);
+      if ((this.legT -= dt) <= 0 && Math.abs(df) > 0.5) {
+        this.legDir = (this.legDir + (df > 0 ? 1 : 7)) % 8;
+        this.legT = 0.14;
+      }
+    }
+    const N = RIG.n.lo_walk;
+    const dir8 = this.legDir;
+    let leg: string;
+    if (low >= 0) leg = `lo_low_${nn(dir8)}_${nn(low)}`;
+    else if (this.moving > 5 && dt > 0) {
+      this.walkPh = (((this.walkPh + ((back ? -1 : 1) * mv * N) / RIG.stride[dir8]) % N) + N) % N;
+      const f = Math.floor(this.walkPh);
+      // 대각선 두 발이 닿는 장(0·6)에서 쿵
+      if (f !== this.stepWas && (f === 0 || f === 6)) {
+        sfx('corestep');
+        this.h.shake(50, 0.0022);
+        for (const q of [-1, 1]) this.h.burst(this.gx + q * 40, this.gy + 10 * q, 0x8a8a94, 1);
+      }
+      this.stepWas = f;
+      leg = `lo_walk_${nn(dir8)}_${nn(f)}`;
+    } else leg = `lo_stand_${nn(dir8)}_00`;
+    // 발밑 그림자
+    const g = this.h.ground();
+    g.fillStyle(0x000000, 0.3).fillEllipse(this.gx, this.gy + 2, 136, 74);
+    g.fillStyle(0x000000, 0.22).fillEllipse(this.gx, this.gy + 2, 96, 50);
+    const bob = RIG.f[leg]?.b ?? [0, 0];
+    // 힘을 모으거나 빈틈일 때 떨림
+    const shake = !Settings.reducedFx && (ph === 'stagger' || (this.sk === 'emp' && this.stage === 0) || (this.sk === 'grav' && this.stage === 1));
+    const jx = shake ? Math.round((Math.random() - 0.5) * 2) : 0;
+    this.put(L.legs, leg, this.gx, this.gy);
+    const d16 = ((Math.round(this.aim / (Math.PI / 8)) % 16) + 16) % 16;
+    const key = `up_${mo}_${nn(d16)}_${nn(idx)}`;
+    const F = RIG.f[key];
+    this.pose = F ?? null;
+    this.sx = Math.round(this.gx + bob[0] + jx);
+    this.sy = Math.round(this.gy + bob[1]);
+    this.put(b.sprite, key, this.sx, this.sy);
+    b.sprite.setFlipX(false).setScale(1);
+    // 어깨 드론: 나가 있으면 빈 받침
+    const dock = !!F?.d && this.docked;
+    L.dock.setVisible(dock);
+    if (dock) this.put(L.dock, `${key}_d`, this.sx, this.sy, F!.d);
+    this.drawCoils(F, key, ph);
+    L.legs.setVisible(true);
+    const tint = b.sprite.isTinted ? b.sprite.tintTopLeft : null;
+    for (const o of [L.legs, L.dock]) {
+      if (tint !== null) o.setTint(tint);
+      else o.clearTint();
+      o.setAlpha(b.sprite.alpha);
+    }
+    const v = this.point('visor');
+    if (v.front) this.h.glow(v.x, v.y, 26, 0xff3a30, this.sk === 'scan' ? 1.1 : 0.45);
+    const c = this.point('claw');
+    this.h.glow(c.x, c.y, 34, 0xff5a2a, this.sk === 'cut' ? 1 : 0.4);
+  }
+
+  /** 등 코일: 평소 청록, 중력장은 짙은 보라가 안쪽으로, EMP는 흰 청록이 바깥으로 */
+  private drawCoils(F: RigF | undefined, key: string, ph: string): void {
+    const L = this.layers!;
+    const el = this.h.elapsed();
+    const has = !!F?.c;
+    const grav = this.sk === 'grav';
+    const emp = this.sk === 'emp';
+    const off = ph === 'stagger';
+    const k = grav ? (this.stage === 0 ? clamp01(this.t / this.D.grav.cast) : 1) : emp ? (this.stage === 0 ? clamp01(this.t / this.D.emp.cast) : 1) : 0;
+    L.coil.setVisible(has && (grav || off));
+    L.hot.setVisible(has && !off);
+    if (has) {
+      this.put(L.coil, `${key}_c`, this.sx, this.sy, F!.c);
+      this.put(L.hot, `${key}_c`, this.sx, this.sy, F!.c);
+      L.coil.setTint(off ? 0x2a4a5a : 0x5a38e0).setAlpha(off ? (Math.random() < 0.15 ? 0.3 : 0.85) : k);
+      if (grav) L.hot.setTint(0x6a4aff).setAlpha(0.25 + 0.25 * Math.sin(el * 18));
+      else if (emp) L.hot.setTint(0xe8ffff).setAlpha(0.3 + 0.7 * k);
+      else L.hot.setTint(0x2a9ac0).setAlpha(0.18 + 0.12 * Math.sin(el * 3));
+    }
+    const g = this.h.fx();
+    for (const n of ['coilR', 'coilL']) {
+      const q = this.point(n);
+      const col = grav ? 0x6a48ff : emp ? 0xb8ffff : 0x40d8ff;
+      this.h.glow(q.x, q.y, 40 + 30 * k, col, off ? 0.1 : 0.55 + 0.9 * k);
+      if (!q.front && !k) continue;
+      if (grav) {
+        // 안쪽으로 수축하는 고리
+        for (let i = 0; i < 3; i++) {
+          const u = 1 - ((el * 1.6 + i / 3) % 1);
+          g.lineStyle(1.5, i ? 0x8a6aff : 0xd8ccff, k * 0.8 * Math.min(1, (1 - u) * 3)).strokeEllipse(q.x, q.y, 14 + 36 * u, 12 + 32 * u);
+        }
+        g.fillStyle(0x0c0822, 0.8 * k).fillCircle(q.x, q.y, 5);
+      } else if (emp) {
+        // 바깥으로 튀는 방전
+        const m = Settings.reducedFx ? 2 : 5;
+        for (let i = 0; i < m; i++) {
+          const a = Math.random() * TAU;
+          const r = 12 + Math.random() * (10 + 22 * k);
+          const mx = q.x + Math.cos(a + 0.3) * r * 0.6;
+          const my = q.y + Math.sin(a + 0.3) * r * 0.6;
+          g.lineStyle(1, i % 2 ? 0xffffff : 0x7af4ff, 0.4 + 0.6 * k).lineBetween(q.x + Math.cos(a) * 9, q.y + Math.sin(a) * 9, mx, my).lineBetween(mx, my, q.x + Math.cos(a) * r, q.y + Math.sin(a) * r);
+        }
+      }
+    }
+  }
+
+  /** 2페이즈 방어벽: 몸 전체를 덮는 육각 전기막 */
+  drawShield(): void {
+    const g = this.h.fx();
+    const el = this.h.elapsed();
+    const cy = this.gy - 62;
+    const al = 0.55 + 0.25 * Math.sin(el * 14);
+    g.fillStyle(0x00c8ff, 0.1).fillEllipse(this.gx, cy, 180, 176);
+    g.lineStyle(2.5, 0x7af4ff, al).strokeEllipse(this.gx, cy, 180, 176);
+    g.lineStyle(1, 0x40d8ff, 0.3);
+    for (let r = -4; r <= 4; r++)
+      for (let c = -4; c <= 4; c++) {
+        const x = c * 21 + (r & 1 ? 10.5 : 0);
+        const y = r * 18;
+        if ((x / 84) ** 2 + (y / 82) ** 2 > 0.92) continue;
+        const pts = [0, 1, 2, 3, 4, 5].map((i) => ({ x: this.gx + x + Math.cos((i / 6) * TAU + Math.PI / 6) * 11, y: cy + y + Math.sin((i / 6) * TAU + Math.PI / 6) * 11 }));
+        const w = Math.sin(el * 5 - Math.hypot(x, y) * 0.07);
+        if (w > 0.6) g.fillStyle(0x9af8ff, (w - 0.6) * 0.5).fillPoints(pts, true);
+        g.strokePoints(pts, true);
+      }
+    this.h.glow(this.gx, cy, 130, 0x00d8ff, 0.8);
+  }
+
+  /** 하던 스킬과 깔린 것을 모두 치운다 (보스 죽음·장면 시작·구역 이동) */
+  clear(): void {
+    this.sk = null;
+    for (const z of this.zones) z.img?.destroy();
+    this.zones = [];
+    this.waves = [];
+    this.lines = [];
+    this.shots = [];
+    this.dropHunters();
+    if (this.layers) for (const o of Object.values(this.layers)) o.destroy();
+    this.layers = null;
+    this.pose = null;
+    this.moving = 0;
+  }
+}

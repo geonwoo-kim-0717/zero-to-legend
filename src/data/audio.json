@@ -115,6 +115,46 @@
       "minGap": 90,
       "detune": 200
     },
+    "coregrav": {
+      "volume": 0.5,
+      "minGap": 200,
+      "detune": 60
+    },
+    "corecrush": {
+      "volume": 0.65,
+      "minGap": 120,
+      "detune": 60
+    },
+    "coreemp": {
+      "volume": 0.6,
+      "minGap": 200,
+      "detune": 40
+    },
+    "corescan": {
+      "volume": 0.5,
+      "minGap": 100,
+      "detune": 80
+    },
+    "corecut": {
+      "volume": 0.6,
+      "minGap": 150,
+      "detune": 60
+    },
+    "coreneedle": {
+      "volume": 0.6,
+      "minGap": 120,
+      "detune": 50
+    },
+    "corezap": {
+      "volume": 0.4,
+      "minGap": 90,
+      "detune": 120
+    },
+    "corestep": {
+      "volume": 0.28,
+      "minGap": 160,
+      "detune": 120
+    },
     "lungewarn": {
       "volume": 0.35,
       "minGap": 200,
