@@ -1,4 +1,5 @@
 import osData from '../data/os.json';
+import { PHONE } from './phone';
 import { I18n } from '../i18n';
 
 /**
@@ -72,7 +73,7 @@ export class OsState {
 
   /** 레벨별 줄 문구 (켜짐 여부와 함께) */
   lines(): { text: string; on: boolean }[] {
-    return this.def.levels.map((l, i) => ({ text: fill((I18n.lang === 'en' && l.textEn) || l.text, l.params ?? {}), on: i < this.level }));
+    return this.def.levels.map((l, i) => ({ text: fill((I18n.lang === 'en' && l.textEn) || l.text, l.params ?? {}).replace('[Q]', PHONE ? '[OS]' : '[Q]'), on: i < this.level }));
   }
 }
 

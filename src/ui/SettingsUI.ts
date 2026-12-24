@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fs, pp } from '../systems/phone';
 import { BASE_TEXT } from './text';
 import { VIEW_W, VIEW_H } from '../config';
 import { Sound } from '../systems/Sound';
@@ -14,10 +15,10 @@ import { t } from '../i18n';
  * 키(M·V·H·U·F)는 GameScene에 숨겨 둔 토글이 그대로 받고, 창이 열려 있으면 다시 그려 값을 맞춘다.
  */
 const W = 340;
-const ROW = 22;
+const ROW = pp(30, 22);
 const CYAN = 0x00f0ff;
 
-const T = (size: number, color: string, extra: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) => ({ ...BASE_TEXT, fontSize: `${size}px`, color, strokeThickness: 0, ...extra });
+const T = (size: number, color: string, extra: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) => ({ ...BASE_TEXT, fontSize: `${fs(size)}px`, color, strokeThickness: 0, ...extra });
 
 export function openSettings(s: Phaser.Scene, onClose: () => void): Phaser.GameObjects.Container {
   const root = s.add.container(0, 0).setScrollFactor(0).setDepth(420);
@@ -136,13 +137,13 @@ export function openSettings(s: Phaser.Scene, onClose: () => void): Phaser.GameO
     const choice = (label: string, key: string, a: string, b: string, firstOn: boolean, act: () => void, up = false) => {
       rowLabel(label, key);
       const cy = y + 2;
-      const bw = 44;
+      const bw = pp(56, 44);
       [a, b].forEach((str, i) => {
         const x = cx0 + i * bw;
         const on = (i === 0) === firstOn;
-        g.fillStyle(on ? CYAN : 0x120a24, 1).fillRect(x, cy, bw, 18);
-        g.lineStyle(1, on ? CYAN : 0x3a2a5a, 1).strokeRect(x + 0.5, cy + 0.5, bw - 1, 17);
-        const tx = add(s.add.text(x + bw / 2, cy + 9, str, T(9.5, on ? '#0a0614' : '#8a7aa8', { fontStyle: '900' })).setOrigin(0.5));
+        g.fillStyle(on ? CYAN : 0x120a24, 1).fillRect(x, cy, bw, ROW - 4);
+        g.lineStyle(1, on ? CYAN : 0x3a2a5a, 1).strokeRect(x + 0.5, cy + 0.5, bw - 1, ROW - 5);
+        const tx = add(s.add.text(x + bw / 2, cy + (ROW - 4) / 2, str, T(9.5, on ? '#0a0614' : '#8a7aa8', { fontStyle: '900' })).setOrigin(0.5));
         if (tx.width > bw - 4) tx.setScale((bw - 4) / tx.width);
         // 이미 고른 쪽을 눌러도 아무 일 없음
         hit(x, y - 1, bw, ROW + 2, () => {

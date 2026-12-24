@@ -13,10 +13,14 @@ import { shortText } from './cardInfo';
 import { TAG_COLOR } from './LevelUpUI';
 import { tagName, tierShort, comboName, comboShort, chipStat, nearCombos, tagProgress } from './synergyText';
 import { isTouch } from '../systems/Fullscreen';
+import { PHONE, fs as fpx, pp } from '../systems/phone';
 import { CHIPSETS, chipName } from '../systems/Chipsets';
 import { CHIP_COLOR } from './ChipArt';
 import { I18n, t } from '../i18n';
 import { runnerArtKey } from '../systems/runnerArt';
+
+/** 오른쪽 글이 내려올 수 있는 끝 (아래 버튼 위) */
+const LIMIT_Y = VIEW_H - pp(48, 46);
 
 /** 장비창에 넘길 것 (GameScene이 가진 그대로) */
 export interface EquipInput {
@@ -149,7 +153,7 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     return o;
   };
   const txt = (x: number, y: number, str: string, size: number, color: string, extra: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}, into = root) =>
-    add(s.add.text(x, y, str, { ...BASE_TEXT, fontSize: `${size}px`, color, ...extra }), into);
+    add(s.add.text(x, y, str, { ...BASE_TEXT, fontSize: `${fpx(size)}px`, color, ...extra }), into);
   const en = I18n.lang === 'en';
   /** 한 줄에 안 들어가면 끝을 … 로 자름 */
   const fit = (o: Phaser.GameObjects.Text, room: number) => {
@@ -293,7 +297,7 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     const max = Math.max(1, ...list.map((r) => r.dpm));
     const g = add(s.add.graphics(), right);
     const rows = [...list].sort((a, b) => b.dpm - a.dpm);
-    const room = Math.max(1, Math.floor((VIEW_H - 46 - 34 - y) / 16));
+    const room = Math.max(1, Math.floor((LIMIT_Y - 34 - y) / 16));
     for (const r of rows.slice(0, room)) {
       const w = d.weapons.find((o) => o.id === r.id);
       const col = w?.slot === 'secondary' ? 0xff2bd6 : 0x00f0ff;
@@ -322,7 +326,7 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     list.sort((a, b) => (order[CHIPSETS[a[0]].kind] ?? 3) - (order[CHIPSETS[b[0]].kind] ?? 3) || b[1] - a[1]);
     const colW = Math.floor(RW / 2);
     const rowH = 27;
-    const rowsFit = Math.max(1, Math.floor((VIEW_H - 46 - y0) / rowH));
+    const rowsFit = Math.max(1, Math.floor((LIMIT_Y - y0) / rowH));
     const cap = rowsFit * 2;
     const shown = list.length > cap ? list.slice(0, cap - 1) : list;
     shown.forEach(([id, n], i) => {
@@ -382,8 +386,8 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
       h += o.height + 2;
     }
     h += PAD - 2;
-    // 줄 바로 아래, 아래 버튼(VIEW_H - 46)에 닿으면 줄 위로
-    const by = rowY + 16 + h <= VIEW_H - 46 ? rowY + 16 : Math.max(4, rowY - 2 - h);
+    // 줄 바로 아래, 아래 버튼(LIMIT_Y)에 닿으면 줄 위로
+    const by = rowY + 16 + h <= LIMIT_Y ? rowY + 16 : Math.max(4, rowY - 2 - h);
     const bg = add(s.add.rectangle(RX, by, W, h, 0x0a0614, 1).setOrigin(0).setStrokeStyle(1, tc, 0.9), right);
     objs.forEach((o, i) => o.setY(by + offs[i]));
     // 판을 맨 앞으로 (뒤 줄 글자 위에 그려지게): 배경 → 글자 순
@@ -457,7 +461,7 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
       const tg = add(s.add.graphics(), right);
       if (on) tg.fillStyle(0x00f0ff, 1).fillRect(tx0, y + 14, tt.width + 12, 2);
       if (tabs.length > 1) {
-        const hit = add(s.add.rectangle(tx0, y - 3, tt.width + 12, 19, 0xffffff, 0).setOrigin(0), right);
+        const hit = add(s.add.rectangle(tx0 - pp(3, 0), y - pp(8, 3), tt.width + pp(18, 12), pp(26, 19), 0xffffff, 0).setOrigin(0), right);
         let armed = false;
         hit.setInteractive({ useHandCursor: true });
         hit.on('pointerdown', () => (armed = true));
@@ -485,8 +489,8 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     const top: Record<string, ActiveTier> = {};
     for (const tr of d.tiers) if (!top[tr.tag] || top[tr.tag].count < tr.count) top[tr.tag] = tr;
     const pg = add(s.add.graphics(), right);
-    // 아래 버튼(VIEW_H - 46) 위까지만: 자리가 모자라면 줄 수를 줄임
-    const synRoom = Math.max(1, Math.floor((VIEW_H - 46 - y) / 16));
+    // 아래 버튼(LIMIT_Y) 위까지만: 자리가 모자라면 줄 수를 줄임
+    const synRoom = Math.max(1, Math.floor((LIMIT_Y - y) / 16));
     for (const [tag, n] of rows.slice(0, Math.min(6, synRoom))) {
       const tc = TAG_COLOR[tag] ?? 0xb8a8d8;
       const tt = txt(RX + 17, y + 1, tagName(tag), en ? 7 : 9, hex(tc), { strokeThickness: 0 }, right).setOrigin(0.5, 0);
@@ -519,11 +523,11 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     const lines: { name: string; text: string; on: boolean }[] = d.combos.map((c) => ({ name: comboName(c.name), text: comboShort(c.name, en ? 'active' : '발동 중'), on: true }));
     const have = new Set<string>([...d.weapons.map((w) => w.id), ...[...d.sockets.values()].map((k) => k.id)]);
     for (const c of nearCombos(have, d.combos.map((a) => a.id))) lines.push({ name: c.name, text: t('syn.need', { name: c.missing }), on: false });
-    if (lines.length && y + 4 + 15 + 13 <= VIEW_H - 46) {
+    if (lines.length && y + 4 + 15 + 13 <= LIMIT_Y) {
       y += 4;
       txt(RX, y, en ? 'COMBOS' : '조합', 10, '#b8a8d8', { strokeThickness: 0 }, right).setLetterSpacing(1);
       y += 15;
-      for (const l of lines.slice(0, Math.max(1, Math.floor((VIEW_H - 46 - y) / 15)))) {
+      for (const l of lines.slice(0, Math.max(1, Math.floor((LIMIT_Y - y) / 15)))) {
         const a = txt(RX, y, l.name, 9.5, '#e8f7ff', { strokeThickness: 0 }, right);
         txt(RX + a.width + 8, y, l.text, 9.5, l.on ? '#39ff88' : '#ff8a2a', { strokeThickness: 0 }, right);
         y += 15;
@@ -533,7 +537,7 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
 
   // 아래 버튼: 계속하기 · 임무 포기
   const button = (x: number, label: string, color: string, act: () => void) => {
-    const b = txt(x, VIEW_H - 32, label, 11, color, { backgroundColor: '#120a24', padding: { x: 12, y: 4 }, strokeThickness: 0 }).setOrigin(0, 0.5);
+    const b = txt(x, VIEW_H - pp(26, 32), label, 11, color, { backgroundColor: '#120a24', padding: pp({ x: 16, y: 9 }, { x: 12, y: 4 }), strokeThickness: 0 }).setOrigin(0, 0.5);
     let armed = false;
     b.setInteractive({ useHandCursor: true });
     b.on('pointerdown', () => (armed = true));
@@ -545,9 +549,12 @@ export function buildEquipPanel(scene: Phaser.Scene, d: EquipInput, cb: { onResu
     return b;
   };
   const go = button(RX, cb.onAbandon ? (en ? 'Resume' : '계속하기') : en ? 'Back' : '돌아가기', '#00f0ff', cb.onResume);
+  // 휴대폰은 임무 포기를 오른쪽 끝으로 떼어 놓는다 (계속하기·설정을 누르려다 잘못 누르지 않게)
   const ab = cb.onAbandon ? button(go.x + go.width + 8, t('pause.abandon'), '#ff5a6a', cb.onAbandon) : go;
+  if (PHONE && cb.onAbandon) ab.setX(RX + RW - ab.width);
+  const prev = PHONE ? go : ab;
   // 설정 창 (소리·화면) — 사용자 선택 시안 A
-  if (cb.onSettings) button(ab.x + ab.width + 8, t('set.btn'), '#e8f7ff', cb.onSettings);
+  if (cb.onSettings) button(prev.x + prev.width + 8, t('set.btn'), '#e8f7ff', cb.onSettings);
 
   drawSel();
   drawRight();

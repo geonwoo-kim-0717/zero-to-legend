@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PHONE, fs, pp } from '../systems/phone';
 import { BASE_TEXT } from './text';
 import { VIEW_W, VIEW_H } from '../config';
 import { Sound } from '../systems/Sound';
@@ -47,7 +48,11 @@ export interface RipperActs {
 
 const D = 310;
 /** 블랙마켓 카드 높이: 위 56 + 244 + 구매 버튼(4+20) = 324, 아래 버튼 줄은 328부터 */
-const SHOP_CARD_H = 244;
+const SHOP_CARD_H = pp(234, 244);
+/** 카드 아래 구매 버튼 높이, 맨 아래 버튼 줄의 위 끝과 높이 (휴대폰은 손가락에 맞춰 크게) */
+const BUY_H = pp(24, 20);
+const ROW_Y = VIEW_H - pp(39, 32);
+const ROW_H = pp(34, 24);
 const CHIP = 0x3ad7ff;
 const RED = 0xff5a6a;
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -91,7 +96,7 @@ export class StationUI {
   }
 
   private txt(x: number, y: number, str: string, size: number, color: string, extra: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}, depth = D + 2): Phaser.GameObjects.Text {
-    return this.add(this.scene.add.text(x, y, str, { ...BASE_TEXT, fontSize: `${size}px`, color, strokeThickness: 0, ...extra }), depth);
+    return this.add(this.scene.add.text(x, y, str, { ...BASE_TEXT, fontSize: `${fs(size)}px`, color, strokeThickness: 0, ...extra }), depth);
   }
 
   /** 눌렀다 떼면 act (버튼 밖에서 뗀 것은 무시) */
@@ -119,7 +124,7 @@ export class StationUI {
   }
 
   /** 값 버튼: [◆값 라벨], 칩이 모자라면 빨갛게 */
-  private priceButton(x: number, y: number, w: number, h: number, price: number, label: string, ok: boolean, color: number, act: () => void, size = 12): void {
+  private priceButton(x: number, y: number, w: number, h: number, price: number, label: string, ok: boolean, color: number, act: () => void, size = 12, pad = 2): void {
     const g = this.add(this.scene.add.graphics(), D + 1);
     const c = ok ? color : RED;
     g.fillStyle(ok ? 0x0a1420 : 0x1a0a10, 0.95).fillRect(x, y, w, h);
@@ -128,13 +133,15 @@ export class StationUI {
     const pt = this.txt(0, y + h / 2, price > 0 ? String(price) : t('station.free'), size, ok ? hex(CHIP) : hex(RED), { fontStyle: '900' }).setOrigin(0, 0.5);
     const lt = this.txt(0, y + h / 2, ok ? label : t('station.need'), size, ok ? '#e8f7ff' : hex(RED), { fontStyle: '900' }).setOrigin(0, 0.5);
     const dw = price > 0 ? 12 : 0;
+    // 칸을 넘치는 말(영어 Upgrade 등)은 글자를 줄임
+    for (let f = size - 0.5; f >= 7 && dw + pt.width + 6 + lt.width > w - 8; f -= 0.5) for (const o of [pt, lt]) o.setFontSize(`${f}px`);
     const total = dw + pt.width + 6 + lt.width;
     let cx = x + w / 2 - total / 2;
     if (price > 0) this.diamond(g, cx + 4, y + h / 2, 4, ok ? CHIP : RED);
     cx += dw;
     pt.setX(cx);
     lt.setX(cx + pt.width + 6);
-    const hit = this.add(this.scene.add.rectangle(x - 2, y - 2, w + 4, h + 4, 0xffffff, 0).setOrigin(0), D + 3);
+    const hit = this.add(this.scene.add.rectangle(x - pad, y - pad, w + pad * 2, h + pad * 2, 0xffffff, 0).setOrigin(0), D + 3);
     this.tap(hit, () => {
       if (!ok) {
         Sound.play('block');
@@ -181,46 +188,47 @@ export class StationUI {
     this.balance(m.chips);
     this.hpBar(m.hp);
     // 카드마다 구매 버튼
-    // 카드 높이를 고정해 구매 버튼이 아래 버튼 줄(VIEW_H - 32)과 겹치지 않게
-    m.items.forEach((it, i) => this.priceButton(lay.xs[i], lay.top + lay.ch + 4, lay.cw, 20, it.price, t('station.buy'), !dimmed[i], CHIP, () => this.cards.guard(i, () => a.buy(i))));
+    // 카드 높이를 고정해 구매 버튼이 아래 버튼 줄(ROW_Y)과 겹치지 않게
+    m.items.forEach((it, i) => this.priceButton(lay.xs[i], lay.top + lay.ch + 4, lay.cw, BUY_H, it.price, t('station.buy'), !dimmed[i], CHIP, () => this.cards.guard(i, () => a.buy(i))));
     // 아래 줄: 체력 회복 · 다시 뽑기 · 인벤토리 · 떠나기. 다 쓴 버튼도 자리는 그대로
-    const by = VIEW_H - 32;
+    const by = ROW_Y;
+    const mid = by + ROW_H / 2;
     const svc = (x: number, icon: string, iconCol: number, label: string, price: number, done: boolean, act: () => void) => {
       const g = this.add(s.add.graphics(), D + 1);
       const ok = !done && price <= m.chips;
-      const lt = this.txt(x + 30, by + 12, label, 11, ok ? '#e8f7ff' : '#8a7aa8').setOrigin(0, 0.5);
-      const pt = this.txt(lt.x + lt.width + 18, by + 12, String(price), 11, ok ? hex(CHIP) : hex(RED), { fontStyle: '900' }).setOrigin(0, 0.5);
+      const lt = this.txt(x + 30, mid, label, 11, ok ? '#e8f7ff' : '#8a7aa8').setOrigin(0, 0.5);
+      const pt = this.txt(lt.x + lt.width + 18, mid, String(price), 11, ok ? hex(CHIP) : hex(RED), { fontStyle: '900' }).setOrigin(0, 0.5);
       const w = pt.x + pt.width + 10 - x;
-      g.fillStyle(0x120a24, 0.95).fillRect(x, by, w, 24);
-      g.lineStyle(1, 0xffffff, ok ? 0.3 : 0.15).strokeRect(x + 0.5, by + 0.5, w - 1, 23);
-      g.fillStyle(iconCol, ok ? 1 : 0.4).fillCircle(x + 15, by + 12, 8);
+      g.fillStyle(0x120a24, 0.95).fillRect(x, by, w, ROW_H);
+      g.lineStyle(1, 0xffffff, ok ? 0.3 : 0.15).strokeRect(x + 0.5, by + 0.5, w - 1, ROW_H - 1);
+      g.fillStyle(iconCol, ok ? 1 : 0.4).fillCircle(x + 15, mid, 8);
       if (done) {
         // 다 쓴 버튼: 값 대신 체크 표시
         pt.setVisible(false);
         const cx = (lt.x + lt.width + x + w) / 2;
-        g.lineStyle(2, 0x39ff88, 0.8).beginPath().moveTo(cx - 6, by + 12).lineTo(cx - 2, by + 16).lineTo(cx + 6, by + 8).strokePath();
-      } else this.diamond(g, pt.x - 8, by + 12, 4, ok ? CHIP : RED);
-      this.txt(x + 15, by + 12, icon, 11, '#0a0614', { fontStyle: '900' }).setOrigin(0.5);
-      const hit = this.add(s.add.rectangle(x, by, w, 24, 0xffffff, 0).setOrigin(0), D + 3);
+        g.lineStyle(2, 0x39ff88, 0.8).beginPath().moveTo(cx - 6, mid).lineTo(cx - 2, mid + 4).lineTo(cx + 6, mid - 4).strokePath();
+      } else this.diamond(g, pt.x - 8, mid, 4, ok ? CHIP : RED);
+      this.txt(x + 15, mid, icon, 11, '#0a0614', { fontStyle: '900' }).setOrigin(0.5);
+      const hit = this.add(s.add.rectangle(x, by, w, ROW_H, 0xffffff, 0).setOrigin(0), D + 3);
       this.tap(hit, () => (ok ? act() : Sound.play('block')));
       return x + w;
     };
     let x = 16;
     x = svc(x, '+', 0xff2bd6, t('station.healPct', { pct: m.heal.pct }), m.heal.price, m.heal.done, a.heal) + 10;
     x = svc(x, '⟳', CHIP, t('station.reroll'), m.reroll.price, m.reroll.done, a.reroll) + 10;
-    this.cards.placeInv?.(x, by + 12);
+    this.cards.placeInv?.(x, mid);
     this.leaveButton(a.leave);
   }
 
   private leaveButton(leave: () => void): void {
-    const by = VIEW_H - 32;
-    const lt = this.txt(VIEW_W - 30, by + 12, `${t('station.leave')} [X]`, 11, '#b8a8d8').setOrigin(1, 0.5);
+    const by = ROW_Y;
+    const lt = this.txt(VIEW_W - 30, by + ROW_H / 2, PHONE ? t('station.leave') : `${t('station.leave')} [X]`, 11, '#b8a8d8').setOrigin(1, 0.5);
     const g = this.add(this.scene.add.graphics(), D + 1);
     const x = lt.x - lt.width - 14;
     const w = VIEW_W - 16 - x;
-    g.fillStyle(0x120a24, 0.95).fillRect(x, by, w, 24);
-    g.lineStyle(1, 0x8a7aa8, 0.5).strokeRect(x + 0.5, by + 0.5, w - 1, 23);
-    const hit = this.add(this.scene.add.rectangle(x, by, w, 24, 0xffffff, 0).setOrigin(0), D + 3);
+    g.fillStyle(0x120a24, 0.95).fillRect(x, by, w, ROW_H);
+    g.lineStyle(1, 0x8a7aa8, 0.5).strokeRect(x + 0.5, by + 0.5, w - 1, ROW_H - 1);
+    const hit = this.add(this.scene.add.rectangle(x, by, w, ROW_H, 0xffffff, 0).setOrigin(0), D + 3);
     this.tap(hit, leave);
     this.keyHandler = (e: KeyboardEvent) => {
       if (e.key === 'x' || e.key === 'X' || e.key === 'Escape') leave();
@@ -311,8 +319,9 @@ export class StationUI {
       if (s.textures.exists(key)) this.add(s.add.image(x + 26, y + 23, key), D + 2);
       this.txt(x + 51, y + 45, `Lv${o.level}`, 7.5, '#39ff88', { backgroundColor: '#05030c', padding: { x: 2, y: 0 } }, D + 3).setOrigin(1, 1);
       if (cur) {
-        g.fillStyle(col, 1).fillRect(x, y - 1, 52, 10);
-        this.txt(x + 26, y + 4, t('station.inUse'), 7.5, '#0a0614', { fontStyle: '900' }, D + 3).setOrigin(0.5);
+        // 띠를 문양 위에 깔아 글자가 문양 테두리와 겹치지 않게
+        this.add(s.add.rectangle(x, y - 1, 52, pp(13, 10), col).setOrigin(0), D + 2.5);
+        this.txt(x + 26, y + pp(5, 4), t('station.inUse'), 7.5, '#0a0614', { fontStyle: '900' }, D + 3).setOrigin(0.5);
       }
       const nm = this.txt(x + 26, y + 48, o.name, 8, '#b8a8d8').setOrigin(0.5, 0);
       if (nm.width > cell - 2) nm.setScale((cell - 2) / nm.width);
@@ -332,7 +341,7 @@ export class StationUI {
     const dh = 308 - 6 - dy;
     g.fillStyle(0x120a24, 1).fillRect(RX + 8, dy, RW - 16, dh);
     g.lineStyle(1, col, 0.9).strokeRect(RX + 8.5, dy + 0.5, RW - 17, dh - 1);
-    const nm = this.txt(RX + 16, dy + 5, `${o.name} Lv${o.level}`, 12, '#ffffff', { strokeThickness: 2 }).setShadow(0, 0, o.color, 5, true, true);
+    const nm = this.txt(RX + 16, dy + 5, `${o.name} Lv${o.level}`, I18n.lang === 'en' ? 10.5 : 12, '#ffffff', { strokeThickness: 2 }).setShadow(0, 0, o.color, 5, true, true);
     let tagX = nm.x + nm.width + 6;
     for (const tag of o.tags) {
       const tc = TAG_COLOR[tag] ?? 0xb8a8d8;
@@ -345,7 +354,7 @@ export class StationUI {
     const lineObjs = o.lines.map((l) => this.txt(RX + 16, 0, `${l.on ? '●' : '○'} ${l.text}`, 9, l.on ? '#e8f7ff' : '#5a4a78', { lineSpacing: 0, wordWrap: { width: RW - 32, useAdvancedWrap: true } }));
     const room = dy + dh - 4 - (dy + 23);
     const total = () => lineObjs.reduce((a, x) => a + x.height + 1, 0);
-    for (let fs = 8.5; total() > room && fs >= 7; fs -= 0.5) for (const x of lineObjs) x.setFontSize(`${fs}px`);
+    for (let f = pp(9.5, 8.5); total() > room && f >= 7; f -= 0.5) for (const x of lineObjs) x.setFontSize(`${f}px`);
     let ly = dy + 23;
     let hidden = 0;
     for (const x of lineObjs) {
@@ -359,7 +368,7 @@ export class StationUI {
     if (hidden) this.txt(RX + RW - 16, dy + dh - 3, I18n.lang === 'en' ? `+${hidden} more` : `외 ${hidden}줄`, 8, '#8a7aa8').setOrigin(1, 1);
     if (o.id !== m.os.cur) {
       const ok = m.os.price <= m.chips;
-      this.priceButton(RX + RW - 8 - 6 - 74, dy + 4, 74, 18, m.os.price, t('station.swap'), ok, col, () => a.swap(o.id), 10);
+      this.priceButton(RX + RW - 8 - 6 - 74, dy + 4, 74, 18, m.os.price, t('station.swap'), ok, col, () => a.swap(o.id), 10, pp(7, 2));
     }
     this.leaveButton(a.leave);
   }

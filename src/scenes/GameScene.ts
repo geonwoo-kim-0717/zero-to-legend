@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PHONE, fs, pp } from '../systems/phone';
 import { BASE_TEXT, setupCamera } from '../ui/text';
 import { VIEW_W, VIEW_H, PLAYER, GRID_CELL, COLORS, MAX_ENEMY_RADIUS, ZOOM } from '../config';
 import gameData from '../data/game.json';
@@ -1177,7 +1178,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     for (const b of [muteBtn, fxBtn, dmgBtn, introBtn, fsBtn]) b.setVisible(false).disableInteractive();
     // 일시정지 버튼 (터치 기기에는 Esc가 없고, PC에서도 눌러서 멈출 수 있게)
     const pb = this.add
-      .text(VIEW_W - 8, 42, 'Ⅱ', { ...TEXT, fontSize: '14px', color: '#e8f7ff', backgroundColor: '#1a1030', padding: { x: 8, y: 2 } })
+      .text(VIEW_W - 8, pp(40, 42), 'Ⅱ', { ...TEXT, fontSize: '14px', color: '#e8f7ff', backgroundColor: '#1a1030', padding: pp({ x: 11, y: 6 }, { x: 8, y: 2 }) })
       .setOrigin(1, 0)
       .setScrollFactor(0)
       .setDepth(160);
@@ -1963,7 +1964,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     const h = this.pauseBtn.height;
     const w = 48;
     const b = this.add
-      .container(this.pauseBtn.x - this.pauseBtn.width - 4 - w, this.pauseBtn.y)
+      .container(this.pauseBtn.x - this.pauseBtn.width - pp(8, 4) - w, this.pauseBtn.y)
       .setScrollFactor(0)
       .setDepth(160)
       .setSize(w, h)
@@ -2205,7 +2206,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
 
   private makeInvButton(): void {
     this.invBtn = this.add
-      .text(8, VIEW_H - 48, tr('inv.button'), { ...TEXT, fontSize: '11px', color: '#00f0ff', backgroundColor: '#120a24', padding: { x: 9, y: 5 }, strokeThickness: 0 })
+      .text(8, VIEW_H - 48, tr('inv.button'), { ...TEXT, fontSize: '11px', color: '#00f0ff', backgroundColor: '#120a24', padding: pp({ x: 12, y: 10 }, { x: 9, y: 5 }), strokeThickness: 0 })
       .setScrollFactor(0)
       .setDepth(305)
       .setVisible(false);
@@ -2256,7 +2257,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.pauseUi.push(this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x05040a, 0.82).setOrigin(0).setScrollFactor(0).setDepth(148));
     const btn = (x: number, y: number, label: string, color: string, onClick: () => void) => {
       const b = this.add
-        .text(x, y, label, { ...TEXT, fontSize: '13px', color, backgroundColor: '#120a24', padding: { x: 12, y: 6 } })
+        .text(x, y, label, { ...TEXT, fontSize: '13px', color, backgroundColor: '#120a24', padding: pp({ x: 18, y: 9 }, { x: 12, y: 6 }) })
         .setOrigin(0.5)
         .setScrollFactor(0)
         .setDepth(149)
@@ -2275,14 +2276,14 @@ export class GameScene extends Phaser.Scene implements GameContext {
         .setScrollFactor(0)
         .setDepth(149);
       this.pauseUi.push(ask);
-      btn(VIEW_W / 2 - 50, VIEW_H / 2 + 76, tr('pause.yes'), '#ff5a6a', () => {
+      btn(VIEW_W / 2 - pp(60, 50), VIEW_H / 2 + 76, tr('pause.yes'), '#ff5a6a', () => {
         this.showPauseMenu(false);
         this.hud.center.setVisible(false);
         this.state = 'play';
         Sound.duck(1);
         this.endRun(false);
       });
-      btn(VIEW_W / 2 + 50, VIEW_H / 2 + 76, tr('pause.no'), '#00f0ff', () => {
+      btn(VIEW_W / 2 + pp(60, 50), VIEW_H / 2 + 76, tr('pause.no'), '#00f0ff', () => {
         this.hud.center.setVisible(this.state === 'paused');
         this.showPauseMenu(true);
       });
@@ -4584,6 +4585,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
         up = true;
       }
     }
+    // 휴대폰: 커진 오른쪽 위 배속·일시정지 버튼 아래로
+    if (PHONE && c > 0 && sn < 0) k = Math.min(k, Math.max((VIEW_W - 130 - cx) / c, (98 - cy) / sn));
     return { x: cx + c * k, y: cy + sn * k, ang, up };
   }
 
@@ -9766,7 +9769,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     box.add(this.add.rectangle(3, 3, w - 6, 16, 0x2a1050, 1).setOrigin(0));
     box.add(this.add.image(12, 11, zonesData.client.texture).setScale(0.4));
     box.add(this.add.text(23, 5, `✉ ${zonesData.client.name}`, { ...TEXT, fontSize: '10px', color: '#ff2bd6' }));
-    box.add(this.add.text(w - 6, 6, tr('phone.now'), { ...TEXT, fontSize: '8px', color: '#8a7aa8' }).setOrigin(1, 0));
+    box.add(this.add.text(w - 6, 6, tr('phone.now'), { ...TEXT, fontSize: `${fs(8)}px`, color: '#8a7aa8' }).setOrigin(1, 0));
     box.add(this.add.rectangle(tx - 3, ty - 3, text.width + 6, text.height + 6, 0x1a1040, 1).setOrigin(0).setStrokeStyle(1, 0x3a2466));
     if (tex) {
       box.add(this.add.rectangle(6, ty - 3, pic, pic, 0x1a1040, 1).setOrigin(0).setStrokeStyle(1, COLORS.magenta));

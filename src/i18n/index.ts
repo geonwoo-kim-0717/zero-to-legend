@@ -7,6 +7,7 @@ import meta from '../data/meta.json';
 import zones from '../data/zones.json';
 import game from '../data/game.json';
 import en from '../data/en.json';
+import { PHONE } from '../systems/phone';
 
 export type Lang = 'ko' | 'en';
 const KEY = 'ztl-lang';
@@ -78,8 +79,9 @@ export const I18n = {
   },
 };
 
-/** 화면 문구. 예: t('result.ad', { n: 120 }) */
+/** 화면 문구. 예: t('result.ad', { n: 120 }). 휴대폰에서는 PC 키 표시가 없는 '<키>.phone' 문구가 있으면 그것을 쓴다 */
 export function t(key: StringKey, vars: Record<string, string | number> = {}): string {
+  if (PHONE && `${key}.phone` in STRINGS.ko) key = `${key}.phone` as StringKey;
   let s: string = STRINGS[lang][key] ?? STRINGS.ko[key] ?? key;
   for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
   return s;

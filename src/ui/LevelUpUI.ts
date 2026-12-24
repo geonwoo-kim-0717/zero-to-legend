@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BASE_TEXT } from './text';
 import { Sound } from '../systems/Sound';
 import { VIEW_W, VIEW_H } from '../config';
+import { PHONE, fs as fpx, pp } from '../systems/phone';
 import type { Choice } from '../systems/Progression';
 import type { CardInfo } from './cardInfo';
 import { tagName, tierShort, comboName, comboShort, tagProgress, nearCombos } from './synergyText';
@@ -138,7 +139,7 @@ export class LevelUpUI {
       return o;
     };
     const txt = (x: number, y: number, str: string, size: number, color: string, extra: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}, depth = D + 3) =>
-      add(s.add.text(x, y, str, { ...BASE_TEXT, fontSize: `${size}px`, color, ...extra }), depth);
+      add(s.add.text(x, y, str, { ...BASE_TEXT, fontSize: `${fpx(size)}px`, color, ...extra }), depth);
 
     add(s.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x000000, 0.68).setOrigin(0));
     const titleCol = opts.titleColor ?? (title === 'LEVEL UP' ? '#39ff88' : '#fff23a');
@@ -147,7 +148,9 @@ export class LevelUpUI {
     const n = choices.length;
     const gap = 14;
     const cw = opts.cw ?? Math.min(184, Math.floor((VIEW_W - 24 - gap * (n - 1)) / n));
-    const top = opts.top ?? 62;
+    const top = opts.top ?? pp(56, 62);
+    // 카드 아래 끝 한계 (아래 버튼 줄 자리): 휴대폰은 버튼이 커서 조금 더 비운다
+    const foot = pp(66, 58);
     let armed = -1;
     const x0 = Math.round(VIEW_W / 2 - (n * cw + (n - 1) * gap) / 2);
     // 추천 이유와 별 줄·경고가 같이 있는 카드가 있으면 그림 칸을 줄여 글자 자리를 만듦
@@ -227,7 +230,7 @@ export class LevelUpUI {
         bottom = wt.y + wt.height;
       }
       // 긴 완결 문장(칩셋 등)이 아래 줄과 겹치지 않게: 카드가 더 커질 수 없으면 설명 글자를 줄이고 그 아래 것들을 끌어올림
-      const maxBottom = (opts.fixedH ? top + opts.fixedH : VIEW_H - 58) - 20 - 12;
+      const maxBottom = (opts.fixedH ? top + opts.fixedH : VIEW_H - foot) - 20 - 12;
       if (bottom > maxBottom) {
         const di = body.indexOf(desc);
         const after = body.slice(di + 1);
@@ -242,7 +245,7 @@ export class LevelUpUI {
       built.push({ x, tier, col, label: R.label, info, c, body, contentBottom: bottom });
     });
     const footH = 20;
-    const ch = opts.fixedH ?? Math.min(VIEW_H - top - 58, Math.max(opts.minH ?? 248, Math.max(...built.map((b) => b.contentBottom)) - top + footH + 14));
+    const ch = opts.fixedH ?? Math.min(VIEW_H - top - foot, Math.max(opts.minH ?? 248, Math.max(...built.map((b) => b.contentBottom)) - top + footH + 14));
 
     // 2차: 카드 틀·띠·후광·아래 줄·테두리·연출
     built.forEach((b, i) => {
@@ -468,16 +471,17 @@ export class LevelUpUI {
 
     // 아래 버튼 줄 (피클 제안·사용자 결정): 카드 전체 너비에 맞춰 왼쪽 [인벤토리 · 시너지], 오른쪽 [리롤 · 포기].
     // 색은 인벤토리 시안, 시너지 마젠타, 리롤 인디고, 포기 회색. 버튼마다 1px 테두리. 버튼 아래 끝이 화면 끝에서 24px 이상 위 (홈 제스처 영역)
-    const by = Math.min(VIEW_H - 36, top + ch + 22);
+    const by = Math.min(VIEW_H - pp(41, 36), top + ch + pp(25, 22));
     const rowL = built.length ? built[0].x : 16;
     const rowR = built.length ? built[built.length - 1].x + cw : VIEW_W - 16;
     const GAP = 6;
+    const RGAP = pp(16, GAP); // 휴대폰은 리롤과 포기를 떼어 잘못 누르지 않게
     const frame = (b: Phaser.GameObjects.Text, line: number, depth: number) => {
       const r = b.getBounds();
       add(s.add.rectangle(r.x, r.y, r.width, r.height).setOrigin(0).setStrokeStyle(1, line, 0.75), depth);
     };
     const button = (label: string, color: string, hover: string, line: number, armId: number, act: () => void, depth = D + 6) => {
-      const b = txt(0, by, label, 11, color, { backgroundColor: '#120a24', padding: { x: 9, y: 5 }, strokeThickness: 0 }, depth).setOrigin(0, 0.5);
+      const b = txt(0, by, label, 11, color, { backgroundColor: '#120a24', padding: pp({ x: 12, y: 10 }, { x: 9, y: 5 }), strokeThickness: 0 }, depth).setOrigin(0, 0.5);
       b.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-2, -6, b.width + 4, b.height + 12), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
       b.on('pointerdown', () => (armed = armId));
       b.on('pointerover', () => b.setColor(hover));
@@ -491,7 +495,7 @@ export class LevelUpUI {
     // 오른쪽 그룹: 포기가 맨 오른쪽, 그 왼쪽에 리롤
     const right: Phaser.GameObjects.Text[] = [];
     if (rerolls > 0) right.push(button(t('lvl.reroll', { n: rerolls }), '#8c9cff', '#d8deff', 0x7a8cff, 99, onReroll));
-    if (skip) right.push(button(`${skip.label} [X]`, '#8a7aa8', '#e8f7ff', 0x5a4a78, 98, () => skip.onSkip()));
+    if (skip) right.push(button(PHONE ? skip.label : `${skip.label} [X]`, '#8a7aa8', '#e8f7ff', 0x5a4a78, 98, () => skip.onSkip()));
     // 왼쪽 그룹: 인벤토리(GameScene 것, 카드 고르기 화면에서만) → 시너지 (상점처럼 좁은 배치에는 시너지 없음)
     // 상점(tight)은 아래 버튼 줄이 따로 있어 StationUI가 그 줄에 놓는다
     let lx = (opts.tight ? null : this.placeInv?.(rowL, by)) ?? rowL;
@@ -504,11 +508,11 @@ export class LevelUpUI {
       frame(sb, 0xff2bd6, 340);
     }
     // 오른쪽 그룹을 카드 오른쪽 끝에 맞추되, 왼쪽 그룹과 12px 이상 띄움 (모자라면 오른쪽으로 밀림)
-    const rw = right.reduce((w, b) => w + b.width, 0) + GAP * Math.max(0, right.length - 1);
+    const rw = right.reduce((w, b) => w + b.width, 0) + RGAP * Math.max(0, right.length - 1);
     let rx = Math.max(rowR - rw, lx + 12);
     for (const b of right) {
       b.x = rx;
-      rx += b.width + GAP;
+      rx += b.width + RGAP;
       frame(b, b.style.color === '#8a7aa8' ? 0x5a4a78 : 0x7a8cff, D + 6);
     }
 
@@ -572,7 +576,7 @@ export class LevelUpUI {
       return o;
     };
     const txt = (x: number, y: number, str: string, size: number, color: string, extra: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}) =>
-      add(s.add.text(x, y, str, { ...BASE_TEXT, fontSize: `${size}px`, color, strokeThickness: 0, ...extra }));
+      add(s.add.text(x, y, str, { ...BASE_TEXT, fontSize: `${fpx(size)}px`, color, strokeThickness: 0, ...extra }));
 
     // 바깥 막: 누르면 닫힘 (누른 채로 들어온 손가락은 무시)
     let armed = false;
@@ -594,7 +598,7 @@ export class LevelUpUI {
     const colW = PW - PAD * 2 - 10; // 오른쪽 스크롤 막대 자리
     const headH = 26;
     const footH = 18;
-    const maxH = VIEW_H - 54 - PY; // 아래 버튼 줄(인벤토리·시너지·리롤·포기) 위에서 끝남: [시너지]를 다시 눌러 닫을 수 있게
+    const maxH = VIEW_H - pp(62, 54) - PY; // 아래 버튼 줄(인벤토리·시너지·리롤·포기) 위에서 끝남: [시너지]를 다시 눌러 닫을 수 있게
 
     // 줄 만들기: 각 줄은 (위치 기준 y, 높이, 그 줄 물체들과 줄 안 y)
     type Row = { y: number; h: number; parts: { o: Phaser.GameObjects.Text | Phaser.GameObjects.Graphics; dy: number }[] };

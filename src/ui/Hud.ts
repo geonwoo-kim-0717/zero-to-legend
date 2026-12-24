@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BASE_TEXT } from './text';
+import { fs } from '../systems/phone';
 import { VIEW_W, VIEW_H, COLORS } from '../config';
 import gameData from '../data/game.json';
 import weaponsData from '../data/weapons.json';
@@ -89,13 +90,13 @@ export class Hud {
       bars: s.add.graphics().setScrollFactor(0).setDepth(100),
       time: fixed(s.add.text(VIEW_W / 2, 8, '00:00', { ...TEXT, fontSize: '16px', fontStyle: '900' }).setOrigin(0.5, 0)),
       level: fixed(s.add.text(12, 16, 'LV 1', { ...TEXT, fontSize: '10px', color: '#0a0614', fontStyle: '900', strokeThickness: 0 }).setOrigin(0, 0.5), 101),
-      hp: fixed(s.add.text(0, 16, '', { ...TEXT, fontSize: '9px', strokeThickness: 3 }).setOrigin(0.5, 0.5), 101),
+      hp: fixed(s.add.text(0, 16, '', { ...TEXT, fontSize: `${fs(9)}px`, strokeThickness: 3 }).setOrigin(0.5, 0.5), 101),
       kills: fixed(s.add.text(VIEW_W - 8, 8, '0', { ...TEXT, fontSize: '11px' }).setOrigin(1, 0)),
       debug: fixed(s.add.text(VIEW_W - 8, 60, '', { ...TEXT, fontSize: '11px', color: '#39ff88', align: 'right' }).setOrigin(1, 0)),
-      od: fixed(s.add.text(VIEW_W / 2, VIEW_H - 60, '', { ...TEXT, fontSize: '9px' }).setOrigin(0.5, 1)),
+      od: fixed(s.add.text(VIEW_W / 2, VIEW_H - 60, '', { ...TEXT, fontSize: `${fs(9)}px` }).setOrigin(0.5, 1)),
       credits: fixed(s.add.text(VIEW_W - 8, 23, '', { ...TEXT, fontSize: '11px', color: '#fff23a' }).setOrigin(1, 0)),
       bossName: fixed(s.add.text(VIEW_W / 2, 42, '', { ...TEXT, fontSize: '11px', color: '#ff2a3a' }).setOrigin(0.5, 0)),
-      zone: fixed(s.add.text(VIEW_W / 2, 27, '', { ...TEXT, fontSize: '9px', color: '#8a7aa8' }).setOrigin(0.5, 0)),
+      zone: fixed(s.add.text(VIEW_W / 2, 27, '', { ...TEXT, fontSize: `${fs(9)}px`, color: '#8a7aa8' }).setOrigin(0.5, 0)),
       // 가운데 안내(일시정지 등)는 일시정지 딤(깊이 104) 위에
       center: fixed(s.add.text(VIEW_W / 2, VIEW_H / 2, '', { ...TEXT, fontSize: '20px', align: 'center' }).setOrigin(0.5).setVisible(false), 110),
     };
@@ -107,8 +108,8 @@ export class Hud {
     for (let i = 0; i < ORDER.length; i++) {
       const { x, y } = this.sockPos(i);
       this.sockImgs.push(s.add.image(x + 10, y + 10, '__WHITE').setScrollFactor(0).setDepth(101).setVisible(false));
-      this.sockLv.push(fixed(s.add.text(x + 21, y + 22, '', { ...TEXT, fontSize: '7px', color: '#39ff88', strokeThickness: 2 }).setOrigin(1, 1), 102));
-      this.star.push(fixed(s.add.text(x - 1, y - 3, '', { ...TEXT, fontSize: '7px', color: '#fff23a', strokeThickness: 2 }), 102));
+      this.sockLv.push(fixed(s.add.text(x + 21, y + 22, '', { ...TEXT, fontSize: `${fs(7)}px`, color: '#39ff88', strokeThickness: 2 }).setOrigin(1, 1), 102));
+      this.star.push(fixed(s.add.text(x - 1, y - 3, '', { ...TEXT, fontSize: `${fs(7)}px`, color: '#fff23a', strokeThickness: 2 }), 102));
     }
 
     // 아래 능력 막대
@@ -121,7 +122,7 @@ export class Hud {
     this.dashTxt = fixed(s.add.text(cx + 46, by, '»', { ...TEXT, fontSize: '17px', fontStyle: '900', color: '#00f0ff' }).setOrigin(0.5), 102);
     const en = I18n.lang === 'en';
     const key = (x: number, y: number, str: string) => {
-      const k = fixed(s.add.text(x, y, str, { ...TEXT, fontSize: '7px', color: '#b8a8d8', strokeThickness: 0, backgroundColor: '#05030c', padding: { x: 2, y: 0 } }).setOrigin(0.5), 103);
+      const k = fixed(s.add.text(x, y, str, { ...TEXT, fontSize: `${fs(7)}px`, color: '#b8a8d8', strokeThickness: 0, backgroundColor: '#05030c', padding: { x: 2, y: 0 } }).setOrigin(0.5), 103);
       this.keys.push(k);
       return k;
     };

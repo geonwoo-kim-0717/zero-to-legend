@@ -31,8 +31,8 @@ export class InputController {
   private readonly stickDead = 4;
   // 오른쪽 아래 엄지 자리에 대시, 그 왼쪽에 OS (보조무기는 자동 발사라 버튼 없음, 재사용 대기는 HUD 왼쪽 위 소켓 칸에)
   // 버튼과 그 아래 이름 글자가 화면 아래 끝에서 24px 이상 떨어지게 (휴대폰 홈 제스처 영역과 겹치지 않게)
-  private readonly dashBtn = { x: VIEW_W - 50, y: VIEW_H - 66, r: 24 };
-  private readonly skillBtn = { x: VIEW_W - 114, y: VIEW_H - 60, r: 21 };
+  private readonly dashBtn = { x: VIEW_W - 50, y: VIEW_H - 70, r: 29 };
+  private readonly skillBtn = { x: VIEW_W - 121, y: VIEW_H - 64, r: 24 };
   private gfx: Phaser.GameObjects.Graphics;
   /** 버튼 위 글자·그림 (터치일 때만) */
   private labels: Phaser.GameObjects.Text[] = [];
@@ -66,10 +66,10 @@ export class InputController {
       return o;
     };
     // 버튼 아래 이름
-    txt(this.dashBtn.x, this.dashBtn.y + this.dashBtn.r + 7, t('ui.dash'), 8, '#b8a8d8', { strokeThickness: 2 });
-    txt(this.skillBtn.x, this.skillBtn.y + this.skillBtn.r + 8, 'OS', 8, '#b8a8d8', { strokeThickness: 2 });
+    txt(this.dashBtn.x, this.dashBtn.y + this.dashBtn.r + 7, t('ui.dash'), 9, '#b8a8d8', { strokeThickness: 2 });
+    txt(this.skillBtn.x, this.skillBtn.y + this.skillBtn.r + 8, 'OS', 9, '#b8a8d8', { strokeThickness: 2 });
     this.dashTxt = txt(this.dashBtn.x, this.dashBtn.y - 2, '»', 17, '#00f0ff', { fontStyle: '900' });
-    this.osQ = txt(this.skillBtn.x, this.skillBtn.y, 'Q', 13, '#0a0614', { fontStyle: '900', strokeThickness: 0 });
+    this.osQ = txt(this.skillBtn.x, this.skillBtn.y, 'OS', 12, '#0a0614', { fontStyle: '900', strokeThickness: 0 });
     this.osCd = txt(this.skillBtn.x, this.skillBtn.y, '', 12, '#ffffff', { fontStyle: '900' });
     this.dashNum = txt(this.dashBtn.x, this.dashBtn.y, '', 13, '#ffffff', { fontStyle: '900' });
     this.osImg = scene.add.image(this.skillBtn.x, this.skillBtn.y, '__WHITE').setScrollFactor(0).setDepth(201).setVisible(false);

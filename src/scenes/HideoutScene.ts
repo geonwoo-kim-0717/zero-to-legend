@@ -1,6 +1,7 @@
 import { Leaderboard, type Entry } from '../systems/Leaderboard';
 import { askName } from '../ui/NameInput';
 import Phaser from 'phaser';
+import { PHONE } from '../systems/phone';
 import { BASE_TEXT, setupCamera } from '../ui/text';
 import { Sound } from '../systems/Sound';
 import { addMuteToggle, addFullscreenToggle, addLangToggle, padHit } from '../ui/MuteToggle';
@@ -92,8 +93,8 @@ export class HideoutScene extends Phaser.Scene {
     this.textButton(c2, 328, tr('hideout.import'), () => this.importSave());
     this.textButton(12, 334, tr('hideout.reset'), () => this.askReset(), true);
     const go = (this.goBtn = this.add.rectangle(VIEW_W - 12, VIEW_H - 10, 132, 36, COLORS.magenta, 0.9)).setOrigin(1, 1).setStrokeStyle(2, 0xffffff);
-    this.add.text(VIEW_W - 78, VIEW_H - 33, tr('hideout.deploy'), T(16, '#ffffff')).setOrigin(0.5);
-    this.add.text(VIEW_W - 78, VIEW_H - 17, 'ENTER', T(10, '#ffd6f6')).setOrigin(0.5);
+    this.add.text(VIEW_W - 78, VIEW_H - (PHONE ? 28 : 33), tr('hideout.deploy'), T(16, '#ffffff')).setOrigin(0.5);
+    if (!PHONE) this.add.text(VIEW_W - 78, VIEW_H - 17, 'ENTER', T(10, '#ffd6f6')).setOrigin(0.5);
     go.setInteractive({ useHandCursor: true }).on('pointerup', () => this.deploy());
     go.on('pointerover', () => go.setFillStyle(0xff5ae0, 1));
     go.on('pointerout', () => go.setFillStyle(COLORS.magenta, 0.9));
