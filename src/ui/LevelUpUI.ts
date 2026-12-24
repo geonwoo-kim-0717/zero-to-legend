@@ -493,7 +493,8 @@ export class LevelUpUI {
     if (rerolls > 0) right.push(button(t('lvl.reroll', { n: rerolls }), '#8c9cff', '#d8deff', 0x7a8cff, 99, onReroll));
     if (skip) right.push(button(`${skip.label} [X]`, '#8a7aa8', '#e8f7ff', 0x5a4a78, 98, () => skip.onSkip()));
     // 왼쪽 그룹: 인벤토리(GameScene 것, 카드 고르기 화면에서만) → 시너지 (상점처럼 좁은 배치에는 시너지 없음)
-    let lx = this.placeInv?.(rowL, by) ?? rowL;
+    // 상점(tight)은 아래 버튼 줄이 따로 있어 StationUI가 그 줄에 놓는다
+    let lx = (opts.tight ? null : this.placeInv?.(rowL, by)) ?? rowL;
     if (lx > rowL) lx += GAP;
     if (this.synergy && !opts.tight) {
       // 깊이는 시너지 보기(330~)보다 위: 열린 동안에도 막에 가리지 않고 다시 눌러 닫음

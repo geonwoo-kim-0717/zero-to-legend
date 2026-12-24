@@ -12,9 +12,11 @@ import { SLOT_EN } from './cardInfo';
 export interface ShopModel {
   chips: number;
   items: { choice: Choice; price: number }[];
-  heal?: { pct: number; price: number };
-  /** 다시 뽑기 (한 번 쓰면 없음) */
-  reroll?: { price: number };
+  /** 지금 체력 (회복할지 정할 때 보게 왼쪽 위에) */
+  hp: { cur: number; max: number };
+  /** 체력 회복·다시 뽑기. done이면 다 썼다는 뜻: 버튼은 제자리에 흐리게 남긴다 (옆 버튼이 밀려와 잘못 눌리지 않게) */
+  heal: { pct: number; price: number; done: boolean };
+  reroll: { price: number; done: boolean };
 }
 export interface ShopActs {
   buy: (i: number) => void;
@@ -60,6 +62,8 @@ export class StationUI {
   private keyHandler?: (e: KeyboardEvent) => void;
   /** 리퍼닥에서 고른 OS (다시 그려도 유지) */
   private selOs: string | null = null;
+  /** 이 시각(ms) 전에는 사고파는 누름을 무시 (두 번 눌러 다음 것까지 사지 않게) */
+  private lockT = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -140,9 +144,28 @@ export class StationUI {
     });
   }
 
-  showShop(m: ShopModel, a: ShopActs): void {
+  /** 한 번 사고 나면 잠깐(0.35초) 다음 누름을 무시 */
+  private once(act: () => void): void {
+    const now = this.scene.time.now;
+    if (now < this.lockT) return;
+    this.lockT = now + 350;
+    act();
+  }
+
+  /** 왼쪽 위 체력 막대 */
+  private hpBar(hp: { cur: number; max: number }): void {
+    const g = this.add(this.scene.add.graphics(), D + 1);
+    const w = 120;
+    g.fillStyle(0x05030c, 1).fillRect(15, 11, w + 2, 16);
+    g.fillStyle(0x300010, 1).fillRect(16, 12, w, 14);
+    g.fillStyle(0xff2bd6, 1).fillRect(16, 12, w * Phaser.Math.Clamp(hp.cur / hp.max, 0, 1), 14);
+    this.txt(16 + w / 2, 19, `${Math.ceil(Math.max(0, hp.cur))} / ${hp.max}`, 10, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
+  }
+
+  showShop(m: ShopModel, a0: ShopActs): void {
     this.hide();
     const s = this.scene;
+    const a: ShopActs = { buy: (i) => this.once(() => a0.buy(i)), heal: () => this.once(a0.heal), reroll: () => this.once(a0.reroll), leave: a0.leave };
     const dimmed = m.items.map((it) => it.price > m.chips);
     const lay = this.cards.show(
       m.items.map((it) => it.choice),
@@ -156,29 +179,36 @@ export class StationUI {
     );
     this.txt(VIEW_W / 2, 43, t('station.shopHint'), 9, '#8a7aa8').setOrigin(0.5, 0);
     this.balance(m.chips);
+    this.hpBar(m.hp);
     // 카드마다 구매 버튼
     // 카드 높이를 고정해 구매 버튼이 아래 버튼 줄(VIEW_H - 32)과 겹치지 않게
     m.items.forEach((it, i) => this.priceButton(lay.xs[i], lay.top + lay.ch + 4, lay.cw, 20, it.price, t('station.buy'), !dimmed[i], CHIP, () => this.cards.guard(i, () => a.buy(i))));
-    // 아래 줄: 체력 회복 · 다시 뽑기 · 떠나기
+    // 아래 줄: 체력 회복 · 다시 뽑기 · 인벤토리 · 떠나기. 다 쓴 버튼도 자리는 그대로
     const by = VIEW_H - 32;
-    const svc = (x: number, icon: string, iconCol: number, label: string, price: number, act: () => void) => {
+    const svc = (x: number, icon: string, iconCol: number, label: string, price: number, done: boolean, act: () => void) => {
       const g = this.add(s.add.graphics(), D + 1);
-      const ok = price <= m.chips;
+      const ok = !done && price <= m.chips;
       const lt = this.txt(x + 30, by + 12, label, 11, ok ? '#e8f7ff' : '#8a7aa8').setOrigin(0, 0.5);
       const pt = this.txt(lt.x + lt.width + 18, by + 12, String(price), 11, ok ? hex(CHIP) : hex(RED), { fontStyle: '900' }).setOrigin(0, 0.5);
       const w = pt.x + pt.width + 10 - x;
       g.fillStyle(0x120a24, 0.95).fillRect(x, by, w, 24);
       g.lineStyle(1, 0xffffff, ok ? 0.3 : 0.15).strokeRect(x + 0.5, by + 0.5, w - 1, 23);
       g.fillStyle(iconCol, ok ? 1 : 0.4).fillCircle(x + 15, by + 12, 8);
-      this.diamond(g, pt.x - 8, by + 12, 4, ok ? CHIP : RED);
+      if (done) {
+        // 다 쓴 버튼: 값 대신 체크 표시
+        pt.setVisible(false);
+        const cx = (lt.x + lt.width + x + w) / 2;
+        g.lineStyle(2, 0x39ff88, 0.8).beginPath().moveTo(cx - 6, by + 12).lineTo(cx - 2, by + 16).lineTo(cx + 6, by + 8).strokePath();
+      } else this.diamond(g, pt.x - 8, by + 12, 4, ok ? CHIP : RED);
       this.txt(x + 15, by + 12, icon, 11, '#0a0614', { fontStyle: '900' }).setOrigin(0.5);
       const hit = this.add(s.add.rectangle(x, by, w, 24, 0xffffff, 0).setOrigin(0), D + 3);
       this.tap(hit, () => (ok ? act() : Sound.play('block')));
       return x + w;
     };
     let x = 16;
-    if (m.heal) x = svc(x, '+', 0xff2bd6, t('station.healPct', { pct: m.heal.pct }), m.heal.price, a.heal) + 10;
-    if (m.reroll) svc(x, '⟳', CHIP, t('station.reroll'), m.reroll.price, a.reroll);
+    x = svc(x, '+', 0xff2bd6, t('station.healPct', { pct: m.heal.pct }), m.heal.price, m.heal.done, a.heal) + 10;
+    x = svc(x, '⟳', CHIP, t('station.reroll'), m.reroll.price, m.reroll.done, a.reroll) + 10;
+    this.cards.placeInv?.(x, by + 12);
     this.leaveButton(a.leave);
   }
 

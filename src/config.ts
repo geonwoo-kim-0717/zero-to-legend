@@ -14,6 +14,8 @@ export const PLAYER = {
   dashTime: 0.15,
   dashInvuln: 0.2,
   dashCooldown: 3,
+  /** 대시 예약: 재사용 대기가 이만큼(초) 남았을 때 누른 대시는 대기가 끝나는 순간 나간다 */
+  dashBuffer: 0.3,
 };
 
 export const MAX_ENEMIES = 600;

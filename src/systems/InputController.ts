@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { VIEW_W, VIEW_H, COLORS, ZOOM } from '../config';
+import { VIEW_W, VIEW_H, COLORS, ZOOM, PLAYER } from '../config';
 import { BASE_TEXT } from '../ui/text';
 import { t } from '../i18n';
 
@@ -8,10 +8,11 @@ export type SubUse = 'tap' | 'drag' | 'none';
 
 /**
  * 입력: 키보드와 터치(이동 스틱 + 버튼)를 하나로 합친다. 공격은 모두 자동이라 조준 입력은 없다 (마우스는 메뉴·버튼용).
- * - 이동: WASD/방향키, 터치는 버튼이 아닌 곳을 누르고 끄는 가상 스틱
+ * - 이동: WASD/방향키, 터치는 버튼이 아닌 곳을 누르고 끄는 가상 스틱.
+ *   손가락이 원 밖으로 나가면 원이 따라가서, 어디서든 조금만 되돌려도 방향이 바뀐다
  * - 주무기: 자동 발사. 가장 가까운 적 (GameScene이 조준점을 정함)
  * - 보조무기: 자동 발사. 터치 화면 오른쪽 아래에 누르지 못하는 재사용 표시만 그림
- * - 대시: Space·Shift / 터치 버튼, OS 능력: Q / 터치 버튼
+ * - 대시: Space·Shift / 터치 버튼 (조금 일찍 눌러도 PLAYER.dashBuffer초 동안 기억), OS 능력: Q / 터치 버튼
  */
 export class InputController {
   moveX = 0;
@@ -20,11 +21,14 @@ export class InputController {
   autoAim = false;
   /** 지금 낀 보조무기 종류 (GameScene이 정함, none이면 재사용 표시를 안 그림) */
   subUse: SubUse = 'none';
-  private dashQueued = false;
+  /** 누른 대시를 기억하는 남은 시간(초). 0이 되면 없던 일로 */
+  private dashHold = 0;
   private skillQueued = false;
   private keys: Record<string, Phaser.Input.Keyboard.Key>;
   private moveStick = { id: null as number | null, bx: 0, by: 0, x: 0, y: 0 };
   private readonly stickR = 36;
+  /** 이만큼은 손떨림으로 보고 움직이지 않음 */
+  private readonly stickDead = 4;
   // 오른쪽 아래 엄지 자리에 대시, 그 왼쪽에 OS (보조무기는 자동 발사라 버튼 없음, 재사용 대기는 HUD 왼쪽 위 소켓 칸에)
   // 버튼과 그 아래 이름 글자가 화면 아래 끝에서 24px 이상 떨어지게 (휴대폰 홈 제스처 영역과 겹치지 않게)
   private readonly dashBtn = { x: VIEW_W - 50, y: VIEW_H - 66, r: 24 };
@@ -36,19 +40,22 @@ export class InputController {
   private dashTxt: Phaser.GameObjects.Text;
   private osQ: Phaser.GameObjects.Text;
   private osCd: Phaser.GameObjects.Text;
+  private dashNum: Phaser.GameObjects.Text;
   private touchUsed = false;
   /** 버튼에 그릴 것 (GameScene이 매 프레임 채움): 보조무기 그림·등급 색, OS 문양·색·게이지 */
   look: {
     subId?: string;
     subColor?: number;
     os?: { id: string; color: number; hasActive: boolean; gauge: number; on: boolean; cdT: number };
+    /** 대시를 다시 쓸 때까지 남은 초 */
+    dashT?: number;
   } = {};
 
   constructor(private readonly scene: Phaser.Scene) {
     const kb = scene.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,E,Q') as Record<string, Phaser.Input.Keyboard.Key>;
-    kb.on('keydown-SPACE', () => (this.dashQueued = true));
-    kb.on('keydown-SHIFT', () => (this.dashQueued = true));
+    kb.on('keydown-SPACE', () => this.pressDash());
+    kb.on('keydown-SHIFT', () => this.pressDash());
     kb.on('keydown-Q', () => (this.skillQueued = true));
     scene.input.addPointer(3);
     scene.input.mouse?.disableContextMenu();
@@ -64,6 +71,7 @@ export class InputController {
     this.dashTxt = txt(this.dashBtn.x, this.dashBtn.y - 2, '»', 17, '#00f0ff', { fontStyle: '900' });
     this.osQ = txt(this.skillBtn.x, this.skillBtn.y, 'Q', 13, '#0a0614', { fontStyle: '900', strokeThickness: 0 });
     this.osCd = txt(this.skillBtn.x, this.skillBtn.y, '', 12, '#ffffff', { fontStyle: '900' });
+    this.dashNum = txt(this.dashBtn.x, this.dashBtn.y, '', 13, '#ffffff', { fontStyle: '900' });
     this.osImg = scene.add.image(this.skillBtn.x, this.skillBtn.y, '__WHITE').setScrollFactor(0).setDepth(201).setVisible(false);
 
     const near = (px: number, py: number, b: { x: number; y: number; r: number }) => Phaser.Math.Distance.Between(px, py, b.x, b.y) < b.r + 8;
@@ -72,7 +80,7 @@ export class InputController {
       const y = p.y / ZOOM;
       if (!p.wasTouch) return;
       this.touchUsed = true;
-      if (near(x, y, this.dashBtn)) return void (this.dashQueued = true);
+      if (near(x, y, this.dashBtn)) return this.pressDash();
       if (near(x, y, this.skillBtn)) return void (this.skillQueued = true);
       const s = this.moveStick;
       if (s.id === null) {
@@ -91,9 +99,19 @@ export class InputController {
       const dx = x - s.bx;
       const dy = y - s.by;
       const d = Math.hypot(dx, dy);
-      const k = d > this.stickR ? this.stickR / d : 1;
-      s.x = (dx * k) / this.stickR;
-      s.y = (dy * k) / this.stickR;
+      if (d <= this.stickDead) {
+        s.x = s.y = 0;
+        return;
+      }
+      // 손떨림 구간 바로 바깥은 0, 원 끝은 1 (끊김 없이)
+      const k = Math.min(1, (d - this.stickDead) / (this.stickR - this.stickDead));
+      s.x = (dx / d) * k;
+      s.y = (dy / d) * k;
+      // 원 밖으로 나간 만큼 원을 끌고 간다
+      if (d > this.stickR) {
+        s.bx = x - (dx / d) * this.stickR;
+        s.by = y - (dy / d) * this.stickR;
+      }
     });
     const release = (p: Phaser.Input.Pointer) => {
       if (!p.wasTouch) return;
@@ -124,10 +142,33 @@ export class InputController {
     this.moveStick.x = this.moveStick.y = 0;
   }
 
-  consumeDash(): boolean {
-    const d = this.dashQueued;
-    this.dashQueued = false;
-    return d;
+  /** 대시 누름 (키·버튼·봇) */
+  pressDash(): void {
+    this.dashHold = PLAYER.dashBuffer;
+  }
+
+  /** 대시를 눌렀고 아직 유효한지 (대기가 덜 끝났으면 PLAYER.dashBuffer초 동안 기다림) */
+  get dashWanted(): boolean {
+    return this.dashHold > 0;
+  }
+
+  /** 대시 신호를 비움 (대시가 나갔을 때, 대화가 끝났을 때 등) */
+  consumeDash(): void {
+    this.dashHold = 0;
+  }
+
+  /** 매 프레임 (카드·일시정지 중에도): 기억해 둔 대시가 오래되면 버린다. dt는 게임과 같은 상한(0.05초)을 둔 값 */
+  tick(dt: number): void {
+    this.dashHold = Math.max(0, this.dashHold - dt);
+  }
+
+  /** 터치 버튼이 차지한 오른쪽 아래 구역의 왼쪽·위 끝 (버튼이 안 보이면 null). 화면 가장자리 표시가 피해 감 */
+  buttonZone(): { x: number; y: number } | null {
+    if (!this.touchUsed) return null;
+    const d = this.dashBtn;
+    const k = this.skillBtn;
+    const os = !!this.look.os?.hasActive;
+    return { x: os ? k.x - k.r - 8 : d.x - d.r - 6, y: Math.min(d.y - d.r - 6, os ? k.y - k.r - 8 : 1e9) };
   }
 
   /** OS 능력(Q) 신호를 한 번 씀 */
@@ -171,7 +212,9 @@ export class InputController {
     const s = this.moveStick;
     if (s.id !== null) {
       g.lineStyle(2, COLORS.cyan, 0.5).strokeCircle(s.bx, s.by, this.stickR);
-      g.fillStyle(COLORS.cyan, 0.6).fillCircle(s.bx + s.x * this.stickR, s.by + s.y * this.stickR, 12);
+      const m = Math.hypot(s.x, s.y);
+      const r = m > 0 ? this.stickDead + m * (this.stickR - this.stickDead) : 0;
+      g.fillStyle(COLORS.cyan, 0.6).fillCircle(s.bx + (m > 0 ? (s.x / m) * r : 0), s.by + (m > 0 ? (s.y / m) * r : 0), 12);
     }
     const now = this.scene.time.now;
     /** 아직 안 찬 만큼 어둡게 덮는 부채꼴 (12시부터 시계 방향으로 차오름) */
@@ -190,7 +233,11 @@ export class InputController {
     cover(b, dashReady);
     g.lineStyle(2, COLORS.cyan, dReady ? 1 : 0.5).strokeCircle(b.x, b.y, b.r);
     if (dReady) g.lineStyle(2, COLORS.cyan, 0.3).strokeCircle(b.x, b.y, b.r + 4);
-    this.dashTxt.setAlpha(dReady ? 1 : 0.4);
+    // 남은 대기는 숫자로, 미리 눌러 둔 동안에는 흰 고리
+    const left = dReady ? 0 : Math.ceil(this.look.dashT ?? 0);
+    this.dashNum.setText(left > 0 ? String(left) : '');
+    this.dashTxt.setVisible(left <= 0).setAlpha(dReady ? 1 : 0.4);
+    if (!dReady && this.dashWanted) g.lineStyle(2, 0xffffff, 0.9).strokeCircle(b.x, b.y, b.r + 4);
 
     // OS: 게이지 고리 + 문양, 다 차면 OS 색 육각형 + Q (Q가 없는 OS는 버튼을 숨김)
     const o = this.look.os;

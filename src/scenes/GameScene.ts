@@ -1037,6 +1037,11 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.shouts = [];
     this.clearHackFx();
     this.phoneBox = null;
+    this.toastQ = [];
+    this.toastOn = null;
+    this.coverMode = 'none';
+    this.heldNotices = [];
+    this.heldTweens = [];
     this.warnedBoss = '';
     this.warnedRaid = -1;
     this.bountySent = false;
@@ -1243,7 +1248,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.game.events.on(Phaser.Core.Events.BLUR, this.onBlur, this);
     // 일시정지 중에는 화면을 탭해도 계속 (터치 기기용)
     this.input.on('pointerup', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.state === 'paused' && over.length === 0 && !this.portrait()) this.togglePause();
+      // 멈춘 직후의 뗌은 일시정지 버튼을 누른 그 손가락이라 무시 (짧게 탭하면 멈추자마자 풀리던 문제)
+      if (this.state === 'paused' && over.length === 0 && !this.portrait() && this.time.now - this.pausedAt > 200) this.togglePause();
       else if (this.state === 'dialog' && over.length === 0) this.advanceDialog();
       else if (this.cine && this.state === 'play') this.skipCine();
     });
@@ -1933,6 +1939,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (this.state !== 'play' && this.state !== 'paused') return;
     this.state = this.state === 'play' ? 'paused' : 'play';
     const playing = this.state === 'play';
+    if (!playing) this.pausedAt = this.time.now;
     this.pauseBtn.setVisible(playing);
     this.speedBtn?.setVisible(playing);
     Sound.duck(this.state === 'paused' ? 0.3 : 1);
@@ -1945,6 +1952,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
   private pickupStep = 0;
   private pickupAt = -1e9;
   private pauseBtn!: Phaser.GameObjects.Text;
+  /** 멈춘 시각 (ms) */
+  private pausedAt = 0;
   /** 시공간 가속 모듈: 1배속 / 2배속 (2챕터 첫 도달 때 영구 해금) */
   private speedBtn: Phaser.GameObjects.Container | null = null;
   private gameSpeed = 1;
@@ -2241,15 +2250,16 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.pauseUi = [];
     this.syncDevUi(!on);
     if (!on) return;
-    // 뒤를 어둡게 해서 글자가 잘 보이게: HUD(깊이 99.5~103)보다 위에 짙게 깔아 뒤 글자와 겹쳐 보이지 않게 한다.
+    // 뒤를 어둡게 해서 글자가 잘 보이게: HUD·알림·비(깊이 144)·글리치(146)보다 위에 깔고, 그 위에 창을 띄운다.
+    // HUD와 알림은 syncCover가 감춘다.
     // 일시정지 버튼(Ⅱ)·배속 버튼은 일시정지 동안 숨긴다 (다시 누르는 건 '계속하기'·Esc·P)
-    this.pauseUi.push(this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x05040a, 0.82).setOrigin(0).setScrollFactor(0).setDepth(104));
+    this.pauseUi.push(this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x05040a, 0.82).setOrigin(0).setScrollFactor(0).setDepth(148));
     const btn = (x: number, y: number, label: string, color: string, onClick: () => void) => {
       const b = this.add
         .text(x, y, label, { ...TEXT, fontSize: '13px', color, backgroundColor: '#120a24', padding: { x: 12, y: 6 } })
         .setOrigin(0.5)
         .setScrollFactor(0)
-        .setDepth(130)
+        .setDepth(149)
         .setInteractive({ useHandCursor: true });
       b.on('pointerup', () => onClick());
       this.pauseUi.push(b);
@@ -2263,7 +2273,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
         .text(VIEW_W / 2, VIEW_H / 2 + 20, tr('pause.abandonAsk'), { ...TEXT, fontSize: '12px', color: '#e8f7ff', align: 'center' })
         .setOrigin(0.5)
         .setScrollFactor(0)
-        .setDepth(130);
+        .setDepth(149);
       this.pauseUi.push(ask);
       btn(VIEW_W / 2 - 50, VIEW_H / 2 + 76, tr('pause.yes'), '#ff5a6a', () => {
         this.showPauseMenu(false);
@@ -2289,7 +2299,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.pauseUi.push(win);
     };
     // UI: 장비창 (소켓 8칸 인체도 + 자세히·시너지·조합)
-    this.pauseUi.push(buildEquipPanel(this, this.equipInput(), { onResume: () => this.togglePause(), onAbandon: abandon, onSettings: openWin }));
+    this.pauseUi.push(buildEquipPanel(this, this.equipInput(), { onResume: () => this.togglePause(), onAbandon: abandon, onSettings: openWin }).setDepth(149));
     this.hud.center.setVisible(false);
   }
 
@@ -2798,20 +2808,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const inView = sx > 0 && sx < VIEW_W && sy > 0 && sy < VIEW_H;
       if (inView) s.arrow.setVisible(false);
       else {
-        const cx = VIEW_W / 2;
-        const cy = VIEW_H / 2;
-        const ang = Math.atan2(sy - cy, sx - cx);
-        // 가장자리 안쪽 테두리 (위는 HUD, 아래는 능력 막대를 피함)
-        const c = Math.cos(ang);
-        const sn = Math.sin(ang);
-        const k = Math.min(c > 0 ? (VIEW_W - 30 - cx) / c : c < 0 ? (30 - cx) / c : 1e9, sn > 0 ? (VIEW_H - 36 - cy) / sn : sn < 0 ? (72 - cy) / sn : 1e9);
-        const ex = cx + c * k;
-        const ey = cy + sn * k;
+        const { x: ex, y: ey, ang, up } = this.edgeSpot(sx, sy);
         drawMarker(fx, s.kind, cam.scrollX + ex, cam.scrollY + ey, ang, s.t / gameData.stations.life, this.elapsed);
         // 이름·시간 글자는 표시 아래 (아래쪽 가장자리면 위)
         s.arrow
           .setVisible(true)
-          .setPosition(Phaser.Math.Clamp(ex, 44, VIEW_W - 44), ey + (sn > 0.6 ? -27 : 27))
+          .setPosition(Phaser.Math.Clamp(ex, 44, VIEW_W - 44), ey + (up ? -27 : 27))
           .setText(`${name} ${Math.ceil(s.t)}s`);
       }
       if (this.state === 'play' && (s.x - p.x) ** 2 + (s.y - p.y) ** 2 < (gameData.stations.reach + p.radius) ** 2) {
@@ -2876,7 +2878,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       if (s.chip) items.push({ choice: this.chipChoice(s.chip), price: pm(CHIPSETS[s.chip].price ?? 45) });
       const rr = pm(SH.reroll + SH.rerollStep * s.rerolls);
       this.stationUi.showShop(
-        { chips, items, heal: s.healed ? undefined : { pct: SH.heal.pct, price: healPrice }, reroll: s.rerolls >= SH.rerollMax ? undefined : { price: rr } },
+        { chips, items, hp: { cur: this.player.hp, max: this.player.maxHp }, heal: { pct: SH.heal.pct, price: healPrice, done: s.healed }, reroll: { price: rr, done: s.rerolls >= SH.rerollMax } },
         {
           buy: (i) => {
             const it = items[i];
@@ -2887,7 +2889,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
             after();
           },
           heal: () => {
-            if (!pay(healPrice)) return;
+            if (s.healed || !pay(healPrice)) return;
             s.healed = true;
             this.heal(Math.round((this.player.maxHp * SH.heal.pct) / 100));
             after();
@@ -3011,18 +3013,81 @@ export class GameScene extends Phaser.Scene implements GameContext {
     if (!announce) return;
     // 알림 문구는 짧은 문장·영어 이름 (src/ui/synergyText.ts, 없으면 build.json 원문)
     const fresh = [...L.tiers.map((t) => ({ hook: t.hook, label: `${tagName(t.tag)} ${t.count}`, text: tierShort(t.tag, t.count, t.text) })), ...L.combos.map((c) => ({ hook: c.hook, label: comboName(c.id), text: comboShort(c.id, c.text) }))].filter((x) => !before.has(x.hook));
-    fresh.forEach((f, i) => this.time.delayedCall(i * 900, () => this.synergyToast(f.label, f.text)));
+    for (const f of fresh) this.synergyToast(f.label, f.text);
   }
 
-  /** 시너지 켜짐 알림 (화면 위쪽) */
+  /** 시너지 켜짐 알림 (화면 위쪽). 여러 개면 한 번에 하나씩, 카드·상점·일시정지 화면이 떠 있으면 닫힌 뒤에 */
+  private toastQ: { label: string; text: string }[] = [];
+  private toastOn: Phaser.GameObjects.Text | null = null;
+  private toastT = 0;
+
   private synergyToast(label: string, text: string): void {
+    this.toastQ.push({ label, text });
+  }
+
+  private pumpToast(dt: number): void {
+    if (this.coverMode !== 'none') return;
+    this.toastT += dt;
+    if (!this.toastQ.length || (this.toastOn && this.toastT < 1.2)) return;
+    const { label, text } = this.toastQ.shift()!;
+    if (this.toastOn) {
+      this.tweens.killTweensOf(this.toastOn);
+      this.toastOn.destroy();
+    }
     const t = this.add
       .text(VIEW_W / 2, 74, `${tr('syn.on')} · ${label}\n${text}`, { ...TEXT, fontSize: '10px', color: '#fff23a', align: 'center', backgroundColor: '#120a24cc', padding: { x: 8, y: 4 } })
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(140);
+    this.toastOn = t;
+    this.toastT = 0;
     Sound.play('select');
-    this.tweens.add({ targets: t, alpha: 0, delay: 2200, duration: 500, onComplete: () => t.destroy() });
+    this.tweens.add({
+      targets: t,
+      alpha: 0,
+      delay: 2200,
+      duration: 500,
+      onComplete: () => {
+        t.destroy();
+        if (this.toastOn === t) this.toastOn = null;
+      },
+    });
+  }
+
+  // ───── 다른 화면이 위에 뜬 동안: 전투 표시·알림이 글자와 겹치지 않게 ─────
+  /** cards = 카드 고르기, all = 상점·리퍼닥·일시정지 */
+  private coverMode: 'none' | 'cards' | 'all' = 'none';
+  /** 감춰 둔 알림 (문자·안내 글). 화면이 닫히면 멈춘 데서 이어서 보임 */
+  private heldNotices: Phaser.GameObjects.GameObject[] = [];
+  private heldTweens: Phaser.Tweens.Tween[] = [];
+
+  private syncCover(): void {
+    const mode = this.state === 'paused' || (this.state === 'levelup' && this.stationOpen) ? 'all' : this.state === 'levelup' ? 'cards' : 'none';
+    if (mode === this.coverMode) return;
+    const was = this.coverMode;
+    this.coverMode = mode;
+    this.hudUi.cover(mode);
+    const cam = this.cameras.main.id;
+    this.pauseBtn.cameraFilter = mode === 'none' ? 0 : cam;
+    if (this.speedBtn) this.speedBtn.cameraFilter = mode === 'none' ? 0 : cam;
+    if (was === 'none') {
+      // 전투 위에 띄우는 알림의 깊이는 105~147 (늘 있는 막·비·번쩍임은 빼고)
+      const keep: Phaser.GameObjects.GameObject[] = [this.rainFx, this.flashRect, this.glitch, this.odOverlay, this.hud.center];
+      this.heldNotices = this.children.list.filter((o) => {
+        const d = (o as unknown as { depth: number }).depth;
+        return d > 104 && d < 148 && (o as unknown as { scrollFactorX: number }).scrollFactorX === 0 && !keep.includes(o) && !this.pauseUi.includes(o);
+      });
+      this.heldTweens = this.heldNotices.length ? this.tweens.getTweensOf(this.heldNotices).filter((w): w is Phaser.Tweens.Tween => !w.isPaused()) : [];
+      for (const o of this.heldNotices) o.cameraFilter = cam;
+      for (const w of this.heldTweens) w.pause();
+      if (this.phoneTimer) this.phoneTimer.paused = true;
+    } else if (mode === 'none') {
+      for (const o of this.heldNotices) if (o.active) o.cameraFilter = 0;
+      for (const w of this.heldTweens) if (!w.isDestroyed()) w.resume();
+      this.heldNotices = [];
+      this.heldTweens = [];
+      if (this.phoneTimer) this.phoneTimer.paused = false;
+    }
   }
 
   /** GameContext: 켜진 효과 값 (없으면 undefined) */
@@ -3362,6 +3427,9 @@ export class GameScene extends Phaser.Scene implements GameContext {
     // 입력 버튼(보조무기·대시·OS)과 조준점은 전투 중에만
     this.controls?.setVisible(this.state === 'play');
     this.syncInvButton();
+    this.syncCover();
+    this.pumpToast(deltaMs / 1000);
+    this.controls?.tick(Math.min(deltaMs / 1000, 0.05));
     this.gregorLaser?.setVisible(false);
     this.syncMagnetWarp();
     this.resetGlitch();
@@ -3413,12 +3481,15 @@ export class GameScene extends Phaser.Scene implements GameContext {
       subId: subW?.id,
       subColor: subW ? Phaser.Display.Color.HexStringToColor(rarityById(subW.rarity).color).color : undefined,
       os: { id: this.os.id, color: Phaser.Display.Color.HexStringToColor(this.os.def.color).color, hasActive: this.os.hasActive, gauge: this.odGauge, on: this.specialOn, cdT: this.osCdT },
+      dashT: Math.max(p.dashCd, p.empDashT),
     };
     this.controls.update(Math.min(1 - p.dashCd / p.dashCooldownMax, this.empFree), !this.specialOn && this.odGauge >= 100 && p.empDashT <= 0, subW?.readiness() ?? 0, subW?.activeOn ?? false, {
       x: p.x - cam0.scrollX,
       y: p.y - cam0.scrollY,
     });
-    if (this.controls.consumeDash() && p.tryDash()) {
+    // 대기가 덜 끝났으면 누름을 잠깐 기억해 두었다가 끝나는 순간 나간다 (PLAYER.dashBuffer)
+    if (this.controls.dashWanted && p.tryDash()) {
+      this.controls.consumeDash();
       // 화면 전체 번쩍임 대신 잔상 + 작은 고리
       this.dashRings.push({ r: 8, life: 0.22 });
       Sound.play('dash');
@@ -4491,6 +4562,31 @@ export class GameScene extends Phaser.Scene implements GameContext {
     this.pickups.acquire().spawn(kind, x, y, v);
   }
 
+  /**
+   * 화면 밖 것을 가리키는 표시의 자리 (화면 좌표 sx, sy 쪽). 위는 HUD, 아래는 능력 막대를 피한 테두리 안쪽이고,
+   * 터치 버튼(대시·OS)이 있으면 그 구역 밖까지 같은 방향으로 당겨 온다. up: 이름 글자를 표시 위에 둘지
+   */
+  private edgeSpot(sx: number, sy: number): { x: number; y: number; ang: number; up: boolean } {
+    const cx = VIEW_W / 2;
+    const cy = VIEW_H / 2;
+    const ang = Math.atan2(sy - cy, sx - cx);
+    const c = Math.cos(ang);
+    const sn = Math.sin(ang);
+    let k = Math.min(c > 0 ? (VIEW_W - 30 - cx) / c : c < 0 ? (30 - cx) / c : 1e9, sn > 0 ? (VIEW_H - 36 - cy) / sn : sn < 0 ? (72 - cy) / sn : 1e9);
+    let up = sn > 0.6;
+    const z = this.controls.buttonZone();
+    if (z && c > 0 && sn > 0) {
+      // 표시 반지름 + 화살표만큼 버튼에서 띄움
+      const M = 26;
+      const out = Math.max((z.x - M - cx) / c, (z.y - M - cy) / sn);
+      if (out < k) {
+        k = out;
+        up = true;
+      }
+    }
+    return { x: cx + c * k, y: cy + sn * k, ang, up };
+  }
+
   /** 화면 밖 보급 상자 방향 표시 (상자 그림, 가장자리) */
   private chestMarks: Phaser.GameObjects.Image[] = [];
 
@@ -4503,15 +4599,12 @@ export class GameScene extends Phaser.Scene implements GameContext {
       const sx = k.x - cam.scrollX;
       const sy = k.y - cam.scrollY;
       if (sx > 0 && sx < VIEW_W && sy > 0 && sy < VIEW_H) continue;
-      const cx = VIEW_W / 2;
-      const cy = VIEW_H / 2;
-      const ang = Math.atan2(sy - cy, sx - cx);
+      const spot = this.edgeSpot(sx, sy);
+      const ang = spot.ang;
       const c = Math.cos(ang);
       const sn = Math.sin(ang);
-      // 가장자리 안쪽 (위는 HUD, 아래는 능력 막대를 피함, 상점 표시와 같은 틀)
-      const t = Math.min(c > 0 ? (VIEW_W - 30 - cx) / c : c < 0 ? (30 - cx) / c : 1e9, sn > 0 ? (VIEW_H - 36 - cy) / sn : sn < 0 ? (72 - cy) / sn : 1e9);
-      const x = cam.scrollX + cx + c * t;
-      const y = cam.scrollY + cy + sn * t;
+      const x = cam.scrollX + spot.x;
+      const y = cam.scrollY + spot.y;
       const col = Phaser.Display.Color.HexStringToColor(CRATE_COLOR[Math.max(0, Math.min(4, Math.round(k.value)))] ?? '#ffffff').color;
       const r = 12;
       const bx = (w: number) => x + Math.cos(ang + w) * (r + 2);
@@ -9649,8 +9742,8 @@ export class GameScene extends Phaser.Scene implements GameContext {
       this.phoneBox = null;
       return;
     }
-    // 보스 클로즈업 중에는 창을 띄우지 않고, 연출이 끝난 뒤 다시 시도한다 (UI가 가려지는 문제 방지)
-    if (this.cine) {
+    // 보스 클로즈업·카드·상점·일시정지 중에는 창을 띄우지 않고, 끝난 뒤 다시 시도한다 (UI가 가려지는 문제 방지)
+    if (this.cine || this.coverMode !== 'none') {
       this.phoneQueue.unshift(item);
       this.phoneBox = null;
       this.time.delayedCall(400, () => {
@@ -10967,6 +11060,7 @@ export class GameScene extends Phaser.Scene implements GameContext {
       specialOn: this.specialOn,
       osCdT: this.osCdT,
       dash: Math.min(1 - p.dashCd / p.dashCooldownMax, this.empFree),
+      dashT: Math.max(p.dashCd, p.empDashT),
       touch: isTouch(),
     });
 

@@ -26,6 +26,8 @@ export interface HudState {
   osCdT: number;
   /** 대시 준비 0~1 */
   dash: number;
+  /** 대시를 다시 쓸 때까지 남은 초 */
+  dashT: number;
   /** 터치 기기면 아래 능력 막대를 숨김 (버튼에 같은 표시가 있음) */
   touch: boolean;
 }
@@ -128,6 +130,19 @@ export class Hud {
     key(cx, by + 19, 'OS');
     key(cx + 46, by + 19, 'SPACE');
     this.bar.push(this.subImg, this.osImg, this.osQ, this.osCd, this.dashTxt, ...this.keys, this.t.od);
+  }
+
+  /**
+   * 다른 화면이 위에 뜬 동안 감춤 (글자가 뒤로 비쳐 겹치지 않게): cards = 제목 자리의 시간·구역만, all = 전부.
+   * 보이기/숨기기는 매 프레임 바뀌므로 건드리지 않고 카메라에서만 뺀다
+   */
+  cover(mode: 'none' | 'cards' | 'all'): void {
+    const cam = this.scene.cameras.main.id;
+    const t = this.t;
+    const title: Phaser.GameObjects.GameObject[] = [t.time, t.zone];
+    const rest = [this.g, this.cdG, t.bars, t.level, t.hp, t.kills, t.credits, t.bossName, this.chips, ...this.sockImgs, ...this.sockLv, ...this.star, ...this.bar];
+    for (const o of title) o.cameraFilter = mode === 'none' ? 0 : cam;
+    for (const o of rest) o.cameraFilter = mode === 'all' ? cam : 0;
   }
 
   private hpX(): number {
@@ -316,6 +331,7 @@ export class Hud {
     if (!dReady) g.fillStyle(0x05030c, 0.72).fillRect(dx - 17, by - 17, 34, 34 * (1 - st.dash));
     g.lineStyle(2, COLORS.cyan, dReady ? 1 : 0.45).strokeRect(dx - 18, by - 18, 36, 36);
     if (dReady) g.lineStyle(2, COLORS.cyan, 0.3).strokeRect(dx - 21, by - 21, 42, 42);
-    this.dashTxt.setAlpha(dReady ? 1 : 0.4);
+    const left = dReady ? 0 : Math.ceil(st.dashT);
+    this.dashTxt.setText(left > 0 ? String(left) : '»').setColor(left > 0 ? '#ffffff' : '#00f0ff').setAlpha(dReady || left > 0 ? 1 : 0.4);
   }
 }

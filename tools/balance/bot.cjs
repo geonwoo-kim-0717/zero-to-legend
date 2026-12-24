@@ -109,7 +109,7 @@ const SAVE = mode === 'vet'
       if (Math.hypot(fx, fy) < 1e-4) { const a = s.elapsed * 0.6; fx = Math.cos(a); fy = Math.sin(a); }
       const m = Math.hypot(fx, fy) || 1;
       this.moveX = fx / m; this.moveY = fy / m;
-      if (close && p.dashCd <= 0) this.dashQueued = true;
+      if (close && p.dashCd <= 0) this.pressDash();
     };
     const rar = { common: 0, rare: 0.5, epic: 1.5, legendary: 3, mythic: 4 };
     const origUpdate = s.sys.sceneUpdate;
